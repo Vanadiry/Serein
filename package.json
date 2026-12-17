@@ -1,6 +1,6 @@
 {
     "private": true,
-    "packageManager": "pnpm@12.21.0",
+    "packageManager": "pnpm@12.29.0",
     "engines": {
         "node": "^20.19.0 || >=22.12.0",
         "pnpm": ">=12"
@@ -13,10 +13,10 @@
         "build": "pnpm run build:clean && pnpm run build:css && pnpm run build:js && pnpm run build:html"
     },
     "devDependencies": {
-        "@swc/html": "^1.16.22",
+        "@swc/html": "^1.16.31",
         "@tailwindcss/cli": "^4.3.5",
-        "@tauri-apps/cli": "^2.12.6",
+        "@tauri-apps/cli": "^2.13.1",
         "tailwindcss": "^4.3.5",
-        "terser": "^5.51.2"
+        "terser": "^5.51.4"
     }
 }
