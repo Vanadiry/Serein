@@ -103,7 +103,7 @@ app_id.value_name = "xxx"
 对于一些需要修改文件名的规则，可以开启 `download_via_proxy = true`。  
 Serein 会经下载代理，流式转发上游数据，并支持通过 `download_name` 来指定落盘文件名（若不写此项，则会沿用上游文件名）。  
 `download_name` 中支持使用 `{version}` 来自动填入获取到的版本。  
-（这与 [config/proxy](../guide.md#代理) 不是同一个功能）
+（这与 [config/proxy](../config.md#代理) 不是同一个功能）
 
 对于内置的 `vsix` 类型，会默认通过下载代理，无须配置。
 
