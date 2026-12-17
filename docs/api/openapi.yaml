@@ -250,7 +250,7 @@ paths:
                 properties:
                   config:
                     type: object
-                    description: 面向展示的键值对，含监听地址、下载器、并发数、平台、规则源。
+                    description: 面向展示的键值对，含监听地址、下载器顺序与详细配置、并发数、平台、规则源。
                   profile:
                     type: object
                     description: 动态配置，读取失败时为空对象。
@@ -426,7 +426,7 @@ paths:
     post:
       tags: [Download]
       summary: 发送到下载器
-      description: 按 downloader 配置分发。下载器未运行时回退到浏览器。
+      description: 按 downloader 配置顺序分发。下载器运行失败时继续下一项，最终回落到浏览器。
       requestBody:
         required: true
         content:

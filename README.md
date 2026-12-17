@@ -14,7 +14,8 @@
 
 ## 使用
 
-请阅读 [docs/guide](/docs/guide.md) 来学习 Serein 的使用方法。
+请阅读 [docs/guide](/docs/guide.md) 来学习 Serein 的使用方法。  
+从旧版本升级请阅读[迁移说明](MIGRATION.md)。
 
 Serein 提供 Desktop 和 Server 两种运行方式。  
 二者功能和行为完全一样。Desktop 版本可以作为桌面应用，Server 使用浏览器展示前端。

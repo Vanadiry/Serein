@@ -27,7 +27,14 @@ platforms = ["macos", "windows"] # 全局平台偏好，可被 Tracker 中的记
 
 [download]
 concurrency = 8          # 检查更新时的并发数
-# downloader = "browser" # 下载器：browser（默认/空）| ndm | 自定义命令（{url}替换为链接）
+# downloader = ["browser"] # 下载器数组：browser | ndm | aria2 | command，按顺序回退到浏览器
+
+# [download.aria2]
+# endpoint = "http://127.0.0.1:6800/jsonrpc"
+# secret = "xxx"
+
+# [download.command]
+# args = ["aria2c", "{url}"]
 
 [access]
 # allow_private = false       # 是否允许访问私网与保留地址，默认 false，见下方说明
@@ -63,14 +70,55 @@ Serein 不会收集你的 Token，请勿将 Token 外泄。
 
 ### 下载器
 
-在 `[download]` 节配置 `downloader`，留空则为默认：
+在 `[download]` 节配置 `downloader` 数组，留空则为默认：
 
-- `browser`（默认）：在浏览器中打开下载链接，调用浏览器下载
-- `ndm`：Neat Download Manager
-- 自定义命令：如 `"aria2c {url}"`、`"IDMan.exe /d {url}"`，`{url}` 会被 Serein 替换为下载链接（程序路径请勿含空格）
+- `browser`（默认）：在浏览器中打开下载链接
+- `ndm`：发送到 Neat Download Manager
+- `aria2`：发送到 aria2 RPC
+- `command`：调用本地命令
 
-远程访问（非本机）时，为避免在服务器上触发下载，仅支持在浏览器中下载。  
-发送到下载器与拉起浏览器仅在运行 Serein 的本机可用。
+数组按顺序尝试，某项运行失败时继续下一项。若全部失败，将始终使用 `browser`（即便没有配置）。
+
+```toml
+[download]
+concurrency = 8
+downloader = ["aria2", "command"]
+
+[download.aria2]
+endpoint = "http://127.0.0.1:6800/jsonrpc"
+secret = "xxx"
+
+[download.command]
+args = ["aria2c", "{url}"]
+```
+
+- `[download.aria2]`：`endpoint` 为 JSON-RPC 地址，省略时为 `http://127.0.0.1:6800/jsonrpc`；`secret` 为必填密钥
+- `[download.command]`：`args` 为参数数组，第一项为程序路径，参数中的 `{url}` 会替换为下载链接，程序路径可包含空格
+- `ndm` 与 `browser` 不需要子表配置
+
+### Mister Download Manager
+
+Mister Download Manager 提供 aria2 兼容的 JSON-RPC 接口，可以通过 `aria2` 下载方式接入。
+
+1. 在 MDM 中打开“设置”的“远程”页，点击“aria2 RPC”
+2. 勾选“应答 aria2 RPC 调用”
+3. 端口保持默认 `6800`，或按需修改
+4. 复制界面中的密钥
+5. 点击“确定”应用更改
+6. 在 Serein 配置中填写界面给出的地址和密钥
+
+```toml
+[download]
+downloader = ["aria2"]
+
+[download.aria2]
+endpoint = "http://127.0.0.1:6800/jsonrpc"
+secret = "复制的密钥"
+```
+
+在本机使用 Serein 时，不需要开启“也接受来自本地网络的调用”和“允许网页使用它”。  
+MDM 需要保持运行，Serein 不会自动启动 MDM。  
+如果本机同时运行 aria2，需要在 MDM 或 aria2 中更换端口，并填写对应的 `endpoint`。
 
 ### 规则源
 
