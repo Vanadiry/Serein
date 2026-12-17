@@ -24,40 +24,34 @@ func TestDecodeTOMLWithBOM(t *testing.T) {
 }
 
 func TestDownloadConfigParse(t *testing.T) {
-	cases := []struct {
-		name string
-		toml string
-	}{
-		{"字符串", "[download]\ndownloader = \"ndm\"\n"},
-		{"数组", "[download]\ndownloader = [\"aria2\", \"command\"]\n"},
-	}
-	for _, tc := range cases {
-		dir := t.TempDir()
-		path := filepath.Join(dir, "config.toml")
-		if err := os.WriteFile(path, []byte(tc.toml), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		cfg, err := LoadConfig(dir)
-		if err != nil {
-			t.Fatalf("%s: %v", tc.name, err)
-		}
-		switch tc.name {
-		case "字符串":
-			if len(cfg.Download.Downloader) != 1 || cfg.Download.Downloader[0] != "ndm" {
-				t.Errorf("字符串解析 = %v", cfg.Download.Downloader)
-			}
-		case "数组":
-			if len(cfg.Download.Downloader) != 2 || cfg.Download.Downloader[0] != "aria2" || cfg.Download.Downloader[1] != "command" {
-				t.Errorf("数组解析 = %v", cfg.Download.Downloader)
-			}
-		}
-	}
-
+	// downloader 只接受数组
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
+	if err := os.WriteFile(path, []byte("[download]\ndownloader = \"ndm\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadConfig(dir); err == nil {
+		t.Fatal("字符串 downloader 应解析失败")
+	}
+
+	dir = t.TempDir()
+	path = filepath.Join(dir, "config.toml")
+	if err := os.WriteFile(path, []byte("[download]\ndownloader = [\"aria2\", \"command\"]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadConfig(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Download.Downloader) != 2 || cfg.Download.Downloader[0] != "aria2" || cfg.Download.Downloader[1] != "command" {
+		t.Errorf("数组解析 = %v", cfg.Download.Downloader)
+	}
+
+	dir = t.TempDir()
+	path = filepath.Join(dir, "config.toml")
 	data := `[download]
 concurrency = 4
-downloader = "aria2"
+downloader = ["aria2"]
 
 [download.aria2]
 endpoint = "http://127.0.0.1:6801/jsonrpc"
@@ -69,7 +63,7 @@ args = ["/path with space/app", "{url}"]
 	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := LoadConfig(dir)
+	cfg, err = LoadConfig(dir)
 	if err != nil {
 		t.Fatal(err)
 	}

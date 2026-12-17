@@ -59,32 +59,8 @@ type TrackerConfig struct {
 	Platforms []string `toml:"platforms"`
 }
 
-// DownloaderList 下载器名称列表，TOML 中可写成字符串或字符串数组
+// DownloaderList 下载器名称列表，TOML 中只接受字符串数组
 type DownloaderList []string
-
-// UnmarshalTOML 允许 downloader 写成字符串或字符串数组
-func (d *DownloaderList) UnmarshalTOML(data []byte) error {
-	doc := append([]byte("v = "), data...)
-	trimmed := bytes.TrimSpace(data)
-	if len(trimmed) > 0 && trimmed[0] == '[' {
-		var list struct {
-			V []string `toml:"v"`
-		}
-		if err := toml.Unmarshal(doc, &list); err != nil {
-			return err
-		}
-		*d = DownloaderList(list.V)
-		return nil
-	}
-	var single struct {
-		V string `toml:"v"`
-	}
-	if err := toml.Unmarshal(doc, &single); err != nil {
-		return err
-	}
-	*d = DownloaderList{single.V}
-	return nil
-}
 
 // DefaultAria2Endpoint 为 aria2 未配置 endpoint 时的默认地址
 const DefaultAria2Endpoint = "http://127.0.0.1:6800/jsonrpc"
@@ -140,9 +116,7 @@ func decodeTOML(path string, v any) error {
 	if err != nil {
 		return err
 	}
-	dec := toml.NewDecoder(bytes.NewReader(trimBOM(data)))
-	dec.EnableUnmarshalerInterface()
-	return dec.Decode(v)
+	return toml.Unmarshal(trimBOM(data), v)
 }
 
 // trimBOM 去掉 UTF-8 BOM，部分编辑器（如 Windows 记事本）保存时会写入
