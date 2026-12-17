@@ -36,7 +36,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		"默认平台": strings.Join(cfg.Tracker.Platforms, ", "),
 	}
 
-	switch downloaderKindOf(cfg.Download.Downloader) {
+	switch downloaderKindOf(downloaderConfigValue(cfg.Download.Downloader)) {
 	case dlNDM:
 		kv["下载器"] = "Neat Download Manager"
 	case dlCustom:

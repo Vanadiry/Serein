@@ -3,6 +3,7 @@ package store
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -19,6 +20,142 @@ func TestDecodeTOMLWithBOM(t *testing.T) {
 	}
 	if cfg.Serein.Host != "127.0.0.1" || cfg.Serein.Port != 12510 {
 		t.Fatalf("解析结果异常: %+v", cfg.Serein)
+	}
+}
+
+func TestDownloadConfigParse(t *testing.T) {
+	cases := []struct {
+		name string
+		toml string
+	}{
+		{"字符串", "[download]\ndownloader = \"ndm\"\n"},
+		{"数组", "[download]\ndownloader = [\"aria2\", \"command\"]\n"},
+	}
+	for _, tc := range cases {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "config.toml")
+		if err := os.WriteFile(path, []byte(tc.toml), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := LoadConfig(dir)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		switch tc.name {
+		case "字符串":
+			if len(cfg.Download.Downloader) != 1 || cfg.Download.Downloader[0] != "ndm" {
+				t.Errorf("字符串解析 = %v", cfg.Download.Downloader)
+			}
+		case "数组":
+			if len(cfg.Download.Downloader) != 2 || cfg.Download.Downloader[0] != "aria2" || cfg.Download.Downloader[1] != "command" {
+				t.Errorf("数组解析 = %v", cfg.Download.Downloader)
+			}
+		}
+	}
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	data := `[download]
+concurrency = 4
+downloader = "aria2"
+
+[download.aria2]
+endpoint = "http://127.0.0.1:6801/jsonrpc"
+secret = "s3cret"
+
+[download.command]
+args = ["/path with space/app", "{url}"]
+`
+	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadConfig(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Download.Aria2.EffectiveEndpoint() != "http://127.0.0.1:6801/jsonrpc" ||
+		cfg.Download.Aria2.Secret != "s3cret" {
+		t.Errorf("aria2 配置 = %+v", cfg.Download.Aria2)
+	}
+	if len(cfg.Download.Command.Args) != 2 || cfg.Download.Command.Args[0] != "/path with space/app" {
+		t.Errorf("command 配置 = %+v", cfg.Download.Command)
+	}
+	if got := (Aria2DownloadConfig{}).EffectiveEndpoint(); got != DefaultAria2Endpoint {
+		t.Errorf("默认 endpoint = %q", got)
+	}
+	if got := (DownloadConfig{}).EffectiveDownloaders(); len(got) != 1 || got[0] != "browser" {
+		t.Errorf("默认 downloader = %v", got)
+	}
+}
+
+func TestValidateDownloadConfig(t *testing.T) {
+	base := func(dl ...string) Config {
+		return Config{
+			Serein:   SereinConfig{Host: "127.0.0.1", Port: 12510},
+			Download: DownloadConfig{Concurrency: 4, Downloader: DownloaderList(dl)},
+		}
+	}
+	cases := []struct {
+		name string
+		cfg  Config
+		want string
+	}{
+		{"默认浏览器合法", base(), ""},
+		{"未识别下载器", base("aria2", "aria1"), "download.downloader"},
+		{"空字符串下载器", base(""), "download.downloader"},
+		{"aria2 缺少密钥", base("aria2"), "download.aria2.secret 不能为空"},
+		{"aria2 非法端点", func() Config {
+			c := base("aria2")
+			c.Download.Aria2.Endpoint = "ftp://127.0.0.1:6800/jsonrpc"
+			c.Download.Aria2.Secret = "s"
+			return c
+		}(), "download.aria2.endpoint 不合法"},
+		{"aria2 默认端点加密钥合法", func() Config {
+			c := base("aria2")
+			c.Download.Aria2.Secret = "s"
+			return c
+		}(), ""},
+		{"command 缺少 args", base("command"), "download.command.args 不能为空"},
+		{"command 缺少 {url}", func() Config {
+			c := base("command")
+			c.Download.Command.Args = []string{"aria2c"}
+			return c
+		}(), "download.command.args 缺少 {url}"},
+		{"command 第一项为空", func() Config {
+			c := base("command")
+			c.Download.Command.Args = []string{"", "{url}"}
+			return c
+		}(), "download.command.args 第一项不能为空"},
+		{"command 路径含空格合法", func() Config {
+			c := base("command")
+			c.Download.Command.Args = []string{"/path with space/aria2c", "{url}"}
+			return c
+		}(), ""},
+		{"未使用的配置不校验", func() Config {
+			c := base("browser")
+			c.Download.Aria2.Endpoint = "bad"
+			return c
+		}(), ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			errs := tc.cfg.Validate()
+			if tc.want == "" {
+				if len(errs) != 0 {
+					t.Fatalf("不应报错: %v", errs)
+				}
+				return
+			}
+			found := false
+			for _, e := range errs {
+				if strings.Contains(e, tc.want) {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("错误应含 %q，实际 %v", tc.want, errs)
+			}
+		})
 	}
 }
 

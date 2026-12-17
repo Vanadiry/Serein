@@ -179,13 +179,21 @@ func (s *Server) serveAppJS(w http.ResponseWriter, path string) bool {
 	if err != nil {
 		return false
 	}
-	dlDesc := parseDownloaderDesc(s.config.Download.Downloader)
-	dlType := parseDownloaderType(s.config.Download.Downloader)
+	downloaders := downloaderConfigValue(s.config.Download.Downloader)
+	dlDesc := parseDownloaderDesc(downloaders)
+	dlType := parseDownloaderType(downloaders)
 	w.Header().Set("Content-Type", "application/javascript")
 	data = bytes.Replace(data, []byte(`"__DL__"`), []byte(dlDesc), 1)
 	data = bytes.Replace(data, []byte(`"__DL_TYPE__"`), []byte(`"`+dlType+`"`), 1)
 	w.Write(data)
 	return true
+}
+
+func downloaderConfigValue(d store.DownloaderList) string {
+	if len(d) == 0 {
+		return ""
+	}
+	return strings.Join(d, " ")
 }
 
 // 下载器类型：单一判定来源

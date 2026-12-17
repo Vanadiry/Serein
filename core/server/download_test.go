@@ -41,7 +41,7 @@ func TestDownloadDoesNotLeakZombies(t *testing.T) {
 	}
 	cfg := store.Config{}
 	// 带 {url} 才会被判定为 dlCustom，否则走 OpenBrowser 回退
-	cfg.Download.Downloader = exe + " {url}"
+	cfg.Download.Downloader = store.DownloaderList{exe + " {url}"}
 	s := &Server{config: cfg}
 
 	// 预热，避免把首次调度的噪声算进来

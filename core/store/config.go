@@ -59,9 +59,66 @@ type TrackerConfig struct {
 	Platforms []string `toml:"platforms"`
 }
 
+// DownloaderList 下载器名称列表，TOML 中可写成字符串或字符串数组
+type DownloaderList []string
+
+// UnmarshalTOML 允许 downloader 写成字符串或字符串数组
+func (d *DownloaderList) UnmarshalTOML(data []byte) error {
+	doc := append([]byte("v = "), data...)
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) > 0 && trimmed[0] == '[' {
+		var list struct {
+			V []string `toml:"v"`
+		}
+		if err := toml.Unmarshal(doc, &list); err != nil {
+			return err
+		}
+		*d = DownloaderList(list.V)
+		return nil
+	}
+	var single struct {
+		V string `toml:"v"`
+	}
+	if err := toml.Unmarshal(doc, &single); err != nil {
+		return err
+	}
+	*d = DownloaderList{single.V}
+	return nil
+}
+
+// DefaultAria2Endpoint 为 aria2 未配置 endpoint 时的默认地址
+const DefaultAria2Endpoint = "http://127.0.0.1:6800/jsonrpc"
+
+type Aria2DownloadConfig struct {
+	Endpoint string `toml:"endpoint,omitempty"`
+	Secret   string `toml:"secret,omitempty"`
+}
+
+// EffectiveEndpoint 返回实际使用的 aria2 RPC 地址
+func (a Aria2DownloadConfig) EffectiveEndpoint() string {
+	if ep := strings.TrimSpace(a.Endpoint); ep != "" {
+		return ep
+	}
+	return DefaultAria2Endpoint
+}
+
+type CommandDownloadConfig struct {
+	Args []string `toml:"args,omitempty"`
+}
+
 type DownloadConfig struct {
-	Concurrency int    `toml:"concurrency"`
-	Downloader  string `toml:"downloader,omitempty"`
+	Concurrency int                   `toml:"concurrency"`
+	Downloader  DownloaderList        `toml:"downloader,omitempty"`
+	Aria2       Aria2DownloadConfig   `toml:"aria2,omitempty"`
+	Command     CommandDownloadConfig `toml:"command,omitempty"`
+}
+
+// EffectiveDownloaders 返回实际使用的下载器顺序，未配置时为 browser
+func (c DownloadConfig) EffectiveDownloaders() []string {
+	if len(c.Downloader) == 0 {
+		return []string{"browser"}
+	}
+	return append([]string(nil), c.Downloader...)
 }
 
 type AccessConfig struct {
@@ -83,7 +140,9 @@ func decodeTOML(path string, v any) error {
 	if err != nil {
 		return err
 	}
-	return toml.Unmarshal(trimBOM(data), v)
+	dec := toml.NewDecoder(bytes.NewReader(trimBOM(data)))
+	dec.EnableUnmarshalerInterface()
+	return dec.Decode(v)
 }
 
 // trimBOM 去掉 UTF-8 BOM，部分编辑器（如 Windows 记事本）保存时会写入
@@ -111,6 +170,45 @@ func (c Config) Validate() []string {
 	}
 	if c.Download.Concurrency < 1 {
 		errs = append(errs, fmt.Sprintf("download.concurrency 值为 %d，不合法，应当大于等于 1", c.Download.Concurrency))
+	}
+	usedDownloaders := map[string]bool{}
+	for _, dl := range c.Download.EffectiveDownloaders() {
+		switch dl {
+		case "browser", "ndm", "aria2", "command":
+			usedDownloaders[dl] = true
+		default:
+			errs = append(errs, fmt.Sprintf("download.downloader 值 %q 不合法，应当为 browser、ndm、aria2 或 command", dl))
+		}
+	}
+	if usedDownloaders["aria2"] {
+		ep := c.Download.Aria2.EffectiveEndpoint()
+		u, err := url.Parse(ep)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			errs = append(errs, "download.aria2.endpoint 不合法，应当为 http 或 https 地址")
+		}
+		if strings.TrimSpace(c.Download.Aria2.Secret) == "" {
+			errs = append(errs, "download.aria2.secret 不能为空")
+		}
+	}
+	if usedDownloaders["command"] {
+		args := c.Download.Command.Args
+		if len(args) == 0 {
+			errs = append(errs, "download.command.args 不能为空")
+		} else {
+			if strings.TrimSpace(args[0]) == "" {
+				errs = append(errs, "download.command.args 第一项不能为空")
+			}
+			hasURL := false
+			for _, a := range args {
+				if strings.Contains(a, "{url}") {
+					hasURL = true
+					break
+				}
+			}
+			if !hasURL {
+				errs = append(errs, "download.command.args 缺少 {url}")
+			}
+		}
 	}
 	if c.Proxy.Host == "" && c.Proxy.Port != 0 {
 		errs = append(errs, "填写了 proxy.port 但缺少 proxy.host")

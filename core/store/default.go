@@ -13,7 +13,14 @@ platforms = ["macos", "windows"]  # 全局平台偏好，可被 Tracker 中的�
 
 [download]
 concurrency = 8                   # 检查更新时的并发数
-# downloader = "browser"          # 下载器：browser（默认/空）| ndm | 自定义命令（{url}替换为链接，路径勿含空格）
+# downloader = "browser"          # 下载器：browser | ndm | aria2 | command，可写数组按顺序回退到浏览器
+
+# [download.aria2]
+# endpoint = "http://127.0.0.1:6800/jsonrpc"
+# secret = "xxx"
+
+# [download.command]
+# args = ["aria2c", "{url}"]
 
 [access]
 # allow_private = false           # 是否允许访问私网与保留地址，VPN fake-IP、校园网私有镜像等场景可设为 true

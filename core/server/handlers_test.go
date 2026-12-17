@@ -50,7 +50,7 @@ func TestHandleConfig(t *testing.T) {
 	}
 	for _, c := range cases {
 		s := newTestServer(t.TempDir())
-		s.config.Download.Downloader = c.dl
+		s.config.Download.Downloader = store.DownloaderList{c.dl}
 		rec := httptest.NewRecorder()
 		s.handleConfig(rec, httptest.NewRequest("GET", "/api/config", nil))
 		if rec.Code != http.StatusOK {
@@ -338,7 +338,7 @@ func TestServeAppJS(t *testing.T) {
 		"assets/app.min.js": &fstest.MapFile{Data: []byte(`var a="__DL__";var b="__DL_TYPE__";`)},
 	}
 	s := &Server{webFS: webFS, config: store.Config{}}
-	s.config.Download.Downloader = "ndm"
+	s.config.Download.Downloader = store.DownloaderList{"ndm"}
 
 	rec := httptest.NewRecorder()
 	if !s.serveAppJS(rec, "/assets/app.min.js") {

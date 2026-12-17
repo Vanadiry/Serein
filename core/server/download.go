@@ -31,7 +31,7 @@ func (s *Server) handleCallDownloader(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body.URL = u
-	dl := strings.TrimSpace(s.config.Download.Downloader)
+	dl := strings.TrimSpace(downloaderConfigValue(s.config.Download.Downloader))
 	log.Logf("[download] %s (downloader=%q)", body.URL, dl)
 
 	switch downloaderKindOf(dl) {
