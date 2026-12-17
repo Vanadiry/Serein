@@ -13,19 +13,19 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
-type RuleSource struct {
-	URL string `toml:"url"`
+type SourcesConfig struct {
+	Rules   []string `toml:"rules,omitempty"`
+	Profile string   `toml:"profile,omitempty"`
 }
 
 type Config struct {
-	Serein      SereinConfig                 `toml:"serein"`
-	Tracker     TrackerConfig                `toml:"tracker"`
-	Download    DownloadConfig               `toml:"download"`
-	Access      AccessConfig                 `toml:"access"`
-	Proxy       ProxyConfig                  `toml:"proxy"`
-	Profile     ProfileConfig                `toml:"profile"`
-	RuleSources []RuleSource                 `toml:"rule_sources"`
-	RuleValues  map[string]map[string]string `toml:"rule_values,omitempty"`
+	Serein     SereinConfig                 `toml:"serein"`
+	Tracker    TrackerConfig                `toml:"tracker"`
+	Download   DownloadConfig               `toml:"download"`
+	Access     AccessConfig                 `toml:"access"`
+	Proxy      ProxyConfig                  `toml:"proxy"`
+	Sources    SourcesConfig                `toml:"sources"`
+	RuleValues map[string]map[string]string `toml:"rule_values,omitempty"`
 }
 
 // ProxyConfig 上游拉取使用的 HTTP 代理，host 为空则不启用
@@ -43,10 +43,6 @@ func (c Config) ProxyURL() *url.URL {
 		Scheme: "http",
 		Host:   net.JoinHostPort(c.Proxy.Host, strconv.Itoa(c.Proxy.Port)),
 	}
-}
-
-type ProfileConfig struct {
-	URL string `toml:"url"`
 }
 
 type SereinConfig struct {
@@ -104,8 +100,21 @@ type AccessConfig struct {
 
 func LoadConfig(home string) (Config, error) {
 	path := filepath.Join(home, "config.toml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Config{}, fmt.Errorf("read config: %w", err)
+	}
+	data = trimBOM(data)
+	var raw map[string]any
+	if err := toml.Unmarshal(data, &raw); err == nil {
+		for _, key := range []string{"rule_sources", "profile"} {
+			if _, ok := raw[key]; ok {
+				return Config{}, fmt.Errorf("read config: %s 已移除", key)
+			}
+		}
+	}
 	var cfg Config
-	if err := decodeTOML(path, &cfg); err != nil {
+	if err := toml.Unmarshal(data, &cfg); err != nil {
 		return cfg, fmt.Errorf("read config: %w", err)
 	}
 	return cfg, nil

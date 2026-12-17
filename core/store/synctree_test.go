@@ -142,7 +142,7 @@ func TestSyncLocalSourceTreeEndToEnd(t *testing.T) {
 	writeFixture(t, filepath.Join(up, "a", "y.toml"), "Y1")
 	writeFixture(t, filepath.Join(up, "b", "z.toml"), "Z1")
 
-	sources := []RuleSource{{URL: filepath.Join(up, sourceFileName)}}
+	sources := []string{filepath.Join(up, sourceFileName)}
 	rulesDir := filepath.Join(home, "rules")
 
 	// 首次同步
@@ -227,7 +227,7 @@ func TestSyncRemovesDeletedFile(t *testing.T) {
 	)
 	writeFixture(t, filepath.Join(up, "a", "keep.toml"), "K")
 	writeFixture(t, filepath.Join(up, "a", "gone.toml"), "G")
-	sources := []RuleSource{{URL: filepath.Join(up, sourceFileName)}}
+	sources := []string{filepath.Join(up, sourceFileName)}
 	rulesDir := filepath.Join(home, "rules")
 
 	p1 := progress.NewProgress(0)
@@ -397,7 +397,7 @@ func TestSyncRejectsEmptyManifest(t *testing.T) {
 	)
 	writeFixture(t, filepath.Join(up, "a", "x.toml"), "X")
 	writeFixture(t, filepath.Join(up, "a", "y.toml"), "Y")
-	sources := []RuleSource{{URL: filepath.Join(up, sourceFileName)}}
+	sources := []string{filepath.Join(up, sourceFileName)}
 	rulesDir := filepath.Join(home, "rules")
 
 	p1 := progress.NewProgress(0)
@@ -433,7 +433,7 @@ func TestSyncAllowsEmptyManifestOnFreshSource(t *testing.T) {
 		SourceInfo{ID: "T", Type: "list", SubSources: []string{"a/_source.json"}},
 		map[string]SourceInfo{"a": {ID: "a"}},
 	)
-	sources := []RuleSource{{URL: filepath.Join(up, sourceFileName)}}
+	sources := []string{filepath.Join(up, sourceFileName)}
 
 	p := progress.NewProgress(0)
 	SyncAllSourcesAsync(home, sources, 2, p, nil)
@@ -462,7 +462,7 @@ func TestPruneOrphanSubSources(t *testing.T) {
 		map[string]SourceInfo{"keep": {ID: "keep", Files: map[string]string{"k.toml": "1"}}},
 	)
 	writeFixture(t, filepath.Join(up, "keep", "k.toml"), "K")
-	sources := []RuleSource{{URL: filepath.Join(up, sourceFileName)}}
+	sources := []string{filepath.Join(up, sourceFileName)}
 
 	p1 := progress.NewProgress(0)
 	SyncAllSourcesAsync(home, sources, 2, p1, nil)
@@ -513,7 +513,7 @@ func TestPruneSkippedWhenWalkFailed(t *testing.T) {
 	)
 	writeFixture(t, filepath.Join(up, "keep", "k.toml"), "K")
 	writeFixture(t, filepath.Join(up, "flaky", "f.toml"), "F")
-	sources := []RuleSource{{URL: filepath.Join(up, sourceFileName)}}
+	sources := []string{filepath.Join(up, sourceFileName)}
 
 	p1 := progress.NewProgress(0)
 	SyncAllSourcesAsync(home, sources, 2, p1, nil)
@@ -571,7 +571,7 @@ func TestValidateRejectsTooManyFiles(t *testing.T) {
 		writeFixture(t, filepath.Join(up, "big", name), "X")
 	}
 	p := progress.NewProgress(0)
-	SyncAllSourcesAsync(home, []RuleSource{{URL: filepath.Join(up, sourceFileName)}}, 2, p, nil)
+	SyncAllSourcesAsync(home, []string{filepath.Join(up, sourceFileName)}, 2, p, nil)
 	d := &doneEvent{}
 	collectDone(p, d)
 	if d.updated != 0 || d.failed == 0 {
@@ -599,7 +599,7 @@ func TestDownloadBudgetAbandonsSource(t *testing.T) {
 	rulesDir := filepath.Join(home, "rules")
 	// 先建立本地基线：正常同步一次
 	p1 := progress.NewProgress(0)
-	SyncAllSourcesAsync(home, []RuleSource{{URL: filepath.Join(up, sourceFileName)}}, 1, p1, nil)
+	SyncAllSourcesAsync(home, []string{filepath.Join(up, sourceFileName)}, 1, p1, nil)
 	collectDone(p1, &doneEvent{})
 	if _, err := os.Stat(filepath.Join(rulesDir, "T", "a", "f0.toml")); err != nil {
 		t.Fatalf("首次同步未落盘: %v", err)
@@ -615,7 +615,7 @@ func TestDownloadBudgetAbandonsSource(t *testing.T) {
 	}
 	writeJSON(t, filepath.Join(up, "a", sourceFileName), SourceInfo{ID: "a", Files: need})
 	p2 := progress.NewProgress(0)
-	SyncAllSourcesAsync(home, []RuleSource{{URL: filepath.Join(up, sourceFileName)}}, 1, p2, nil)
+	SyncAllSourcesAsync(home, []string{filepath.Join(up, sourceFileName)}, 1, p2, nil)
 	d := &doneEvent{}
 	collectDone(p2, d)
 

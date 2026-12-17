@@ -2,7 +2,7 @@
 
 `profile.json` 用于在不更新 Serein 自身的情况下，热更新前端行为和后端处理逻辑。
 
-配置文件的地址在 `config.toml` 的 `[profile]` 段指定。推荐和规则源放在同一个仓库中，只需不将 `profile.json` 列入 `_source.json` 的 `files` 列表，它就不会被作为规则拉取。
+配置文件的地址在 `config.toml` 的 `[sources].profile` 指定。推荐和规则源放在同一个仓库中，只需不将 `profile.json` 列入 `_source.json` 的 `files` 列表，它就不会被作为规则拉取。
 
 ## 格式
 
@@ -41,4 +41,4 @@ Serein 内置了一组简单的动态配置，在首次启动时会写入。
 这会改变 Serein 的行为，因此请谨慎修改。
 
 若要自定义，只需要修改 `SEREIN_HOME/user/profile.json` 即可。  
-若要分发，你需要自行上传这个文件，然后修改 `config.toml` 的 `[profile]` 段指向它。
+若要分发，你需要自行上传这个文件，然后修改 `config.toml` 的 `[sources].profile` 指向它。

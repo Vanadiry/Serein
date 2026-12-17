@@ -207,7 +207,7 @@ type progState struct {
 // 顶层源之间串行，ID 认领按配置顺序，结果与 goroutine 调度无关
 // 顶层源内部走树并行，最后统一剪枝、下载、提交
 // onDone 在同步完成后（进度关闭后）调用，可用于重载规则缓存
-func SyncAllSourcesAsync(home string, sources []RuleSource, concurrency int, p *progress.Progress, onDone func()) {
+func SyncAllSourcesAsync(home string, sources []string, concurrency int, p *progress.Progress, onDone func()) {
 	reload := false
 	defer func() {
 		p.Close()
@@ -227,13 +227,13 @@ func SyncAllSourcesAsync(home string, sources []RuleSource, concurrency int, p *
 		if ctx.Err() != nil {
 			break
 		}
-		info, raw, err := fetchSourceInfo(ctx, src.URL)
+		info, raw, err := fetchSourceInfo(ctx, src)
 		if err != nil {
-			p.Send("error", src.URL+" 获取失败", 0, 0)
-			log.LogfWarn("[sync] 获取 %s 失败: %v", src.URL, err)
+			p.Send("error", src+" 获取失败", 0, 0)
+			log.LogfWarn("[sync] 获取 %s 失败: %v", src, err)
 			st.total++
 			st.failed++
-			st.failures = append(st.failures, syncFailure{Source: src.URL, Error: err.Error()})
+			st.failures = append(st.failures, syncFailure{Source: src, Error: err.Error()})
 			continue
 		}
 		// ID 已被更靠前的源认领：计入总数但不算失败
@@ -244,7 +244,7 @@ func SyncAllSourcesAsync(home string, sources []RuleSource, concurrency int, p *
 		p.Send("list", info.ID, 0, 0)
 
 		// 路径树先行：先把整棵树抓完，再决定要拉哪些文件
-		root, fails := walkSource(ctx, info, raw, src.URL, info.ID, concurrency, claimed, p)
+		root, fails := walkSource(ctx, info, raw, src, info.ID, concurrency, claimed, p)
 		st.failures = append(st.failures, fails...)
 		leaves := flattenLeaves(root)
 		// 抓取失败的规则子源既不在 leaves 里也不计入 failed 的话

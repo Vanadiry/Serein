@@ -31,7 +31,7 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) syncRules(w http.ResponseWriter) {
-	if len(s.config.RuleSources) == 0 {
+	if len(s.config.Sources.Rules) == 0 {
 		writeJSON(w, http.StatusOK, map[string]string{"task_id": ""})
 		return
 	}
@@ -39,17 +39,17 @@ func (s *Server) syncRules(w http.ResponseWriter) {
 		writeError(w, http.StatusConflict, "已有规则同步任务正在运行")
 		return
 	}
-	log.Logf("[sync] %d sources", len(s.config.RuleSources))
+	log.Logf("[sync] %d sources", len(s.config.Sources.Rules))
 	p := progress.NewProgress(0)
 	goSafe("sync", p, func() {
 		defer s.syncRunning.Store(false)
-		store.SyncAllSourcesAsync(s.home, s.config.RuleSources, s.config.Download.Concurrency, p, s.reloadRules)
+		store.SyncAllSourcesAsync(s.home, s.config.Sources.Rules, s.config.Download.Concurrency, p, s.reloadRules)
 	})
 	writeJSON(w, http.StatusOK, map[string]string{"task_id": p.ID})
 }
 
 func (s *Server) syncProfile(w http.ResponseWriter, r *http.Request) {
-	url := s.config.Profile.URL
+	url := s.config.Sources.Profile
 	if url == "" {
 		writeJSON(w, http.StatusOK, map[string]any{"updated": false, "message": "未配置 profile URL"})
 		return

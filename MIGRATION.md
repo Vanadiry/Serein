@@ -3,7 +3,7 @@
 ## v2.4
 
 适用于从 2.3.x 升级至 2.4.x。  
-2.4.0 重构了下载器配置，旧的下载器字符串写法不再兼容。
+2.4.0 重构了下载器配置与源配置，旧写法不再兼容。
 
 ### 下载器配置
 
@@ -40,3 +40,22 @@ secret = "..."
 [download]
 downloader = ["aria2", "ndm"]
 ```
+
+### 源配置
+
+规则源与动态配置合并到 `[sources]`：
+
+```toml
+# 旧配置
+[[rule_sources]]
+url = "https://example.com/_source.json"
+[profile]
+url = "https://example.com/profile.json"
+
+# 新配置
+[sources]
+rules = ["https://example.com/_source.json"]
+profile = "https://example.com/profile.json"
+```
+
+`rules` 按顺序加载，多个规则源 `source_id` 相同时取靠前的源。

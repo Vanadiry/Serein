@@ -84,4 +84,4 @@ Serein 会将其与本地已记录的值比较，若不同，则视为又更新�
 
 ## ID 冲突
 
-多个规则源 `source_id` 相同时，按 `config.toml` 中 `[[rule_sources]]` 顺序取前者，后者将跳过。
+多个规则源 `source_id` 相同时，按 `config.toml` 中 `[sources].rules` 顺序取前者，后者将跳过。

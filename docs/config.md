@@ -8,42 +8,44 @@ Serein 首次启动时，会生成默认配置：
 ```toml
 # Serein 配置
 [serein]
-host = "127.0.0.1"       # 监听地址，设为 0.0.0.0 则允许局域网访问
-port = 12510             # 监听端口
+host = "127.0.0.1"               # 监听地址，设为 0.0.0.0 则允许局域网访问
+port = 12510                     # 监听端口
+
+# 可选：本地开发规则源，规则页提供校验。若你不是开发者，无须配置此项。
+# rule_source_dev = "~/Project/SereinRulesList/_source.json" 
 
 [tracker]
 platforms = ["macos", "windows"] # 全局平台偏好，可被 Tracker 中的记录覆盖
 
 [download]
-concurrency = 8          # 检查更新时的并发数
-# downloader = ["browser"] # 下载器数组：browser | ndm | aria2 | command，按顺序回退到浏览器
+concurrency = 8                  # 检查更新时的并发数
+# downloader = ["browser"]       # 下载器数组：browser | ndm | aria2 | command，按顺序回退到浏览器
 
 # [download.aria2]
-# endpoint = "http://127.0.0.1:6800/jsonrpc"
-# secret = "xxx"
+# endpoint = "http://127.0.0.1:6800/jsonrpc" # JSON-RPC 地址
+# secret = "xxx"                             # 密钥
 
 # [download.command]
-# args = ["aria2c", "{url}"]
+# args = ["aria2c", "{url}"]     # 第一项为程序路径，{url} 会替换为下载链接，路径可包含空格
 
 [access]
-# allow_private = false       # 是否允许访问私网与保留地址，默认 false，见下方说明
-# github_token = "github_xxx" # GitHub 令牌，用于提升请求限制，对所有发往 api.github.com 的请求生效
+# allow_private = false          # 是否允许访问私网与保留地址
+# github_token = "github_xxx"    # GitHub 令牌，用于提升请求限制，对所有发往 api.github.com 的请求生效
 
-[rule_values]            # 规则变量，用于填充规则中的自定义变量
-app_id.values = "xxx"
-app_id2.values2 = "xxx"
+# [rule_values]                  # 规则变量，用于填充规则中的自定义变量
+# app_id.values = "xxx"
 
 [proxy]
-host = ""              # HTTP 代理，留空则不启用
+host = ""                        # HTTP 代理，留空则不启用
 port = 0
 
-[[rule_sources]]       # 规则源，默认为 Vanadiry 维护的规则源。你可以添加新的 url 来指定更多
-url = "https://raw.githubusercontent.com/Vanadiry/SereinRulesList/refs/heads/main/_source.json"
-# [[rule_sources]]     # 规则源 2
-# url = "https://xxx.xx/"
-
-[profile]              # 动态配置，指向一个 profile.json 文件，用于热更新前端参数
-url = "https://raw.githubusercontent.com/Vanadiry/SereinRulesList/refs/heads/main/profile.json"
+[sources]
+# 规则源，默认为 Vanadiry 维护的规则源。你可以添加更多 url
+rules = [
+    "https://raw.githubusercontent.com/Vanadiry/SereinRulesList/refs/heads/main/_source.json",
+]
+# 动态配置，用于热更新前端参数
+profile = "https://raw.githubusercontent.com/Vanadiry/SereinRulesList/refs/heads/main/profile.json"
 ```
 
 ## GitHub 令牌
@@ -59,11 +61,12 @@ Serein 不会收集你的 Token，请勿将 Token 外泄。
 
 ## 规则源
 
-规则源可以配置多个，每条都必须指向一个 `_source.json` 文件，远端或本地皆可。  
+规则源在 `[sources].rules` 中配置，可以填写多个，每条都必须指向一个 `_source.json` 文件，远端或本地皆可。  
 如果你是规则编写者，请查看 [rules/source](rules/_source.md)。
 
 ## 动态配置
 
+`profile.json` 的地址在 `[sources].profile` 中配置。  
 Serein 从远端或本地拉取 `profile.json` 来自动更新前端行为，例如何种链接被下载器捕获、版本前后缀去除。  
 你可以在规则页面右上角拉取动态配置。
 

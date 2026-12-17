@@ -39,8 +39,8 @@ func TestSyncRulesLock(t *testing.T) {
 
 	s := newTestServer(t.TempDir())
 	s.config = store.Config{
-		RuleSources: []store.RuleSource{{URL: ts.URL + "/_source.json"}},
-		Download:    store.DownloadConfig{Concurrency: 2},
+		Sources:  store.SourcesConfig{Rules: []string{ts.URL + "/_source.json"}},
+		Download: store.DownloadConfig{Concurrency: 2},
 	}
 
 	rec := httptest.NewRecorder()

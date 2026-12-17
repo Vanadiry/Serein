@@ -61,18 +61,18 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		kv["命令参数"] = formatCommandArgs(cfg.Download.Command.Args)
 	}
 
-	if len(cfg.RuleSources) > 0 {
+	if len(cfg.Sources.Rules) > 0 {
 		var labels []string
-		for _, rs := range cfg.RuleSources {
-			labels = append(labels, formatSourceURL(rs.URL))
+		for _, url := range cfg.Sources.Rules {
+			labels = append(labels, formatSourceURL(url))
 		}
 		kv["规则源"] = strings.Join(labels, "\n")
 	} else {
 		kv["规则源"] = "未配置"
 	}
 
-	if cfg.Profile.URL != "" {
-		kv["动态配置"] = formatSourceURL(cfg.Profile.URL)
+	if cfg.Sources.Profile != "" {
+		kv["动态配置"] = formatSourceURL(cfg.Sources.Profile)
 	} else {
 		kv["动态配置"] = "未配置"
 	}
