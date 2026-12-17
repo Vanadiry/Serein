@@ -123,12 +123,23 @@ img {
 * {
     user-select: none;
 }
+/* 仅允许选中的文本显示文本光标 */
+body {
+    cursor: default;
+}
 input,
 textarea,
 .select-text,
 .select-text *,
 #prog-status {
     user-select: text;
+}
+input:not([type="checkbox"]),
+textarea,
+.select-text,
+.select-text *,
+#prog-status {
+    cursor: text;
 }
 
 /* 统一输入框/下拉样式 */
