@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"github.com/vanadiry/serein/core/checker"
 )
 
 func TestProxySignVerify(t *testing.T) {
@@ -30,6 +32,23 @@ func TestProxySignVerify(t *testing.T) {
 	}
 	if s.verifyProxy(q.Get("url"), q.Get("name"), "1", q.Get("sig")) {
 		t.Fatal("过期应失败")
+	}
+}
+
+// 命令不生成下载代理地址
+func TestAttachProxySkipsCommand(t *testing.T) {
+	secret, _ := newProxySecret()
+	s := &Server{proxySecret: secret}
+	resp := checker.CheckResponse{Platforms: map[string]checker.CheckPlatform{
+		"windows": {
+			URL:              "git clone --mirror git@github.com:owner/repo.git",
+			IsCommand:        true,
+			DownloadViaProxy: true,
+		},
+	}}
+	s.attachProxyURL(&resp)
+	if resp.Platforms["windows"].ProxyURL != nil {
+		t.Error("命令不应生成下载代理地址")
 	}
 }
 

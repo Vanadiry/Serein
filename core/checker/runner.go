@@ -64,6 +64,7 @@ type CheckPlatform struct {
 	CurrentVersion   string `json:"current_version,omitempty"`
 	LatestVersion    string `json:"latest_version,omitempty"`
 	URL              any    `json:"url,omitempty"`
+	IsCommand        bool   `json:"is_command,omitempty"`
 	Error            string `json:"error,omitempty"`
 	DownloadMethod   string `json:"download_method,omitempty"`
 	DownloadViaProxy bool   `json:"download_via_proxy,omitempty"`
@@ -112,6 +113,16 @@ func newCheckPlatform(pc PlatformCheckConfig, pr PlatformResult, err error) Chec
 	}
 	cp.LatestVersion = pr.LatestVersion
 	cp.URL = pr.URL
+	dType := pc.DType
+	if dType == "" {
+		dType = pc.Type
+	}
+	// 直通下载值不是 URL 时按命令展示，前端只复制不打开
+	if dType == "direct" {
+		if u, ok := pr.URL.(string); ok && store.IsCommandValue(u) {
+			cp.IsCommand = true
+		}
+	}
 	return cp
 }
 

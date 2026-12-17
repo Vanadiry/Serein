@@ -35,6 +35,9 @@ func TestParseHTTPURL(t *testing.T) {
 		"data:text/html,x",
 		"vbscript:msgbox(1)",
 		"file:///etc/passwd",
+		"https:/a.com/x",
+		"https:a.com/x",
+		"git clone --mirror git@github.com:owner/repo.git",
 	}
 	for _, in := range reject {
 		if got, err := parseHTTPURL(in); err == nil {

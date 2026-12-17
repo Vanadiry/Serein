@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -460,24 +461,31 @@ func (r Rule) Validate() []RuleIssue {
 	return issues
 }
 
-// checkURLScheme 校验一个 URL 字段的协议
-// allowRelative 按字段的消费方区分，不能一刀切
-//   - config 的 url / v_url / d_url 供服务端取数，必须是绝对 http(s)
-//     否则 http.NewRequest 直接失败，无 scheme、协议相对都要报出来
-//   - official_website 供前端点击，会被 absoluteUrl() 相对 origin 补全
-//     无 scheme 与 //host 在这里都合法
-//   - javascript: 之类两边都必须 error。new URL() 对它不抛错
-//     前端 openUrl 若无白名单就会执行规则里带来的脚本
+// checkURLScheme 校验 URL 字段的协议
+// config 的 url / v_url 与非 direct 的 d_url 供服务端取数，必须带 http(s) 协议
+// official_website 供前端点击，会被 absoluteUrl() 补全，无协议也合法
+// direct 的 d_url 可能是命令文本，由调用方先用 IsCommandValue 区分
+// javascript: 之类的危险协议两边都必须 error，new URL() 对它不抛错
+// 前端 openUrl 若无白名单就会执行规则里带来的脚本
 func checkURLScheme(field, u string, allowRelative bool) (level, msg string) {
+	u = strings.TrimSpace(u)
 	if u == "" {
 		return "", "" // 字段未设置
 	}
 	// 协议相对地址原样放行：消费方是浏览器与下载器，两者都认 //host
-	if strings.HasPrefix(strings.TrimSpace(u), "//") {
+	if strings.HasPrefix(u, "//") {
+		parsed, err := url.Parse("http:" + u)
+		if err != nil || parsed.Host == "" {
+			return "warn", field + " 不是合法的 http(s) 链接"
+		}
 		return "", ""
 	}
 	scheme := httpx.URLScheme(u)
 	if scheme == "http" || scheme == "https" {
+		parsed, err := url.Parse(u)
+		if err != nil || parsed.Host == "" {
+			return "warn", field + " 不是合法的 http(s) 链接"
+		}
 		return "", ""
 	}
 	if scheme == "" {
@@ -490,6 +498,30 @@ func checkURLScheme(field, u string, allowRelative bool) (level, msg string) {
 		return "error", field + " 使用了非 http(s) 协议（" + scheme + ":），可能被用于注入脚本"
 	}
 	return "warn", field + " 不是 http(s) 链接"
+}
+
+// IsCommandValue 报告直通下载值是否为命令文本
+// 以 // 开头或带协议名的值按 URL 处理，Windows 盘符路径按命令处理
+func IsCommandValue(raw string) bool {
+	s := strings.TrimSpace(raw)
+	if s == "" || strings.HasPrefix(s, "//") {
+		return false
+	}
+	if isWindowsDrivePath(s) {
+		return true
+	}
+	return httpx.URLScheme(s) == ""
+}
+
+func isWindowsDrivePath(s string) bool {
+	if len(s) < 3 || s[1] != ':' {
+		return false
+	}
+	c := s[0]
+	if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z') {
+		return false
+	}
+	return s[2] == '\\' || s[2] == '/'
 }
 
 // githubSlugRe github owner/repo 的合法字符集。会被拼进 API 路径
@@ -562,7 +594,10 @@ func validatePlatConfig(name string, c PlatConfig) []RuleIssue {
 	// 提前挡住更省事：core/store/rule.schema.json 并不存在，只能在代码里校验
 	checkURL("url", c.URL)
 	checkURL("v_url", c.VURL)
-	checkURL("d_url", c.DURL)
+	// direct 的 d_url 允许命令文本，带协议名或畸形链接仍按 URL 校验
+	if dType != "direct" || !IsCommandValue(c.DURL) {
+		checkURL("d_url", c.DURL)
+	}
 
 	issues = append(issues, validatePosition(name, "v_position", c.VPosition, vType)...)
 	issues = append(issues, validatePosition(name, "d_position", c.DPosition, dType)...)

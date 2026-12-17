@@ -186,6 +186,84 @@ func TestValidateRejectsNonHTTPSchemeInConfig(t *testing.T) {
 	}
 }
 
+// direct 的 d_url 允许命令文本，其他字段与其他 d_type 仍按 URL 校验
+func TestValidateDirectCommandURL(t *testing.T) {
+	ok := []string{
+		"git clone --mirror git@github.com:owner/repo.git",
+		"git clone https://github.com/owner/repo.git",
+		"git clone --mirror git@github.com:owner/repo.git --depth 1",
+		`C:\tools\sync.cmd`,
+		"https://example.com/app.zip",
+		"http://example.com/app.zip",
+		"//example.com/app.zip",
+	}
+	for _, u := range ok {
+		cfg := PlatConfig{Type: "json", DType: "direct", DURL: u}
+		for _, is := range validatePlatConfig("config", cfg) {
+			if strings.Contains(is.Message, "d_url") {
+				t.Errorf("d_url = %q 不应报问题: %+v", u, is)
+			}
+		}
+	}
+
+	bad := []struct{ value, level string }{
+		{"https:/example.com/app.zip", "warn"},
+		{"https:example.com/app.zip", "warn"},
+		{"https:///example.com/app.zip", "warn"},
+		{`https:\example.com\app.zip`, "warn"},
+		{`https:\\example.com\app.zip`, "warn"},
+		{"ftp://example.com/app.zip", "warn"},
+		{"htps://example.com/app.zip", "warn"},
+		{"//", "warn"},
+		{"javascript:alert(1)", "error"},
+		{"data:text/html,x", "error"},
+	}
+	for _, tc := range bad {
+		cfg := PlatConfig{Type: "json", DType: "direct", DURL: tc.value}
+		if !hasIssue(validatePlatConfig("config", cfg), tc.level, "d_url") {
+			t.Errorf("d_url = %q 应报 %s: %+v", tc.value, tc.level, validatePlatConfig("config", cfg))
+		}
+	}
+
+	// 非 direct 的 d_url 仍按 URL 校验
+	cfg := PlatConfig{Type: "json", DURL: "git clone --mirror git@github.com:owner/repo.git"}
+	if !hasIssue(validatePlatConfig("config", cfg), "warn", "d_url") {
+		t.Error("非 direct 的 d_url 命令应报 warn")
+	}
+	// 只放宽显式 d_url，url 不放宽
+	cfg = PlatConfig{Type: "direct", URL: "git clone --mirror git@github.com:owner/repo.git"}
+	if !hasIssue(validatePlatConfig("config", cfg), "warn", "url") {
+		t.Error("url 中的命令应报 warn")
+	}
+}
+
+func TestIsCommandValue(t *testing.T) {
+	commands := []string{
+		"git clone --mirror git@github.com:owner/repo.git",
+		"git clone https://github.com/owner/repo.git",
+		`C:\tools\sync.cmd`,
+	}
+	for _, v := range commands {
+		if !IsCommandValue(v) {
+			t.Errorf("%q 应判为命令", v)
+		}
+	}
+	urls := []string{
+		"https://example.com/x",
+		"https:/example.com/x",
+		"https:example.com/x",
+		"//example.com/x",
+		"javascript:alert(1)",
+		"ftp://example.com/x",
+		"",
+	}
+	for _, v := range urls {
+		if IsCommandValue(v) {
+			t.Errorf("%q 不应判为命令", v)
+		}
+	}
+}
+
 // config 的 url / v_url / d_url 是服务端取数目标，必须是绝对 http(s)
 // 无 scheme 与协议相对都会被 http.NewRequest 拒绝
 func TestValidateConfigURLMustBeAbsolute(t *testing.T) {

@@ -97,6 +97,37 @@ func TestDirectLinkFallsBackToURL(t *testing.T) {
 	}
 }
 
+// 直通命令结果要带 is_command，URL 结果不带
+func TestDirectCommandFlag(t *testing.T) {
+	const cmd = "git clone --mirror git@github.com:owner/repo.git"
+	pr, err := RunPlatformCheck(context.Background(), PlatformCheckConfig{
+		OS: "linux", VType: "direct", VURL: "1.0", DType: "direct", DURL: cmd,
+	}, http.DefaultClient)
+	if err != nil {
+		t.Fatalf("命令直通不应报错: %v", err)
+	}
+	cp := newCheckPlatform(PlatformCheckConfig{
+		OS: "linux", DType: "direct", DURL: cmd,
+	}, pr, nil)
+	if !cp.IsCommand || cp.URL != cmd {
+		t.Errorf("命令结果 = %+v", cp)
+	}
+
+	pr, err = RunPlatformCheck(context.Background(), PlatformCheckConfig{
+		OS: "linux", VType: "direct", VURL: "1.0", DType: "direct",
+		DURL: "https://cdn.example.com/files/{version}.zip",
+	}, http.DefaultClient)
+	if err != nil {
+		t.Fatalf("链接直通不应报错: %v", err)
+	}
+	cp = newCheckPlatform(PlatformCheckConfig{
+		OS: "linux", DType: "direct",
+	}, pr, nil)
+	if cp.IsCommand {
+		t.Errorf("链接结果不应标记为命令: %+v", cp)
+	}
+}
+
 func TestURLEmpty(t *testing.T) {
 	empty := []any{nil, "", "   ", []string{}, []string{"", " "}, []any{""}, []any{nil}}
 	for i, u := range empty {

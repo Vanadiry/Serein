@@ -521,7 +521,7 @@ func mergeResults(results []checker.CheckResponse) []checker.CheckResponse {
 // attachProxyURL 为需要改名的平台补上签名后的下载代理地址（服务端统一处理）
 func (s *Server) attachProxyURL(resp *checker.CheckResponse) {
 	for os, cp := range resp.Platforms {
-		if !cp.DownloadViaProxy || cp.URL == nil {
+		if cp.IsCommand || !cp.DownloadViaProxy || cp.URL == nil {
 			continue
 		}
 		if u := s.signURLs(cp.URL, proxyName(resp, os, cp)); u != nil {
