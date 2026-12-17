@@ -16,6 +16,7 @@ concurrency = 8                   # 检查更新时的并发数
 # downloader = "browser"          # 下载器：browser（默认/空）| ndm | 自定义命令（{url}替换为链接，路径勿含空格）
 
 [access]
+# allow_private = false           # 是否允许访问私网与保留地址，VPN fake-IP、校园网私有镜像等场景可设为 true
 # github_token = "github_xxx"     # GitHub 令牌，用于提升请求限制，对所有发往 api.github.com 的请求生效
 
 # [rule_values]                   # 规则变量，用于填充规则中的自定义变量

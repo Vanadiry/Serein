@@ -65,7 +65,8 @@ type DownloadConfig struct {
 }
 
 type AccessConfig struct {
-	GithubToken string `toml:"github_token,omitempty"`
+	AllowPrivate bool   `toml:"allow_private,omitempty"` // 放行私网与保留地址，关闭 SSRF 防护
+	GithubToken  string `toml:"github_token,omitempty"`
 }
 
 func LoadConfig(home string) (Config, error) {

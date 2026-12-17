@@ -19,20 +19,21 @@ Serein 首次启动时，会生成默认配置：
 ```toml
 # Serein 配置
 [serein]
-host = "127.0.0.1"     # 监听地址，设为 0.0.0.0 则允许局域网访问
-port = 12510           # 监听端口
+host = "127.0.0.1"       # 监听地址，设为 0.0.0.0 则允许局域网访问
+port = 12510             # 监听端口
 
 [tracker]
-platforms = ["macos", "windows"]  # 全局平台偏好，可被 Tracker 中的记录覆盖
+platforms = ["macos", "windows"] # 全局平台偏好，可被 Tracker 中的记录覆盖
 
 [download]
-concurrency = 8        # 检查更新时的并发数
-# downloader = "browser"   # 下载器：browser（默认/空）| ndm | 自定义命令（{url}替换为链接）
+concurrency = 8          # 检查更新时的并发数
+# downloader = "browser" # 下载器：browser（默认/空）| ndm | 自定义命令（{url}替换为链接）
 
 [access]
+# allow_private = false       # 是否允许访问私网与保留地址，默认 false，见下方说明
 # github_token = "github_xxx" # GitHub 令牌，用于提升请求限制，对所有发往 api.github.com 的请求生效
 
-[rule_values]          # 规则变量，用于填充规则中的自定义变量
+[rule_values]            # 规则变量，用于填充规则中的自定义变量
 app_id.values = "xxx"
 app_id2.values2 = "xxx"
 
@@ -112,6 +113,17 @@ port = 7890
 
 如果你的代理工具支持 TUN 模式，启动它，将无须单独为 Serein 配置代理。  
 （视工具不同，此模式可能叫作：虚拟网卡模式、增强模式、接管所有流量、透明代理等）
+
+### 私网地址放行
+
+程序默认拦截解析到私网或保留地址的出站请求。  
+如果你使用校园网、部分 VPN，或有内网私有镜像等，可能会被错误拦截。  
+你可以在配置文件的 `[access]` 段，将 `allow_private` 设置为 `true`。这将禁用程序对解析记录的检查。
+
+```toml
+[access]
+allow_private = true
+```
 
 ## Tracker
 

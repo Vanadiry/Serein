@@ -6,8 +6,17 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"sync/atomic"
 	"time"
 )
+
+// allowPrivate 为 true 时放行私网与保留地址，由配置 allow_private 控制
+// 默认 false，保持严格拦截
+// 部分 VPN 的 fake-IP、校园网私有镜像等场景需要用户显式开启
+var allowPrivate atomic.Bool
+
+// SetAllowPrivate 设置是否放行私网与保留地址
+func SetAllowPrivate(v bool) { allowPrivate.Store(v) }
 
 var privateCIDRs = []string{
 	// IPv4
@@ -62,7 +71,7 @@ func isBlockedIP(ip net.IP) bool {
 // resolveAndCheck 解析 host，并确保其所有 IP 均非内网/回环地址
 func resolveAndCheck(host string) ([]net.IP, error) {
 	if ip := net.ParseIP(host); ip != nil {
-		if isBlockedIP(ip) {
+		if !allowPrivate.Load() && isBlockedIP(ip) {
 			return nil, fmt.Errorf("%s 是私网地址，已拦截", host)
 		}
 		return []net.IP{ip}, nil
@@ -74,9 +83,11 @@ func resolveAndCheck(host string) ([]net.IP, error) {
 	if len(ips) == 0 {
 		return nil, fmt.Errorf("no IP for %s", host)
 	}
-	for _, ip := range ips {
-		if isBlockedIP(ip) {
-			return nil, fmt.Errorf("%s 解析到私网地址 %s，已拦截", host, ip)
+	if !allowPrivate.Load() {
+		for _, ip := range ips {
+			if isBlockedIP(ip) {
+				return nil, fmt.Errorf("%s 解析到私网地址 %s，已拦截", host, ip)
+			}
 		}
 	}
 	return ips, nil
@@ -89,6 +100,9 @@ func BlockPrivate(rawURL string) error {
 		return fmt.Errorf("url 不合法：%w", err)
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {
+		return nil
+	}
+	if allowPrivate.Load() {
 		return nil
 	}
 	_, err = resolveAndCheck(u.Hostname())

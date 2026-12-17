@@ -109,6 +109,39 @@ func TestGuardRunsBeforeAuthInjection(t *testing.T) {
 	}
 }
 
+// 配置 allow_private = true 时放行私网地址，且实际请求能到达本机服务
+func TestAllowPrivate(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("OK"))
+	}))
+	defer srv.Close()
+
+	SetAllowPrivate(true)
+	t.Cleanup(func() { SetAllowPrivate(false) })
+
+	for _, u := range []string{
+		"http://127.0.0.1/x",
+		"http://10.0.0.5/",
+		"http://192.168.1.1/admin",
+		"http://198.18.0.11/x",
+		"http://[::1]/",
+	} {
+		if err := BlockPrivate(u); err != nil {
+			t.Errorf("开启 allow_private 后 %s 不应被拦: %v", u, err)
+		}
+	}
+
+	req, err := http.NewRequest(http.MethodGet, srv.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := NewClient().Do(req)
+	if err != nil {
+		t.Fatalf("开启 allow_private 后应能访问私网目标: %v", err)
+	}
+	resp.Body.Close()
+}
+
 // 放行正常目标：守卫不能误伤
 func TestGuardAllowsPublicTargets(t *testing.T) {
 	// 用一个“解析到公网地址”的方式避免测试依赖外网

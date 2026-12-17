@@ -244,6 +244,7 @@ func New(home string, webFS fs.FS) (*Server, error) {
 	}
 	proxy := cfg.ProxyURL()
 	httpx.SetProxy(proxy)
+	httpx.SetAllowPrivate(cfg.Access.AllowPrivate)
 	// 所有发往 api.github.com 的请求自动带 GithubToken
 	var authTargets []httpx.AuthTarget
 	if cfg.Access.GithubToken != "" {

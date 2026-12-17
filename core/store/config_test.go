@@ -22,6 +22,22 @@ func TestDecodeTOMLWithBOM(t *testing.T) {
 	}
 }
 
+func TestAccessAllowPrivate(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	data := []byte("[serein]\nhost = \"127.0.0.1\"\nport = 12510\n[access]\nallow_private = true\n")
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadConfig(dir)
+	if err != nil {
+		t.Fatalf("加载配置失败: %v", err)
+	}
+	if !cfg.Access.AllowPrivate {
+		t.Fatal("allow_private = true 应解析为 true")
+	}
+}
+
 func TestProxyURL(t *testing.T) {
 	if u := (Config{}).ProxyURL(); u != nil {
 		t.Fatalf("未配置应返回 nil，得到 %v", u)
