@@ -20,6 +20,14 @@ d_type = "direct"
 d_url = "https://cdn.example.com/releases/{version}/app.dmg"
 ```
 
+`d_url` 也可以填写命令文本（会将没有协议名的值视为命令）。  
+对于此类，点击下载按钮，将会将命令复制到剪贴板。Serein 不会代为执行命令。
+
+```toml
+d_type = "direct"
+d_url = "git clone --mirror git@github.com:owner/repo.git"
+```
+
 ## 版本号直通
 
 `v_type = "direct"` 时，`v_url` 直接作为版本号。  

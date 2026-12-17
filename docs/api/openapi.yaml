@@ -524,6 +524,8 @@ components:
                   - type: string
                   - type: array
                     items: { type: string }
+              is_command:
+                { type: boolean, description: "url 为命令文本，仅展示和复制" }
               error: { type: string }
               download_method: { type: string, enum: [browser, downloader] }
               download_via_proxy: { type: boolean }
