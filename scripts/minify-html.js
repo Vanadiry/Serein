@@ -12,7 +12,7 @@ async function processFile(file) {
     const destPath = path.join(DEST_DIR, file);
     const content = fs.readFileSync(srcPath, "utf-8");
     const { code } = await minify(content, {
-        collapseWhitespaces: "all",
+        collapseWhitespaces: "smart",
         removeComments: true,
         minifyJs: true,
         minifyCss: true,
