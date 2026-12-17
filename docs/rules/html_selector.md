@@ -1,6 +1,6 @@
 # HTML 选择器规则
 
-CSS 选择器定位元素，取第一个匹配项。
+CSS 选择器定位元素，默认取第一个匹配项，允许多值匹配。
 
 ## 示例
 
@@ -35,3 +35,12 @@ d_position = { selector = ".mac-download", attr = "href" }
 | `{ selector }` | 取元素文本 |
 | `{ selector, attr }` | 取属性值（默认 `href`） |
 | `{ selector, regex }` | 取文本后正则捕获组 |
+| `{ selector, attr, all = true }` | 取全部匹配元素，返回多个值 |
+
+## 多下载链接
+
+`d_position` 中设置 `all = true` 时，提取全部匹配元素，每个匹配项生成一个下载链接。
+
+```toml
+d_position = { selector = "a[href$='-rapt.zip'], a[href$='-renios.zip']", attr = "href", all = true }
+```

@@ -166,9 +166,15 @@ func RunPlatformCheck(ctx context.Context, cfg PlatformCheckConfig, client *http
 		if err != nil {
 			return vr, err
 		}
-		ver, err := extractValue(body, vType, cfg.VPosition, cfg.VJoin, "")
+		ver, warns, err := extractValueWithWarnings(body, vType, cfg.VPosition, cfg.VJoin, "")
 		if err != nil {
 			return vr, err
+		}
+		for _, w := range warns {
+			vr.Warn(w)
+		}
+		if _, ok := ver.([]string); ok {
+			return vr, fmt.Errorf("v_position 不支持 all")
 		}
 		vr.LatestVersion = stripVersionAffixes(toString(ver))
 	}
@@ -185,11 +191,24 @@ func RunPlatformCheck(ctx context.Context, cfg PlatformCheckConfig, client *http
 		if err != nil {
 			return vr, err
 		}
-		dl, err := extractValue(body, dType, cfg.DPosition, cfg.DJoin, "")
+		dl, warns, err := extractValueWithWarnings(body, dType, cfg.DPosition, cfg.DJoin, "")
 		if err != nil {
 			return vr, err
 		}
-		vr.URL = httpx.JoinURL(cfg.BaseURL, toString(dl))
+		for _, w := range warns {
+			vr.Warn(w)
+		}
+		if list, ok := dl.([]string); ok {
+			urls := make([]string, 0, len(list))
+			for _, u := range list {
+				if u = strings.TrimSpace(u); u != "" {
+					urls = append(urls, httpx.JoinURL(cfg.BaseURL, u))
+				}
+			}
+			vr.URL = urls
+		} else {
+			vr.URL = httpx.JoinURL(cfg.BaseURL, toString(dl))
+		}
 	}
 
 	// 尝试过却取不到时报错
@@ -230,20 +249,30 @@ func resolveDirectURL(durl, version string) (string, error) {
 // 未知类型必须报错，不能返回 (nil, nil)：那会让调用方的 toString(nil) 产出字面量
 // "<nil>"，被当成合法版本号写进结果并最终持久化进 user/software.json
 func extractValue(body []byte, typ string, pos any, join, baseURL string) (any, error) {
+	v, _, err := extractValueWithWarnings(body, typ, pos, join, baseURL)
+	return v, err
+}
+
+// extractValueWithWarnings 与 extractValue 相同，额外返回非致命告警
+// html_selector 的 all 模式允许部分匹配项失败，成功项继续展示
+func extractValueWithWarnings(body []byte, typ string, pos any, join, baseURL string) (any, []string, error) {
 	switch typ {
 	case "json":
-		return extractJSONValue(body, pos, join)
+		v, err := extractJSONValue(body, pos, join)
+		return v, nil, err
 	case "xml":
-		return extractXMLValue(body, pos, join)
+		v, err := extractXMLValue(body, pos, join)
+		return v, nil, err
 	case "regex":
-		return extractRegexValue(body, pos)
+		v, err := extractRegexValue(body, pos)
+		return v, nil, err
 	case "html_selector":
 		return extractSelectorValue(body, pos, baseURL)
 	case "github", "direct":
 		// 这两类不经由本函数取值：github 由 CheckGitHub 处理
 		// direct 的“值”就是配置里的字面量（见 RunPlatformCheck）
-		return nil, fmt.Errorf("提取类型 %q 不经由 extractValue 取值", typ)
+		return nil, nil, fmt.Errorf("提取类型 %q 不经由 extractValue 取值", typ)
 	default:
-		return nil, fmt.Errorf("未知提取类型 %q", typ)
+		return nil, nil, fmt.Errorf("未知提取类型 %q", typ)
 	}
 }

@@ -52,6 +52,39 @@ func TestAttachProxySkipsCommand(t *testing.T) {
 	}
 }
 
+// 多个下载链接逐个生成签名代理地址
+func TestAttachProxySignsMultipleURLs(t *testing.T) {
+	secret, _ := newProxySecret()
+	s := &Server{proxySecret: secret}
+	urls := []string{"https://a.example/one.zip", "https://b.example/two.zip"}
+	resp := checker.CheckResponse{AppID: "app", Platforms: map[string]checker.CheckPlatform{
+		"extra": {
+			LatestVersion:    "1.0",
+			URL:              urls,
+			DownloadViaProxy: true,
+			DownloadName:     "app-{version}.zip",
+		},
+	}}
+	s.attachProxyURL(&resp)
+	got, ok := resp.Platforms["extra"].ProxyURL.([]string)
+	if !ok || len(got) != len(urls) {
+		t.Fatalf("ProxyURL = %#v, want %d 项", resp.Platforms["extra"].ProxyURL, len(urls))
+	}
+	for i, raw := range got {
+		u, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		q := u.Query()
+		if q.Get("url") != urls[i] {
+			t.Errorf("第 %d 项签名目标 = %q, want %q", i, q.Get("url"), urls[i])
+		}
+		if !s.verifyProxy(q.Get("url"), q.Get("name"), q.Get("exp"), q.Get("sig")) {
+			t.Errorf("第 %d 项签名校验失败", i)
+		}
+	}
+}
+
 func TestSanitizeFilename(t *testing.T) {
 	cases := map[string]string{
 		`a/b\c:d*e?f"g<h>i|j`: "a_b_c_d_e_f_g_h_i_j",

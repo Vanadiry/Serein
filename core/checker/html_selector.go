@@ -5,41 +5,78 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/PuerkitoBio/goquery"
 	"github.com/vanadiry/serein/core/httpx"
 )
 
-func extractSelectorValue(body []byte, pos any, baseURL string) (any, error) {
+func extractSelectorValue(body []byte, pos any, baseURL string) (any, []string, error) {
 	doc, err := parseHTML(body)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	posMap, ok := pos.(map[string]any)
 	if !ok {
-		return nil, fmt.Errorf("html_selector 的 position 值为 %T，不合法，应当为表", pos)
+		return nil, nil, fmt.Errorf("html_selector 的 position 值为 %T，不合法，应当为表", pos)
 	}
 
 	selector, _ := posMap["selector"].(string)
 	attr, _ := posMap["attr"].(string)
 	regexPat, _ := posMap["regex"].(string)
+	all, _ := posMap["all"].(bool)
 
-	el := doc.Find(selector).First()
-	if el.Length() == 0 {
-		return nil, fmt.Errorf("未找到选择器 %q", selector)
+	els := doc.Find(selector)
+	if els.Length() == 0 {
+		return nil, nil, fmt.Errorf("未找到选择器 %q", selector)
 	}
 
-	var val string
-	if attr != "" {
-		val, _ = el.Attr(attr)
-	} else {
-		val = strings.TrimSpace(el.Text())
-	}
-
-	if regexPat != "" {
-		val, err = matchRegexString(val, regexPat)
-		if err != nil {
-			return nil, err
+	extract := func(el *goquery.Selection) (string, error) {
+		var val string
+		if attr != "" {
+			v, exists := el.Attr(attr)
+			if !exists {
+				return "", fmt.Errorf("元素缺少属性 %q", attr)
+			}
+			val = v
+		} else {
+			val = strings.TrimSpace(el.Text())
 		}
+		if strings.TrimSpace(val) == "" {
+			return "", fmt.Errorf("元素取值为空")
+		}
+		if regexPat != "" {
+			v, err := matchRegexString(val, regexPat)
+			if err != nil {
+				return "", err
+			}
+			val = v
+		}
+		return httpx.JoinURL(baseURL, val), nil
 	}
 
-	return httpx.JoinURL(baseURL, val), nil
+	if !all {
+		val, err := extract(els.First())
+		if err != nil {
+			return nil, nil, err
+		}
+		return val, nil, nil
+	}
+
+	var values []string
+	var failures []string
+	els.Each(func(i int, el *goquery.Selection) {
+		val, err := extract(el)
+		if err != nil {
+			failures = append(failures, fmt.Sprintf("第 %d 个元素: %v", i+1, err))
+			return
+		}
+		values = append(values, val)
+	})
+	if len(values) == 0 {
+		return nil, nil, fmt.Errorf("html_selector 未能提取任何值：%s", strings.Join(failures, "；"))
+	}
+	var warns []string
+	if len(failures) > 0 {
+		warns = append(warns, fmt.Sprintf("html_selector 有 %d 个匹配元素未能提取：%s", len(failures), strings.Join(failures, "；")))
+	}
+	return values, warns, nil
 }

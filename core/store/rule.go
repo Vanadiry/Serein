@@ -770,6 +770,14 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 				add("regex 无法编译：" + err.Error())
 			}
 		}
+		if rawAll, ok := m["all"]; ok {
+			all, ok := rawAll.(bool)
+			if !ok {
+				add("all 应为布尔值")
+			} else if all && field != "d_position" {
+				add("all 仅支持 d_position")
+			}
+		}
 	case "github":
 		s, ok := pos.(string)
 		if !ok {

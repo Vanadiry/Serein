@@ -42,6 +42,9 @@ func RunPreRequests(ctx context.Context, steps []store.PreRequestStep, client *h
 		if err != nil {
 			return "", fmt.Errorf("pre_request %d: %w", i, err)
 		}
+		if _, ok := v.([]string); ok {
+			return "", fmt.Errorf("pre_request 第 %d 步不支持 all", i)
+		}
 		nextURL = httpx.JoinURL(step.BaseURL, toString(v))
 	}
 	return nextURL, nil

@@ -95,6 +95,28 @@ func TestValidateAcceptsAllParserTypes(t *testing.T) {
 	}
 }
 
+// html_selector 的 all 仅允许在 d_position，且必须为布尔值
+func TestValidateHTMLSelectorAll(t *testing.T) {
+	cfg := PlatConfig{
+		Type:      "html_selector",
+		DPosition: map[string]any{"selector": ".d", "attr": "href", "all": true},
+	}
+	if issues := validatePlatConfig("config", cfg); hasIssue(issues, "warn", "all") {
+		t.Errorf("d_position 的 all 不应报错: %+v", issues)
+	}
+
+	cfg.DPosition = map[string]any{"selector": ".d", "attr": "href", "all": "true"}
+	if issues := validatePlatConfig("config", cfg); !hasIssue(issues, "warn", "all 应为布尔值") {
+		t.Errorf("非布尔 all 应报 warn: %+v", issues)
+	}
+
+	cfg.VPosition = map[string]any{"selector": ".v", "all": true}
+	cfg.DPosition = map[string]any{"selector": ".d", "attr": "href", "all": true}
+	if issues := validatePlatConfig("config", cfg); !hasIssue(issues, "warn", "all 仅支持 d_position") {
+		t.Errorf("v_position 的 all 应报 warn: %+v", issues)
+	}
+}
+
 // 未知类型不应在 validatePosition 里重复报错
 func TestValidatePositionSkipsUnknownType(t *testing.T) {
 	if got := validatePosition("config", "v_position", []any{"v"}, "jsno"); len(got) != 0 {

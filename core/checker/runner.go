@@ -104,6 +104,7 @@ func newCheckPlatform(pc PlatformCheckConfig, pr PlatformResult, err error) Chec
 		DownloadMethod:   pc.DownloadMethod,
 		DownloadViaProxy: pc.DownloadViaProxy,
 		DownloadName:     pc.DownloadName,
+		Warnings:         pr.Warnings,
 	}
 	if err != nil {
 		if !isCanceled(err) {
