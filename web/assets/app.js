@@ -53,11 +53,9 @@ function isLocalAccess() {
         h === "127.0.0.1" || h === "localhost" || h === "::1" || h === "[::1]"
     );
 }
-// 是否配置了外部下载器（ndm / 自定义命令）
+// 是否配置了外部下载器
 function hasDownloader() {
-    return (
-        SEREIN_DOWNLOADER_TYPE === "ndm" || SEREIN_DOWNLOADER_TYPE === "custom"
-    );
+    return SEREIN_DOWNLOADER_TYPE === "downloader";
 }
 // 补全相对路径为绝对 URL（proxy_url 是本地相对路径，端点只认绝对地址）
 // 协议相对地址（//host/x）原样返回：Serein 不解析它，交给用户的浏览器 /

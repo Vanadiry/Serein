@@ -179,66 +179,62 @@ func (s *Server) serveAppJS(w http.ResponseWriter, path string) bool {
 	if err != nil {
 		return false
 	}
-	downloaders := downloaderConfigValue(s.config.Download.Downloader)
-	dlDesc := parseDownloaderDesc(downloaders)
-	dlType := parseDownloaderType(downloaders)
+	dlDesc, _ := json.Marshal(formatDownloaderChain(s.config.Download))
+	dlType, _ := json.Marshal(downloaderType(s.config.Download))
 	w.Header().Set("Content-Type", "application/javascript")
-	data = bytes.Replace(data, []byte(`"__DL__"`), []byte(dlDesc), 1)
-	data = bytes.Replace(data, []byte(`"__DL_TYPE__"`), []byte(`"`+dlType+`"`), 1)
+	data = bytes.Replace(data, []byte(`"__DL__"`), dlDesc, 1)
+	data = bytes.Replace(data, []byte(`"__DL_TYPE__"`), dlType, 1)
 	w.Write(data)
 	return true
 }
 
-func downloaderConfigValue(d store.DownloaderList) string {
-	if len(d) == 0 {
-		return ""
-	}
-	return strings.Join(d, " ")
-}
-
-// 下载器类型：单一判定来源
-const (
-	dlBrowser = "browser"
-	dlNDM     = "ndm"
-	dlCustom  = "custom"
-	dlUnknown = "unknown"
-)
-
-func downloaderKindOf(dl string) string {
-	dl = strings.TrimSpace(dl)
-	switch {
-	case dl == "" || dl == "browser":
-		return dlBrowser
-	case dl == "ndm":
-		return dlNDM
-	case strings.Contains(dl, "{url}"):
-		return dlCustom
+func downloaderLabel(method string) string {
+	switch method {
+	case "browser":
+		return "浏览器"
+	case "ndm":
+		return "Neat Download Manager"
+	case "aria2":
+		return "aria2"
+	case "command":
+		return "自定义命令"
 	default:
-		return dlUnknown
+		return method
 	}
 }
 
-func parseDownloaderType(dl string) string {
-	switch downloaderKindOf(dl) {
-	case dlNDM:
-		return "ndm"
-	case dlCustom:
-		return "custom"
-	default: // browser / unknown 均按浏览器处理
+func formatDownloaderChain(cfg store.DownloadConfig) string {
+	methods := cfg.EffectiveDownloaders()
+	labels := make([]string, 0, len(methods))
+	for _, method := range methods {
+		labels = append(labels, downloaderLabel(method))
+	}
+	return strings.Join(labels, " → ")
+}
+
+// downloaderUses 报告下载器是否在首个 browser 之前的实际尝试顺序中
+func downloaderUses(cfg store.DownloadConfig, target string) bool {
+	for _, method := range cfg.EffectiveDownloaders() {
+		if method == "browser" {
+			return target == "browser"
+		}
+		if method == target {
+			return true
+		}
+	}
+	return false
+}
+
+func downloaderType(cfg store.DownloadConfig) string {
+	methods := cfg.EffectiveDownloaders()
+	if len(methods) == 0 {
 		return "browser"
 	}
-}
-
-func parseDownloaderDesc(dl string) string {
-	switch downloaderKindOf(dl) {
-	case dlNDM:
-		return `"Neat Download Manager（内建）"`
-	case dlCustom:
-		return `"自定义命令"`
-	case dlUnknown:
-		return `"无（未识别）"`
+	switch methods[0] {
+	case "ndm", "aria2", "command":
+		return "downloader"
 	default:
-		return `"浏览器"`
+		return "browser"
 	}
 }
 

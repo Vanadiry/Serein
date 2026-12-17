@@ -41,16 +41,10 @@ func TestFormatSourceURL(t *testing.T) {
 }
 
 func TestHandleConfig(t *testing.T) {
-	cases := []struct{ dl, want string }{
-		{"", "浏览器"},
-		{"browser", "浏览器"},
-		{"ndm", "Neat Download Manager"},
-		{"aria2c {url}", "自定义命令"},
-		{"aria2c", "无（未识别）"},
-	}
-	for _, c := range cases {
+	load := func(t *testing.T, cfg store.Config) (map[string]string, string) {
+		t.Helper()
 		s := newTestServer(t.TempDir())
-		s.config.Download.Downloader = store.DownloaderList{c.dl}
+		s.config = cfg
 		rec := httptest.NewRecorder()
 		s.handleConfig(rec, httptest.NewRequest("GET", "/api/config", nil))
 		if rec.Code != http.StatusOK {
@@ -62,9 +56,60 @@ func TestHandleConfig(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 			t.Fatal(err)
 		}
-		if out.Config["下载器"] != c.want {
-			t.Errorf("downloader=%q 下载器=%q, want %q", c.dl, out.Config["下载器"], c.want)
-		}
+		return out.Config, rec.Body.String()
+	}
+
+	// 默认浏览器
+	kv, _ := load(t, store.Config{})
+	if kv["下载器"] != "浏览器" {
+		t.Errorf("默认下载器 = %q", kv["下载器"])
+	}
+	if _, ok := kv["aria2 端点"]; ok {
+		t.Error("未使用 aria2 不应展示端点")
+	}
+	if _, ok := kv["命令参数"]; ok {
+		t.Error("未使用 command 不应展示命令参数")
+	}
+
+	// 单下载器
+	cfg := store.Config{Download: store.DownloadConfig{
+		Downloader: store.DownloaderList{"ndm"},
+		Aria2:      store.Aria2DownloadConfig{Secret: "unused"},
+	}}
+	kv, _ = load(t, cfg)
+	if kv["下载器"] != "Neat Download Manager" {
+		t.Errorf("ndm 下载器 = %q", kv["下载器"])
+	}
+	if _, ok := kv["aria2 端点"]; ok {
+		t.Error("未列出的 aria2 配置不应展示")
+	}
+
+	// 调用链与详细配置
+	cfg.Download = store.DownloadConfig{
+		Downloader: store.DownloaderList{"aria2", "command"},
+		Aria2: store.Aria2DownloadConfig{
+			Endpoint: "http://127.0.0.1:6801/jsonrpc",
+			Secret:   "supersecretvalue",
+		},
+		Command: store.CommandDownloadConfig{
+			Args: []string{"/path with space/app", "{url}"},
+		},
+	}
+	kv, raw := load(t, cfg)
+	if kv["下载器"] != "aria2 → 自定义命令" {
+		t.Errorf("调用链 = %q", kv["下载器"])
+	}
+	if kv["aria2 端点"] != "http://127.0.0.1:6801/jsonrpc" {
+		t.Errorf("aria2 端点 = %q", kv["aria2 端点"])
+	}
+	if kv["aria2 密钥"] != "已设置" {
+		t.Errorf("aria2 密钥 = %q", kv["aria2 密钥"])
+	}
+	if kv["命令参数"] != `"/path with space/app" {url}` {
+		t.Errorf("命令参数 = %q", kv["命令参数"])
+	}
+	if strings.Contains(raw, "supersecretvalue") {
+		t.Error("配置摘要不应包含密钥明文")
 	}
 }
 
@@ -345,8 +390,30 @@ func TestServeAppJS(t *testing.T) {
 		t.Fatal("应处理 app.min.js")
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `"Neat Download Manager（内建）"`) || !strings.Contains(body, `"ndm"`) {
+	if !strings.Contains(body, `"Neat Download Manager"`) || !strings.Contains(body, `"downloader"`) {
 		t.Fatalf("注入结果 = %q", body)
+	}
+
+	// 调用链按配置顺序展示
+	s.config.Download.Downloader = store.DownloaderList{"aria2", "command"}
+	rec = httptest.NewRecorder()
+	if !s.serveAppJS(rec, "/assets/app.min.js") {
+		t.Fatal("应处理 app.min.js")
+	}
+	body = rec.Body.String()
+	if !strings.Contains(body, `"aria2 → 自定义命令"`) || !strings.Contains(body, `"downloader"`) {
+		t.Fatalf("调用链注入结果 = %q", body)
+	}
+
+	// 默认浏览器
+	s.config = store.Config{}
+	rec = httptest.NewRecorder()
+	if !s.serveAppJS(rec, "/assets/app.min.js") {
+		t.Fatal("应处理 app.min.js")
+	}
+	body = rec.Body.String()
+	if !strings.Contains(body, `"浏览器"`) || !strings.Contains(body, `"browser"`) {
+		t.Fatalf("默认注入结果 = %q", body)
 	}
 	if s.serveAppJS(httptest.NewRecorder(), "/other.js") {
 		t.Fatal("其它路径不应处理")

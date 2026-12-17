@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/vanadiry/serein/core/store"
@@ -27,24 +28,37 @@ func formatSourceURL(url string) string {
 	return url
 }
 
+func formatCommandArgs(args []string) string {
+	parts := make([]string, len(args))
+	for i, arg := range args {
+		if strings.ContainsAny(arg, " \t\"'") {
+			parts[i] = strconv.Quote(arg)
+		} else {
+			parts[i] = arg
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	cfg := s.config
 
 	kv := map[string]string{
 		"监听地址": fmt.Sprintf("%s:%d", cfg.Serein.Host, cfg.Serein.Port),
+		"下载器":  formatDownloaderChain(cfg.Download),
 		"并发数":  fmt.Sprintf("%d", cfg.Download.Concurrency),
 		"默认平台": strings.Join(cfg.Tracker.Platforms, ", "),
 	}
-
-	switch downloaderKindOf(downloaderConfigValue(cfg.Download.Downloader)) {
-	case dlNDM:
-		kv["下载器"] = "Neat Download Manager"
-	case dlCustom:
-		kv["下载器"] = "自定义命令"
-	case dlUnknown:
-		kv["下载器"] = "无（未识别）"
-	default:
-		kv["下载器"] = "浏览器"
+	if downloaderUses(cfg.Download, "aria2") {
+		kv["aria2 端点"] = cfg.Download.Aria2.EffectiveEndpoint()
+		if strings.TrimSpace(cfg.Download.Aria2.Secret) != "" {
+			kv["aria2 密钥"] = "已设置"
+		} else {
+			kv["aria2 密钥"] = "未设置"
+		}
+	}
+	if downloaderUses(cfg.Download, "command") {
+		kv["命令参数"] = formatCommandArgs(cfg.Download.Command.Args)
 	}
 
 	if len(cfg.RuleSources) > 0 {

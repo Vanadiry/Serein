@@ -39,7 +39,16 @@
 
             var _configSections = [
                 { title: "服务器", keys: ["监听地址"] },
-                { title: "下载", keys: ["下载器", "并发数"] },
+                {
+                    title: "下载",
+                    keys: [
+                        "下载器",
+                        "并发数",
+                        "aria2 端点",
+                        "aria2 密钥",
+                        "命令参数"
+                    ]
+                },
                 { title: "Tracker", keys: ["默认平台"] },
                 { title: "规则和配置", keys: ["规则源", "动态配置", "代理"] }
             ];
@@ -135,6 +144,7 @@
                     html += sectionTitle(sec.title);
                     for (var i = 0; i < sec.keys.length; i++) {
                         var k = sec.keys[i];
+                        if (!config || !(k in config)) continue;
                         var v = config[k] || "";
                         var display =
                             k === "规则源"

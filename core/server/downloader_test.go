@@ -1,29 +1,57 @@
 package server
 
-import "testing"
+import (
+	"testing"
 
-func TestDownloaderKind(t *testing.T) {
-	cases := map[string]string{
-		"":             dlBrowser,
-		"  browser ":   dlBrowser,
-		"ndm":          dlNDM,
-		"aria2c {url}": dlCustom,
-		"aria2c":       dlUnknown,
+	"github.com/vanadiry/serein/core/store"
+)
+
+func TestDownloaderDisplay(t *testing.T) {
+	cases := []struct {
+		dl   store.DownloaderList
+		want string
+	}{
+		{nil, "浏览器"},
+		{store.DownloaderList{"browser"}, "浏览器"},
+		{store.DownloaderList{"ndm"}, "Neat Download Manager"},
+		{store.DownloaderList{"aria2"}, "aria2"},
+		{store.DownloaderList{"command"}, "自定义命令"},
+		{store.DownloaderList{"aria2", "command"}, "aria2 → 自定义命令"},
 	}
-	for in, want := range cases {
-		if got := downloaderKindOf(in); got != want {
-			t.Errorf("downloaderKindOf(%q) = %q, want %q", in, got, want)
+	for _, c := range cases {
+		cfg := store.DownloadConfig{Downloader: c.dl}
+		if got := formatDownloaderChain(cfg); got != c.want {
+			t.Errorf("formatDownloaderChain(%v) = %q, want %q", c.dl, got, c.want)
 		}
 	}
+}
 
-	// 未知值：类型按浏览器处理、描述统一“无（未识别）”
-	if got := parseDownloaderType("aria2c"); got != "browser" {
-		t.Errorf("unknown type = %q, want browser", got)
+func TestDownloaderType(t *testing.T) {
+	cases := []struct {
+		dl   store.DownloaderList
+		want string
+	}{
+		{nil, "browser"},
+		{store.DownloaderList{"browser"}, "browser"},
+		{store.DownloaderList{"ndm"}, "downloader"},
+		{store.DownloaderList{"aria2", "browser"}, "downloader"},
+		{store.DownloaderList{"browser", "aria2"}, "browser"},
 	}
-	if got := parseDownloaderDesc("aria2c"); got != `"无（未识别）"` {
-		t.Errorf("unknown desc = %q", got)
+	for _, c := range cases {
+		cfg := store.DownloadConfig{Downloader: c.dl}
+		if got := downloaderType(cfg); got != c.want {
+			t.Errorf("downloaderType(%v) = %q, want %q", c.dl, got, c.want)
+		}
 	}
-	if got := parseDownloaderDesc(""); got != `"浏览器"` {
-		t.Errorf("empty desc = %q", got)
+}
+
+func TestDownloaderUses(t *testing.T) {
+	cfg := store.DownloadConfig{Downloader: store.DownloaderList{"aria2", "command"}}
+	if !downloaderUses(cfg, "aria2") || !downloaderUses(cfg, "command") || downloaderUses(cfg, "ndm") {
+		t.Error("aria2 与 command 应视为使用中")
+	}
+	cfg.Downloader = store.DownloaderList{"browser", "aria2"}
+	if downloaderUses(cfg, "aria2") {
+		t.Error("浏览器之后的方法不会执行")
 	}
 }
