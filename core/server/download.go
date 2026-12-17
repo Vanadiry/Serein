@@ -1,16 +1,23 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
+	"net/url"
 	"os/exec"
 	"strings"
 	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/vanadiry/serein/core/log"
+	"github.com/vanadiry/serein/core/store"
 )
+
+// openBrowser 便于测试替换浏览器的最终回落
+var openBrowser = OpenBrowser
 
 func (s *Server) handleCallDownloader(w http.ResponseWriter, r *http.Request) {
 	if !isLoopback(r) {
@@ -31,56 +38,125 @@ func (s *Server) handleCallDownloader(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body.URL = u
-	dl := strings.TrimSpace(downloaderConfigValue(s.config.Download.Downloader))
-	log.Logf("[download] %s (downloader=%q)", body.URL, dl)
+	log.Logf("[download] %s (downloader=%q)", body.URL, s.config.Download.EffectiveDownloaders())
+	status, message := s.dispatchDownload(body.URL)
+	writeJSON(w, http.StatusOK, map[string]string{"status": status, "message": message})
+}
 
-	switch downloaderKindOf(dl) {
-	case dlBrowser:
-		OpenBrowser(body.URL)
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "message": "已在浏览器中打开"})
+// dispatchDownload 按配置顺序尝试下载器，全部失败后回落到浏览器
+func (s *Server) dispatchDownload(targetURL string) (string, string) {
+	var failures []string
+	for _, method := range s.config.Download.EffectiveDownloaders() {
+		switch method {
+		case "browser":
+			openBrowser(targetURL)
+			return "ok", "已在浏览器中打开"
 
-	case dlNDM:
-		err := sendToNDM(body.URL)
-		if err != nil {
-			log.LogfWarn("[download] ndm: %v, fallback to browser", err)
-			OpenBrowser(body.URL)
-			writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "message": "Neat Download Manager 未运行，已在浏览器中打开"})
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "message": "已发送到 Neat Download Manager"})
+		case "ndm":
+			if err := sendToNDM(targetURL); err != nil {
+				log.LogfWarn("[download] ndm: %v", err)
+				failures = append(failures, "Neat Download Manager 未运行")
+				continue
+			}
+			return "ok", "已发送到 Neat Download Manager"
 
-	case dlCustom:
-		// 先按空白切分模板，再逐参数替换 {url}，避免 URL 中的空格被拆成额外参数
-		args := strings.Fields(dl)
-		if len(args) == 0 {
-			writeError(w, http.StatusBadRequest, "下载器命令为空")
-			return
-		}
-		for i := range args {
-			args[i] = strings.ReplaceAll(args[i], "{url}", body.URL)
-		}
-		if _, err := exec.LookPath(args[0]); err != nil {
-			log.LogfWarn("[download] %s not found, fallback to browser", args[0])
-			OpenBrowser(body.URL)
-			writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "message": fmt.Sprintf("%s 未找到，已在浏览器中打开", args[0])})
-			return
-		}
-		if err := startDetached(exec.Command(args[0], args[1:]...)); err != nil {
-			log.LogfWarn("[download] 启动 %s 失败: %v", args[0], err)
-			OpenBrowser(body.URL)
-			writeJSON(w, http.StatusOK, map[string]string{
-				"status":  "error",
-				"message": fmt.Sprintf("无法启动 %s，已在浏览器中打开", args[0]),
-			})
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "message": "已调用 " + args[0]})
+		case "aria2":
+			if err := sendToAria2(s.config.Download.Aria2, targetURL); err != nil {
+				log.LogfWarn("[download] aria2: %v", err)
+				failures = append(failures, "aria2 RPC 调用失败")
+				continue
+			}
+			return "ok", "已发送到 aria2"
 
-	default:
-		log.LogfWarn("[download] unknown downloader %q, fallback to browser", dl)
-		OpenBrowser(body.URL)
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "message": "下载器配置未知，已在浏览器中打开"})
+		case "command":
+			program, err := runDownloadCommand(s.config.Download.Command, targetURL)
+			if err != nil {
+				log.LogfWarn("[download] command: %v", err)
+				failures = append(failures, err.Error())
+				continue
+			}
+			return "ok", "已调用 " + program
+
+		default:
+			log.LogfWarn("[download] unknown downloader %q", method)
+			failures = append(failures, fmt.Sprintf("未识别下载器 %q", method))
+		}
 	}
+	openBrowser(targetURL)
+	if len(failures) > 0 {
+		return "ok", strings.Join(failures, "；") + "，已在浏览器中打开"
+	}
+	return "ok", "已在浏览器中打开"
+}
+
+func runDownloadCommand(cfg store.CommandDownloadConfig, targetURL string) (string, error) {
+	if len(cfg.Args) == 0 {
+		return "", fmt.Errorf("下载器命令为空")
+	}
+	args := append([]string(nil), cfg.Args...)
+	for i := range args {
+		args[i] = strings.ReplaceAll(args[i], "{url}", targetURL)
+	}
+	program := args[0]
+	if _, err := exec.LookPath(program); err != nil {
+		return "", fmt.Errorf("%s 未找到", program)
+	}
+	if err := startDetached(exec.Command(program, args[1:]...)); err != nil {
+		log.LogfWarn("[download] 启动 %s 失败: %v", program, err)
+		return "", fmt.Errorf("无法启动 %s", program)
+	}
+	return program, nil
+}
+
+func sendToAria2(cfg store.Aria2DownloadConfig, targetURL string) error {
+	endpoint := cfg.EffectiveEndpoint()
+	parsed, err := url.Parse(endpoint)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return fmt.Errorf("download.aria2.endpoint 不合法")
+	}
+	payload := map[string]any{
+		"jsonrpc": "2.0",
+		"id":      "serein",
+		"method":  "aria2.addUri",
+		"params":  []any{"token:" + cfg.Secret, []string{targetURL}, map[string]any{}},
+	}
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	client := &http.Client{Timeout: 2 * time.Second}
+	resp, err := client.Post(endpoint, "application/json", bytes.NewReader(data))
+	if err != nil {
+		return fmt.Errorf("连接失败: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if err != nil {
+		return fmt.Errorf("读取响应失败: %w", err)
+	}
+	var result struct {
+		Result string `json:"result"`
+		Error  *struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(body, &result); err != nil {
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			return fmt.Errorf("HTTP %d", resp.StatusCode)
+		}
+		return fmt.Errorf("响应不合法")
+	}
+	if result.Error != nil {
+		return fmt.Errorf("RPC 错误：%s", result.Error.Message)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	if strings.TrimSpace(result.Result) == "" {
+		return fmt.Errorf("响应缺少 result")
+	}
+	return nil
 }
 
 func sendToNDM(url string) error {

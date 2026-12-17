@@ -31,7 +31,7 @@ func countZombies(t *testing.T) int {
 }
 
 // 连续下载后不应留下僵尸进程
-// 只测自定义下载器这条路径：未识别的下载器会回退到 OpenBrowser，而 OpenBrowser
+// 只测 command 下载器这条路径：未识别的下载器会回退到 OpenBrowser，而 OpenBrowser
 // 在 macOS 上是 open <url>，测试里跑它会真的用默认浏览器打开测试 URL
 // OpenBrowser 用的同一个 startDetached 在下面单独测
 func TestDownloadDoesNotLeakZombies(t *testing.T) {
@@ -40,8 +40,8 @@ func TestDownloadDoesNotLeakZombies(t *testing.T) {
 		t.Skip("没有 true 命令")
 	}
 	cfg := store.Config{}
-	// 带 {url} 才会被判定为 dlCustom，否则走 OpenBrowser 回退
-	cfg.Download.Downloader = store.DownloaderList{exe + " {url}"}
+	cfg.Download.Downloader = store.DownloaderList{"command"}
+	cfg.Download.Command.Args = []string{exe, "{url}"}
 	s := &Server{config: cfg}
 
 	// 预热，避免把首次调度的噪声算进来
