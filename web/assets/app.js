@@ -729,6 +729,28 @@ async function downloadFile(url) {
 
 function linkWithTooltip(href, innerHTML, os, opts) {
     opts = opts || {};
+    if (opts.command) {
+        var command = String(href);
+        var space = command.search(/\s/);
+        var first = space < 0 ? command : command.slice(0, space);
+        var rest = space < 0 ? "" : command.slice(space);
+        var commandTip =
+            '<span class="text-ok font-semibold">' +
+            escapeHtml(first) +
+            "</span>" +
+            escapeHtml(rest);
+        return (
+            "<span" +
+            ' data-dl="' +
+            escapeAttr(command) +
+            '" class="cursor-pointer" data-tip="' +
+            escapeAttr(commandTip) +
+            '" onmouseenter="showTooltip(event)" onmouseleave="hideTooltip()"' +
+            ' onclick="event.stopPropagation();copyCommandText(this.dataset.dl)">' +
+            innerHTML +
+            "</span>"
+        );
+    }
     var parts = href.split("/");
     var filename = parts[parts.length - 1];
     var tipHTML =
@@ -811,8 +833,12 @@ function openLinksModal(appId, site) {
             }
             urls.forEach(function (u, i) {
                 any = true;
-                items.push({ label: os, url: u });
-                if (proxies[i])
+                items.push({
+                    label: p.is_command ? os + " · 命令" : os,
+                    url: u,
+                    command: !!p.is_command
+                });
+                if (!p.is_command && proxies[i])
                     items.push({ label: os + " · 代理", url: proxies[i] });
             });
         });
@@ -849,9 +875,23 @@ function openLinksModal(appId, site) {
 }
 
 function linkItem(it, autofocus) {
-    var abs = escapeAttr(absoluteUrl(it.url));
+    var raw = escapeAttr(it.command ? it.url : absoluteUrl(it.url));
     var cls =
         'class="px-2.5 py-1 rounded-chip border border-bord bg-transparent text-sub text-xs cursor-pointer hover:bg-active hover:text-text"';
+    var copyBtn =
+        '<button data-url="' +
+        raw +
+        (autofocus ? " data-autofocus" : "") +
+        ' onclick="copyLink(this)" ' +
+        cls +
+        ">复制</button>";
+    var openBtn = it.command
+        ? ""
+        : '<button data-url="' +
+          raw +
+          '" onclick="openUrl(this.dataset.url)" ' +
+          cls +
+          ">打开</button>";
     return (
         '<div class="mb-5">' +
         '<div class="flex items-center justify-between mb-1.5">' +
@@ -859,21 +899,12 @@ function linkItem(it, autofocus) {
         escapeHtml(it.label) +
         "</div>" +
         '<div class="flex gap-2">' +
-        '<button data-url="' +
-        abs +
-        (autofocus ? " data-autofocus" : "") +
-        ' onclick="copyLink(this)" ' +
-        cls +
-        ">复制</button>" +
-        '<button data-url="' +
-        abs +
-        '" onclick="openUrl(this.dataset.url)" ' +
-        cls +
-        ">打开</button>" +
+        copyBtn +
+        openBtn +
         "</div>" +
         "</div>" +
         '<input value="' +
-        abs +
+        raw +
         '" spellcheck="false" class="input w-full">' +
         "</div>"
     );
@@ -926,6 +957,17 @@ function copyButton(btn, text) {
 
 function copyLink(btn) {
     copyButton(btn);
+}
+
+function copyCommandText(text) {
+    copyToClipboard(text).then(
+        function () {
+            _makeToast("已复制命令", escapeHtml(text), "bg-ok", "bg-ok/80", 3);
+        },
+        function () {
+            _makeToast("复制失败", "未能写入剪贴板", "bg-err", "bg-err/80", 5);
+        }
+    );
 }
 
 // 纯文本提示

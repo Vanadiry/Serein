@@ -593,7 +593,8 @@
                                     os,
                                     {
                                         method: p.download_method,
-                                        proxy: proxies[i]
+                                        proxy: proxies[i],
+                                        command: p.is_command
                                     }
                                 );
                             });
