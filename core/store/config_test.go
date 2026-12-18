@@ -56,6 +56,7 @@ func TestSourcesConfigParse(t *testing.T) {
 	data := `[sources]
 rules = ["https://example.com/_source.json", "/tmp/private/_source.json"]
 profiles = ["https://example.com/profile.json", "/tmp/private/profile.json"]
+rules_dev = ["/tmp/a/_source.json", "/tmp/b/_source.json"]
 `
 	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
 		t.Fatal(err)
@@ -73,6 +74,11 @@ profiles = ["https://example.com/profile.json", "/tmp/private/profile.json"]
 		cfg.Sources.Profiles[0] != "https://example.com/profile.json" ||
 		cfg.Sources.Profiles[1] != "/tmp/private/profile.json" {
 		t.Errorf("profiles = %v", cfg.Sources.Profiles)
+	}
+	if len(cfg.Sources.RulesDev) != 2 ||
+		cfg.Sources.RulesDev[0] != "/tmp/a/_source.json" ||
+		cfg.Sources.RulesDev[1] != "/tmp/b/_source.json" {
+		t.Errorf("rules_dev = %v", cfg.Sources.RulesDev)
 	}
 }
 

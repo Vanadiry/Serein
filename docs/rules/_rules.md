@@ -38,12 +38,12 @@
 
 ## 本地开发校验
 
-规则编写期间，可以在 `config.toml` 中，配置指向你开发目录的 `_source.json` 文件。
+规则编写期间，可以在 `config.toml` 中，配置一个或多个指向你开发目录的 `_source.json` 文件。
 
 ```toml
 [sources]
-rules_dev = "~/Project/SereinRulesList/_source.json"
-# 路径支持 ~ 展开，仅支持本地路径
+rules_dev = ["~/Project/SereinRulesList/_source.json"]
+# 可填写多个，路径支持 ~ 展开，仅支持本地路径
 ```
 
 配置后，可以在规则页面顶栏，点击“校验规则 [Dev]”按钮，校验规则是否编写错误。  

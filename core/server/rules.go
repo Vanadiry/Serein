@@ -58,14 +58,25 @@ func (s *Server) handleRulesCheck(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(r.Body).Decode(&body)
 
 	if body.Dev {
-		if s.config.Sources.RulesDev == "" {
+		if len(s.config.Sources.RulesDev) == 0 {
 			writeError(w, http.StatusBadRequest, "未配置 rules_dev")
 			return
 		}
-		issues, err := store.ValidateDevSource(s.config.Sources.RulesDev, s.config.RuleValues)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
+		issues := []store.RuleIssue{}
+		for _, path := range s.config.Sources.RulesDev {
+			found, err := store.ValidateDevSource(path, s.config.RuleValues)
+			if err != nil {
+				msg := err.Error()
+				if !strings.Contains(msg, path) {
+					msg = path + ": " + msg
+				}
+				issues = append(issues, store.RuleIssue{Level: "error", Message: msg})
+				continue
+			}
+			for _, is := range found {
+				is.Message = path + ": " + is.Message
+				issues = append(issues, is)
+			}
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"issues": issues})
 		return

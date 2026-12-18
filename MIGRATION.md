@@ -60,9 +60,11 @@ profiles = ["https://example.com/profile.json"]
 
 旧的 `user/profile.json` 不再读取，你可以删除这个文件，然后在 Serein 中重新拉取配置。
 
-### 规则源编写
+### 开发者
 
 仅在你自己编写规则表或动态配置，才阅读此段。
 
 对于动态配置，新增 `profile_id` 字段，移除 `version` 字段。  
 程序会在拉取配置时，比对两个文件的数据，来判断是否需要更新。
+
+旧配置中的 `serein.rule_source_dev` 移至 `[sources].rules_dev` 数组。

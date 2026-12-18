@@ -16,7 +16,7 @@ import (
 type SourcesConfig struct {
 	Rules    []string `toml:"rules,omitempty"`
 	Profiles []string `toml:"profiles,omitempty"`
-	RulesDev string   `toml:"rules_dev,omitempty"` // 可选：本地开发规则源（_source.json 路径）
+	RulesDev []string `toml:"rules_dev,omitempty"` // 可选：本地开发规则源（_source.json 路径）
 }
 
 type Config struct {
