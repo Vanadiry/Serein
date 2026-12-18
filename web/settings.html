@@ -57,13 +57,13 @@
                 );
             }
 
+            var _prefs = { theme: "auto" };
+
             function renderLeft() {
                 var prefs = {};
                 for (var i = 0; i < _prefDefs.length; i++) {
                     var d = _prefDefs[i];
-                    prefs[d.key] = d.choices
-                        ? getThemePreference()
-                        : localStorage.getItem(d.key) || "";
+                    prefs[d.key] = _prefs[d.key] || "";
                 }
 
                 var sections = {};
@@ -159,24 +159,58 @@
             }
 
             function onPrefChange(key, value) {
-                if (key === "theme") {
-                    setThemePreference(value);
-                } else {
-                    localStorage.setItem(key, value);
-                }
+                _prefs[key] = value;
+                if (key === "theme") setThemePreference(value);
             }
 
-            function saveSettings() {
-                for (var i = 0; i < _prefDefs.length; i++) {
-                    var el = document.getElementById("f-" + _prefDefs[i].key);
-                    if (el) onPrefChange(_prefDefs[i].key, el.value);
+            async function loadSettings() {
+                var data;
+                try {
+                    data = await api("/api/settings");
+                } catch (e) {
+                    showRequestError(e);
+                    return;
                 }
+                if (!data) return;
+                _prefs = data.prefs || {};
+                if (_prefs.theme) setThemePreference(_prefs.theme);
+                renderLeft();
+                renderRight(data.config || {});
+            }
+
+            async function saveSettings() {
+                var updates = {};
+                for (var i = 0; i < _prefDefs.length; i++) {
+                    var key = _prefDefs[i].key;
+                    var el = document.getElementById("f-" + key);
+                    if (el) {
+                        _prefs[key] = el.value;
+                        updates[key] = el.value;
+                    }
+                }
+                var res;
+                try {
+                    res = await apiPost("/api/settings", updates);
+                } catch (e) {
+                    showRequestError(e);
+                    return;
+                }
+                if (!res) return;
+                if (res.error) {
+                    _makeToast(
+                        "错误",
+                        escapeHtml(res.error),
+                        "bg-err",
+                        "bg-err/80",
+                        0
+                    );
+                    return;
+                }
+                await loadSettings();
             }
 
             renderLeft();
-            api("/api/config").then(function (data) {
-                renderRight(data.config || data);
-            });
+            loadSettings();
         </script>
     </body>
 </html>

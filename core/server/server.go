@@ -201,6 +201,10 @@ func (s *Server) serveAppJS(w http.ResponseWriter, path string) bool {
 	w.Header().Set("Content-Type", "application/javascript")
 	data = bytes.Replace(data, []byte(`"__DL__"`), dlDesc, 1)
 	data = bytes.Replace(data, []byte(`"__DL_TYPE__"`), dlType, 1)
+	prefs, _ := json.Marshal(store.BuildPreferencesKV(s.home))
+	prefix := append([]byte("window.SEREIN_PREFS="), prefs...)
+	prefix = append(prefix, ';', '\n')
+	data = append(prefix, data...)
 	w.Write(data)
 	return true
 }

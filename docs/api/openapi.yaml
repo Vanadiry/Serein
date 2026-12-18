@@ -268,6 +268,51 @@ paths:
                     type: string
                     description: 本地规则目录，为空表示未启用。
 
+  /api/settings:
+    get:
+      tags: [Config]
+      summary: 读取前端偏好与配置摘要
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  prefs:
+                    type: object
+                    description: 前端偏好，未设置项使用默认值
+                    additionalProperties: { type: string }
+                  config:
+                    type: object
+                    description: 面向展示的配置键值对
+                    additionalProperties: { type: string }
+    post:
+      tags: [Config]
+      summary: 保存前端偏好
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: string
+                    description: 已接受的偏好项
+                  error:
+                    type: string
+                    description: 被拒绝的偏好项
+
   # Sync
   /api/sync:
     post:

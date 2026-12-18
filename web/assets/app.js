@@ -128,9 +128,8 @@ function emptyState(title, descHtml, align) {
     );
 }
 
-// 主题：localStorage > 系统偏好
+// 主题：后端注入偏好 > 系统偏好
 (function () {
-    var saved = localStorage.getItem("theme");
     function applyBySystem() {
         return window.matchMedia("(prefers-color-scheme: light)").matches;
     }
@@ -139,20 +138,21 @@ function emptyState(title, descHtml, align) {
             theme === "light" || (theme !== "dark" && applyBySystem());
         document.documentElement.classList.toggle("light", isLight);
     }
-    setTheme(saved || "auto");
+    function getThemePreference() {
+        return (window.SEREIN_PREFS && window.SEREIN_PREFS.theme) || "auto";
+    }
+    setTheme(getThemePreference());
     window
         .matchMedia("(prefers-color-scheme: light)")
         .addEventListener("change", function () {
-            var current = localStorage.getItem("theme") || "auto";
-            if (current === "auto") setTheme("auto");
+            if (getThemePreference() === "auto") setTheme("auto");
         });
     window.setThemePreference = function (theme) {
-        localStorage.setItem("theme", theme);
+        window.SEREIN_PREFS = window.SEREIN_PREFS || {};
+        window.SEREIN_PREFS.theme = theme;
         setTheme(theme);
     };
-    window.getThemePreference = function () {
-        return localStorage.getItem("theme") || "auto";
-    };
+    window.getThemePreference = getThemePreference;
 })();
 
 fetch(API + "/api/config")

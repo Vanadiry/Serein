@@ -1,5 +1,16 @@
 # Changelog
 
+## [v3.0.0-dev.3] - 2026-12-18
+
+### Added
+
+- 新增 `/api/settings` 偏好读写接口
+- 点击侧栏更新计数可定位首个未确认更新
+
+### Changed
+
+- 前端偏好改为保存在 `user/settings/preferences.json`，不再使用浏览器存储
+
 ## [v3.0.0-dev.2] - 2026-12-18
 
 ### Breaking Changes
