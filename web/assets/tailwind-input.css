@@ -313,3 +313,27 @@ main > div:not(.hidden) {
     pointer-events: auto;
     flex-shrink: 0;
 }
+
+/* Toast 标题与内容分界线上的状态条：倒计时 / 进度 */
+.toast-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    overflow: hidden;
+    pointer-events: none;
+    background: rgba(0, 0, 0, 0.2);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+.toast-bar.is-active {
+    opacity: 1;
+}
+.toast-bar-fill {
+    width: 100%;
+    height: 100%;
+    background: rgba(255, 255, 255, 0.85);
+    transform-origin: left center;
+    transform: scaleX(0);
+}

@@ -92,11 +92,11 @@ function _refreshToastLayout(toastEl) {
 
 // updateToastEl 更新已存在 toast 的配色与内容（保留右上角关闭按钮）
 function updateToastEl(el, title, body, titleBg, bodyBg) {
-    var head = el.querySelector("div:first-child");
-    var bodyEl = el.querySelector("div:last-child");
+    var head = el.children[0];
+    var bodyEl = el.children[1];
     head.className =
         titleBg +
-        " text-white font-semibold px-4 py-2 rounded-t-control flex items-center justify-between gap-3";
+        " relative text-white font-semibold px-4 py-2 rounded-t-control flex items-center justify-between gap-3";
     head.querySelector("span:first-child").textContent = title;
     bodyEl.className =
         bodyBg +
@@ -113,9 +113,11 @@ function _makeToast(title, body, titleBg, bodyBg, autoCloseSec) {
     el.style.opacity = "0";
     el.style.transform = "translateY(8px)";
     el.innerHTML =
-        '<div><span class="truncate min-w-0 flex-1"></span><button type="button" data-toast-close aria-label="关闭" class="cursor-pointer text-white opacity-60 hover:opacity-100 text-base leading-none border-0 bg-transparent p-0 shrink-0 w-6 h-6 -my-1 flex items-center justify-center">✕</button></div>' +
+        '<div><span class="truncate min-w-0 flex-1"></span><button type="button" data-toast-close aria-label="关闭" class="cursor-pointer text-white opacity-60 hover:opacity-100 text-base leading-none border-0 bg-transparent p-0 shrink-0 w-6 h-6 -my-1 flex items-center justify-center">✕</button><div class="toast-bar" aria-hidden="true"><div class="toast-bar-fill"></div></div></div>' +
         "<div></div>";
     updateToastEl(el, title, body, titleBg, bodyBg);
+    var bar = el.querySelector(".toast-bar");
+    var barFill = el.querySelector(".toast-bar-fill");
     _toastStackEl.appendChild(el);
     requestAnimationFrame(function () {
         el.style.opacity = "1";
@@ -126,10 +128,60 @@ function _makeToast(title, body, titleBg, bodyBg, autoCloseSec) {
     var startedAt = 0;
     var remainingMs = 0;
     var ttlSec = 0;
+    var barMode = "";
+    var barTotalMs = 0;
+    var barRaf = 0;
     var visible = false;
     var hovered = false;
     var focused = false;
     var closed = false;
+
+    function showBar(mode) {
+        barMode = mode;
+        bar.classList.add("is-active");
+        if (mode === "countdown") {
+            barFill.style.transition = "none";
+            renderCountdown();
+        } else if (mode === "progress") {
+            barFill.style.transition = "transform 0.2s linear";
+        }
+    }
+
+    function hideBar() {
+        barMode = "";
+        stopBarLoop();
+        barFill.style.transition = "none";
+        bar.classList.remove("is-active");
+    }
+
+    function renderCountdown() {
+        var rem = remainingMs;
+        if (timer) {
+            rem = Math.max(0, remainingMs - (Date.now() - startedAt));
+        }
+        var ratio = barTotalMs > 0 ? rem / barTotalMs : 0;
+        ratio = Math.max(0, Math.min(1, ratio));
+        barFill.style.transform = "scaleX(" + ratio + ")";
+    }
+
+    function stopBarLoop() {
+        if (barRaf) {
+            cancelAnimationFrame(barRaf);
+            barRaf = 0;
+        }
+    }
+
+    function startBarLoop() {
+        if (barRaf || barMode !== "countdown") return;
+        barRaf = requestAnimationFrame(function tick() {
+            barRaf = 0;
+            if (closed || barMode !== "countdown") return;
+            renderCountdown();
+            if (timer) {
+                barRaf = requestAnimationFrame(tick);
+            }
+        });
+    }
 
     function armTimer() {
         if (closed) return;
@@ -145,6 +197,7 @@ function _makeToast(title, body, titleBg, bodyBg, autoCloseSec) {
                 startedAt = Date.now();
                 timer = setTimeout(close, remainingMs);
             }
+            startBarLoop();
         } else {
             if (timer) {
                 remainingMs -= Date.now() - startedAt;
@@ -152,6 +205,8 @@ function _makeToast(title, body, titleBg, bodyBg, autoCloseSec) {
                 clearTimeout(timer);
                 timer = null;
             }
+            stopBarLoop();
+            if (barMode === "countdown") renderCountdown();
             if (ttlSec > 0 && remainingMs <= 0) {
                 close();
             }
@@ -164,8 +219,14 @@ function _makeToast(title, body, titleBg, bodyBg, autoCloseSec) {
             clearTimeout(timer);
             timer = null;
         }
-        remainingMs = ttlSec * 1000;
+        barTotalMs = ttlSec * 1000;
+        remainingMs = barTotalMs;
         startedAt = 0;
+        if (ttlSec > 0) {
+            showBar("countdown");
+        } else {
+            hideBar();
+        }
         armTimer();
     }
 
@@ -176,6 +237,7 @@ function _makeToast(title, body, titleBg, bodyBg, autoCloseSec) {
             clearTimeout(timer);
             timer = null;
         }
+        stopBarLoop();
         el.style.opacity = "0";
         el.style.transform = "translateY(8px)";
         _scheduleToastVisibility();
@@ -224,6 +286,23 @@ function _makeToast(title, body, titleBg, bodyBg, autoCloseSec) {
             if (visible === v) return;
             visible = v;
             armTimer();
+        },
+        // setProgress(done, total) 或 setProgress(percent)
+        // 用于常驻进度 toast；done() 后会自动切换为倒计时条或隐藏
+        setProgress: function (done, total) {
+            if (closed) return toast;
+            var pct =
+                total === undefined
+                    ? Number(done)
+                    : total > 0
+                      ? (done / total) * 100
+                      : 0;
+            if (!isFinite(pct)) pct = 0;
+            pct = Math.max(0, Math.min(100, pct));
+            stopBarLoop();
+            showBar("progress");
+            barFill.style.transform = "scaleX(" + pct / 100 + ")";
+            return toast;
         },
         close: close,
         // done(body, level, ttl, title)

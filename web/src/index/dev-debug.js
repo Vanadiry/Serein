@@ -10,6 +10,24 @@ export function triggerDevDebug() {
         8
     );
     window._makeToast("错误", "这是一条错误提示。", "bg-err", "bg-err/80", 0);
+    var progressToast = window.showLoading("进度示例", "正在处理...");
+    var step = 0;
+    var progressTimer = setInterval(function () {
+        if (progressToast.closed()) {
+            clearInterval(progressTimer);
+            return;
+        }
+        step += 10;
+        progressToast.setProgress(step, 100);
+        if (step >= 100) {
+            clearInterval(progressTimer);
+            setTimeout(function () {
+                if (!progressToast.closed()) {
+                    progressToast.done("处理完成，接下来展示倒计时", "ok");
+                }
+            }, 500);
+        }
+    }, 250);
     var errs = [
         {
             tracker: "桌面：开发",
