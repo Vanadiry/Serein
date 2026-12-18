@@ -117,18 +117,22 @@
         {#each links as link (link.key)}
             {@html link.html}
         {/each}
-        {#if versionStatus === "update"}
-            <button
-                type="button"
-                onclick={() => onConfirm(app.app_id)}
-                class="mx-3 border-0 bg-transparent p-0 cursor-pointer"
-                data-tip="确认这个更新"
-                onmouseenter={(e) => window.showTooltip(e, "确认这个更新")}
-                onmouseleave={() => window.hideTooltip()}
-            >
-                {@html window.iconYes("应用更新", "w-5 h-5")}
-            </button>
-        {/if}
+        <span
+            class="mx-3 w-7 h-7 inline-flex items-center justify-center shrink-0"
+        >
+            {#if versionStatus === "update"}
+                <button
+                    type="button"
+                    onclick={() => onConfirm(app.app_id)}
+                    class="border-0 bg-transparent p-0 cursor-pointer inline-flex items-center justify-center"
+                    data-tip="确认这个更新"
+                    onmouseenter={(e) => window.showTooltip(e, "确认这个更新")}
+                    onmouseleave={() => window.hideTooltip()}
+                >
+                    {@html window.iconYes("应用更新", "w-5 h-5")}
+                </button>
+            {/if}
+        </span>
         <button
             type="button"
             onclick={() => onEdit(app.app_id)}
