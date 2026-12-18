@@ -162,6 +162,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/progress/cancel/{task_id}", handleProgressCancel)
 	s.mux.HandleFunc("GET /api/events", handleEvents)
 	s.mux.HandleFunc("GET /api/config", s.handleConfig)
+	s.mux.HandleFunc("GET /api/info", s.handleInfo)
 	s.mux.HandleFunc("GET /api/settings", s.handleSettingsGet)
 	s.mux.HandleFunc("POST /api/settings", s.handleSettingsPost)
 	s.mux.HandleFunc("POST /api/sync", s.handleSync)

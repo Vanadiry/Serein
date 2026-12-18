@@ -313,6 +313,24 @@ paths:
                     type: string
                     description: 被拒绝的偏好项
 
+  /api/info:
+    get:
+      tags: [Config]
+      summary: 读取应用信息
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+                  version: { type: string }
+                  license: { type: string }
+                  repository: { type: string }
+                  copyright: { type: string }
+
   # Sync
   /api/sync:
     post:
