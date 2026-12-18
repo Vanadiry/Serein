@@ -105,6 +105,19 @@
             : "px-2 py-0.5 rounded-chip text-xs border border-bord bg-transparent text-sub hover:text-text cursor-pointer transition-colors";
     }
 
+    var PLATFORM_ORDER = ["windows", "linux", "macos", "android", "ios"];
+
+    function orderedPlatforms(r) {
+        var plats = (r.platforms || []).slice();
+        var rank = function (p) {
+            var i = PLATFORM_ORDER.indexOf(p);
+            return i < 0 ? PLATFORM_ORDER.length : i;
+        };
+        return plats.sort(function (a, b) {
+            return rank(a) - rank(b);
+        });
+    }
+
     function toggleFilter(os) {
         activeFilters = { ...activeFilters, [os]: !activeFilters[os] };
     }
@@ -339,7 +352,11 @@
                         </button>
                     </span>
                 </div>
-                <div id="card-grid" class="grid grid-cols-5 gap-3">
+                <div
+                    id="card-grid"
+                    class="grid gap-3"
+                    style="grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));"
+                >
                     {#if allSourceRules.length === 0}
                         <div class="col-span-full">
                             <div class="text-sub text-sm text-center py-16">
@@ -354,9 +371,10 @@
                     {:else}
                         {#each filteredRules as r (r.app_id)}
                             {@const st = window.statusInfo(r.status)}
+                            {@const platList = orderedPlatforms(r)}
                             <div
                                 data-appid={r.app_id}
-                                class="bg-surface-alt border border-bord-mid rounded-card p-3 flex flex-col card-h hover:border-bord transition-colors"
+                                class="bg-surface-alt border border-bord-mid rounded-card p-3 flex flex-col hover:border-bord-strong transition-colors"
                             >
                                 <div class="text-sm font-semibold truncate">
                                     <span
@@ -364,6 +382,7 @@
                                         class="select-text{st && st.nameClass
                                             ? ' ' + st.nameClass
                                             : ''}"
+                                        title={r.name || r.app_id}
                                         data-tip={tooltipHtml(r)}
                                         onmouseenter={(e) =>
                                             window.showTooltip(
@@ -387,19 +406,20 @@
                                 </div>
                                 <div
                                     class="select-text text-xs text-sub mt-1 truncate"
+                                    title={r.description || r.app_id}
                                 >
                                     {r.description || r.app_id}
                                 </div>
                                 <div
-                                    class="flex-1 mt-3 flex flex-col gap-1 pl-2"
+                                    class="flex-1 mt-3 grid grid-cols-2 gap-1.5 content-start"
                                 >
-                                    {#each r.platforms || [] as p (p)}
+                                    {#each platList as p (p)}
                                         <label
-                                            class="flex items-center gap-2 text-xs text-sub cursor-pointer"
+                                            class="flex items-center gap-1.5 px-1 py-0.5 text-xs text-sub cursor-pointer min-w-0"
                                         >
                                             <input
                                                 type="checkbox"
-                                                class="rule-cb"
+                                                class="rule-cb shrink-0 accent-accent"
                                                 data-os={p}
                                                 checked={isChecked(r.app_id, p)}
                                                 onchange={(e) =>
@@ -409,7 +429,9 @@
                                                         e.currentTarget.checked
                                                     )}
                                             />
-                                            {window.platformLabel(p)}
+                                            <span class="truncate">
+                                                {window.platformLabel(p)}
+                                            </span>
                                         </label>
                                     {/each}
                                 </div>
@@ -420,11 +442,11 @@
                                                 r.app_id,
                                                 selectedPlatforms(r)
                                             )}
-                                        class="flex-1 text-center text-xs border border-bord rounded-control py-1 cursor-pointer hover:border-accent transition-colors {added[
+                                        class="flex-1 text-center text-xs border rounded-md py-1 cursor-pointer hover:border-accent transition-colors {added[
                                             r.app_id
                                         ]
-                                            ? 'text-ok'
-                                            : 'text-sub hover:text-text'}"
+                                            ? 'text-ok border-ok/50'
+                                            : 'text-sub border-bord hover:text-text'}"
                                     >
                                         {added[r.app_id] ? "✓" : "追踪"}
                                     </button>
@@ -434,11 +456,12 @@
                                                 r.app_id,
                                                 selectedPlatforms(r)
                                             )}
-                                        class="flex-1 text-center text-xs border border-bord rounded-control py-1 cursor-pointer hover:border-accent transition-colors {copyFeedback[
+                                        class="flex-1 text-center text-xs border rounded-md py-1 cursor-pointer hover:border-accent transition-colors {copyFeedback[
                                             r.app_id
                                         ]
-                                            ? copyFeedback[r.app_id].cls
-                                            : 'text-sub hover:text-text'}"
+                                            ? copyFeedback[r.app_id].cls +
+                                              ' border-bord'
+                                            : 'text-sub border-bord hover:text-text'}"
                                     >
                                         {copyFeedback[r.app_id]
                                             ? copyFeedback[r.app_id].text
