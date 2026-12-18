@@ -1,5 +1,5 @@
 <script>
-    let { os, cls = "w-4 h-4" } = $props();
+    let { os, cls = "w-5 h-5" } = $props();
 
     const ICON_MAP = {
         macos: "apple",
@@ -26,7 +26,7 @@
     );
 </script>
 
-<span class="icon-bg inline-flex">
+<span class="icon-bg icon-bg-tight inline-flex">
     {#if icon}
         <img
             src={"/assets/svg/" + icon + ".svg"}

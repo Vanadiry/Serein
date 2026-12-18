@@ -73,7 +73,7 @@
             <span class="opacity-50">
                 <span class="inline-flex gap-px">
                     {#each g.oses as os (os)}
-                        <PlatformIcon {os} cls="w-4 h-4" />
+                        <PlatformIcon {os} cls="w-5 h-5" />
                     {/each}
                 </span>
             </span>
@@ -105,7 +105,7 @@
                 <span class="opacity-50">
                     <span class="inline-flex gap-px">
                         {#each g.oses as os (os)}
-                            <PlatformIcon {os} cls="w-4 h-4" />
+                            <PlatformIcon {os} cls="w-5 h-5" />
                         {/each}
                     </span>
                 </span>

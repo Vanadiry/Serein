@@ -204,6 +204,9 @@ textarea,
 .icon-bg img {
     display: block;
 }
+.icon-bg.icon-bg-tight {
+    padding: 2px;
+}
 .icon-bg-pink {
     background: var(--c-accent);
     border-radius: 4px;
