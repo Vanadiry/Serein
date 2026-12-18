@@ -361,10 +361,15 @@ async function asyncCheck(apiPath, body, onDone) {
 }
 
 // SSE 进度拉取规则
+function cleanSyncError(msg) {
+    msg = String(msg || "");
+    var m = msg.match(/^Get "[^"]+": ([\s\S]*)$/);
+    return m ? m[1] : msg;
+}
+
 function startSyncProgress(taskId) {
     var sourcesSkipped = 0,
         sourcesUpdated = 0,
-        sourcesFailed = 0,
         filesTotal = 0,
         fileErrors = 0;
     var pm = showProgressModal(
@@ -404,36 +409,6 @@ function startSyncProgress(taskId) {
             settled = true;
             evt.close();
             pm.close();
-            var parts = [];
-            if (d.sources_skipped > 0)
-                parts.push(d.sources_skipped + " 个源已是最新，跳过");
-            if (d.sources_updated > 0)
-                parts.push(
-                    d.sources_updated + " 个源已更新，共 " + d.files + " 条规则"
-                );
-            else if (d.sources_updated == 0 && d.sources_total > 0)
-                parts.push("无任何规则源需要更新");
-            var failures = d.failures || [];
-            var failedSources = d.sources_failed || 0;
-            if (failures.length > 0) {
-                var lines = [];
-                for (var i = 0; i < failures.length && i < 20; i++) {
-                    var f = failures[i];
-                    lines.push(
-                        escapeHtml(f.source) +
-                            (f.file ? "/" + escapeHtml(f.file) : "") +
-                            "：" +
-                            escapeHtml(f.error)
-                    );
-                }
-                if (failures.length > 20)
-                    lines.push("...还有 " + (failures.length - 20) + " 条");
-                parts.push(
-                    failedSources + " 个源更新失败：<br>" + lines.join("<br>")
-                );
-            } else if (d.file_errors > 0) {
-                parts.push(d.file_errors + " 条规则下载失败");
-            }
             if (d.cancelled) {
                 _makeToast(
                     "已终止",
@@ -445,15 +420,109 @@ function startSyncProgress(taskId) {
                 if (typeof loadSources === "function") loadSources();
                 return;
             }
-            var msg = parts.length > 0 ? parts.join("<br>") : "同步完成";
+            var failures = d.failures || [];
+            var failedSources = d.sources_failed || 0;
+            var fileErrors = d.file_errors || 0;
+            var updated = d.sources_updated || 0;
+            var skipped = d.sources_skipped || 0;
+            var files = d.files || 0;
             var hasError =
-                d.file_errors > 0 || failedSources > 0 || sourcesFailed > 0;
-            showLoading("拉取规则", msg).done(msg, hasError ? "err" : "ok");
+                fileErrors > 0 || failedSources > 0 || failures.length > 0;
+            if (!hasError) {
+                var lines = [];
+                if (updated > 0) {
+                    lines.push(
+                        "已更新 " + updated + " 个源，共 " + files + " 条规则"
+                    );
+                }
+                if (skipped > 0) {
+                    lines.push(
+                        updated > 0
+                            ? "另有 " + skipped + " 个源已是最新，跳过"
+                            : "所有规则源已是最新，无需更新"
+                    );
+                }
+                if (!lines.length) lines.push("同步完成");
+                _makeToast(
+                    "拉取规则",
+                    lines.map(escapeHtml).join("<br>"),
+                    "bg-ok",
+                    "bg-ok/80",
+                    5
+                );
+            } else {
+                var heading = function (title, count) {
+                    return (
+                        '<div class="check-error-heading">' +
+                        escapeHtml(title) +
+                        (count
+                            ? '<span class="check-error-count">' +
+                              escapeHtml(count) +
+                              "</span>"
+                            : "") +
+                        "</div>"
+                    );
+                };
+                var line = function (text) {
+                    return '<div class="check-error-line">' + text + "</div>";
+                };
+                var body = "";
+                var resultLines = [];
+                if (updated > 0) {
+                    resultLines.push(
+                        "已更新 " + updated + " 个源，共 " + files + " 条规则"
+                    );
+                }
+                if (skipped > 0) {
+                    resultLines.push(skipped + " 个源已是最新，跳过");
+                }
+                if (resultLines.length) {
+                    body +=
+                        '<div class="check-error-section">' +
+                        heading("结果") +
+                        resultLines
+                            .map(function (text) {
+                                return line(escapeHtml(text));
+                            })
+                            .join("") +
+                        "</div>";
+                }
+                if (failures.length) {
+                    body +=
+                        '<div class="check-error-section">' +
+                        heading("失败", failures.length + " 条") +
+                        failures
+                            .map(function (f) {
+                                var where =
+                                    escapeHtml(f.source || "") +
+                                    (f.file ? "/" + escapeHtml(f.file) : "");
+                                return line(
+                                    where +
+                                        "：" +
+                                        escapeHtml(cleanSyncError(f.error))
+                                );
+                            })
+                            .join("") +
+                        "</div>";
+                } else {
+                    body +=
+                        '<div class="check-error-section">' +
+                        heading("失败") +
+                        line(fileErrors + " 条规则下载失败") +
+                        "</div>";
+                }
+                var title =
+                    failedSources > 0
+                        ? failedSources + " 个源更新失败"
+                        : fileErrors > 0
+                          ? fileErrors + " 条规则下载失败"
+                          : "拉取规则失败";
+                _makeToast(title, body, "bg-err", "toast-error-body", 0);
+            }
             if (typeof loadSources === "function") loadSources();
             return;
         }
         if (d.step === "error") {
-            sourcesFailed++;
             pm.setStatus(d.name + " 获取失败");
             return;
         }

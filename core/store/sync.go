@@ -3,9 +3,11 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -39,6 +41,15 @@ const (
 	commitLockRetry   = 100 * time.Millisecond
 	commitLockTimeout = 30 * time.Second
 )
+
+// syncErrorText 返回给用户看的失败原因，去掉 net/http 自动加的 Get "url": 前缀
+func syncErrorText(err error) string {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err.Error()
+	}
+	return err.Error()
+}
 
 // getHTTP GET 一个 URL，校验状态码并限长读取
 func getHTTP(ctx context.Context, url string, limit int64) ([]byte, error) {
@@ -237,7 +248,7 @@ func SyncAllSourcesAsync(home string, sources []string, concurrency int, p *prog
 			log.LogfWarn("[sync] 获取 %s 失败: %v", src, err)
 			st.total++
 			st.failed++
-			st.failures = append(st.failures, syncFailure{Source: src, Error: err.Error()})
+			st.failures = append(st.failures, syncFailure{Source: src, Error: syncErrorText(err)})
 			continue
 		}
 		// ID 已被更靠前的源认领：计入总数但不算失败
@@ -362,7 +373,7 @@ func walkSource(ctx context.Context, s *SourceInfo, rawBody []byte, sourceURL, d
 			if err != nil {
 				p.Send("error", subURL+" 获取失败", 0, 0)
 				log.LogfWarn("[sync] 获取 %s 失败: %v", subURL, err)
-				resultFails[i] = []syncFailure{{Source: subURL, Error: err.Error()}}
+				resultFails[i] = []syncFailure{{Source: subURL, Error: syncErrorText(err)}}
 				return
 			}
 			// 目录名即该规则子源的 ID，不一致则无法确定落盘位置
@@ -597,7 +608,7 @@ func downloadLeaves(ctx context.Context, rulesDir string, leaves []leafSrc, conc
 				case err != nil:
 					leafFailed[task.leaf] = true
 					fileErrors++
-					failures = append(failures, syncFailure{Source: task.id, File: task.rel, Error: err.Error()})
+					failures = append(failures, syncFailure{Source: task.id, File: task.rel, Error: syncErrorText(err)})
 					name += " (失败)"
 				case overBudget[task.leaf]:
 					// 已在别处判定超预算，这里不再保留内容
