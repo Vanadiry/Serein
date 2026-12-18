@@ -335,13 +335,6 @@
     }
 
     async function editVersion(appId) {
-        var modal = window.showModal(`
-      <div class="text-base font-bold mb-4">编辑版本 — ${window.escapeHtml(appId)}</div>
-      <div id="edit-platforms" class="flex flex-col gap-2 mb-4"></div>
-      <div class="flex gap-2">
-        <button onclick="closeModal(this.closest('.fixed'))" class="flex-1 px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">取消</button>
-        <button id="btn-save-version" class="flex-1 px-4 py-2 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default">保存</button>
-      </div>`);
         var detail;
         try {
             detail = await window.api(
@@ -349,7 +342,6 @@
             );
         } catch (e) {
             window.showRequestError(e);
-            window.closeModal(modal);
             return;
         }
         var entry = (detail || []).find(function (e) {
@@ -359,29 +351,63 @@
             entry && entry.current_version
                 ? Object.keys(entry.current_version)
                 : [];
-        modal.querySelector("#edit-platforms").innerHTML = platforms
-            .map(function (os) {
+        var appName = (entry && entry.name) || appId;
+        var subtitle =
+            appName === appId ? appName : appName + "（" + appId + "）";
+        var rows = platforms
+            .map(function (os, i) {
                 var cur =
                     (entry &&
                         entry.current_version &&
                         entry.current_version[os]) ||
                     "";
                 return (
-                    '<div class="flex items-center gap-2"><span class="text-sm text-sub w-16">' +
-                    window.escapeHtml(os) +
-                    '</span><input class="input flex-1" value="' +
+                    '<div class="flex items-center gap-3">' +
+                    '<span class="shrink-0 w-16 text-xs text-sub">' +
+                    window.escapeHtml(window.platformLabel(os)) +
+                    "</span>" +
+                    '<input class="input flex-1" value="' +
                     window.escapeAttr(cur) +
                     '" data-os="' +
                     window.escapeAttr(os) +
-                    '"></div>'
+                    '"' +
+                    (i === 0 ? " data-autofocus" : "") +
+                    ">" +
+                    "</div>"
                 );
             })
             .join("");
-        var firstInput = modal.querySelector("#edit-platforms input");
-        if (firstInput) {
-            firstInput.focus();
-            firstInput.select();
+        if (!rows) {
+            rows =
+                '<div class="text-xs text-sub px-2 py-1.5">没有可编辑的平台版本</div>';
         }
+        var modal = window.showModal(
+            '<div class="flex flex-col max-h-[72vh]">' +
+                '<div class="flex items-center justify-between gap-4 pb-3 mb-4 border-b border-bord-light shrink-0">' +
+                '<div class="min-w-0">' +
+                '<div class="text-base font-bold">编辑版本</div>' +
+                '<div class="text-xs text-sub truncate mt-0.5">' +
+                window.escapeHtml(subtitle) +
+                "</div>" +
+                "</div>" +
+                '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="w-7 h-7 shrink-0 flex items-center justify-center rounded-control border border-bord-mid bg-transparent text-sub text-lg leading-none cursor-pointer hover:bg-active hover:text-text">&times;</button>' +
+                "</div>" +
+                '<div id="edit-platforms" class="flex flex-col gap-2 overflow-y-auto min-h-0 -mr-2 pr-2">' +
+                rows +
+                "</div>" +
+                '<div class="flex justify-end gap-2 pt-4 mt-4 border-t border-bord-light shrink-0">' +
+                '<button onclick="closeModal(this.closest(\'.fixed\'))" class="px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">取消</button>' +
+                '<button id="btn-save-version" class="px-4 py-2 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">保存</button>' +
+                "</div>" +
+                "</div>"
+        );
+        requestAnimationFrame(function () {
+            var firstInput = modal.querySelector("#edit-platforms input");
+            if (firstInput) {
+                firstInput.focus();
+                firstInput.select();
+            }
+        });
         var saveBtn = modal.querySelector("#btn-save-version");
         saveBtn.onclick = async function () {
             if (saveBtn.disabled) return;

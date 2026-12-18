@@ -130,14 +130,7 @@ function linkWithTooltip(href, innerHTML, os, opts) {
             "</span>"
         );
     }
-    var parts = href.split("/");
-    var filename = parts[parts.length - 1];
-    var tipHTML =
-        escapeHtml(parts.slice(0, -1).join("/")) +
-        "/" +
-        '<span class="text-ok font-semibold">' +
-        escapeHtml(filename) +
-        "</span>";
+    var tipHTML = highlightLinkText(href, false);
     var hrefAttr = escapeAttr(href);
     var dl = opts.proxy || href;
     var attrs =
@@ -185,10 +178,13 @@ function openLinksModal(appId, site) {
             : null;
     if (!site && r) site = r.official_website;
 
-    var items = [];
+    var sections = [];
     var notes = [];
     if (site) {
-        items.push({ label: "官网", url: site });
+        sections.push({
+            title: "官网",
+            items: [{ url: site, hostOnly: true }]
+        });
     } else {
         notes.push("无官网");
     }
@@ -198,7 +194,6 @@ function openLinksModal(appId, site) {
     } else {
         var oses = Object.keys(r.platforms).sort(cmpPlatform);
         var noLink = [];
-        var any = false;
         oses.forEach(function (os) {
             var p = r.platforms[os];
             var urls = typeof p.url === "string" ? [p.url] : p.url || [];
@@ -207,84 +202,232 @@ function openLinksModal(appId, site) {
                     ? [p.proxy_url]
                     : p.proxy_url || [];
             if (urls.length === 0) {
-                noLink.push(os);
+                noLink.push(platformLabel(os));
                 return;
             }
+            var rows = [];
             urls.forEach(function (u, i) {
-                any = true;
-                items.push({
-                    label: p.is_command ? os + " · 命令" : os,
+                rows.push({
                     url: u,
-                    command: !!p.is_command
+                    command: !!p.is_command,
+                    tag: ""
                 });
-                if (!p.is_command && proxies[i])
-                    items.push({ label: os + " · 代理", url: proxies[i] });
+                if (!p.is_command && proxies[i]) {
+                    rows.push({
+                        url: proxies[i],
+                        command: false,
+                        tag: "代理"
+                    });
+                }
+            });
+            sections.push({
+                title: platformLabel(os),
+                os: os,
+                items: rows
             });
         });
-        if (!any) notes.push("无下载地址");
-        else if (noLink.length > 0)
+        if (noLink.length > 0) {
             notes.push("无下载地址：" + noLink.join("、"));
+        } else if (sections.length === 0) {
+            notes.push("无下载地址");
+        }
     }
 
-    var body = items
-        .map(function (it, i) {
-            return linkItem(it, i === 0);
+    var first = true;
+    var body = sections
+        .map(function (sec) {
+            var title =
+                (sec.os ? window.platformIcon(sec.os, "w-4 h-4") : "") +
+                '<span class="text-xs font-semibold text-sub">' +
+                escapeHtml(sec.title) +
+                "</span>";
+            var rows = sec.items
+                .map(function (it) {
+                    var autofocus = first;
+                    first = false;
+                    return linkRow(it, autofocus);
+                })
+                .join("");
+            return (
+                '<div class="mb-3 last:mb-0">' +
+                '<div class="flex items-center gap-2 mb-1 px-2">' +
+                title +
+                "</div>" +
+                '<div class="flex flex-col">' +
+                rows +
+                "</div>" +
+                "</div>"
+            );
         })
         .join("");
     body += notes
         .map(function (n) {
             return (
-                '<div class="text-xs text-sub px-1 py-1.5">' +
+                '<div class="text-xs text-sub px-2 py-1.5">' +
                 escapeHtml(n) +
                 "</div>"
             );
         })
         .join("");
 
-    showModal(
-        '<div class="flex items-center justify-between mb-3">' +
-            '<div class="text-base font-bold">官网/下载地址</div>' +
-            '<button onclick="closeModal(this.closest(\'.fixed\'))" class="w-7 h-7 flex items-center justify-center rounded-control border border-bord bg-transparent text-sub cursor-pointer hover:bg-active hover:text-text">&times;</button>' +
-            "</div>" +
-            '<div class="max-h-[70vh] overflow-y-auto -mr-2 pr-2">' +
-            body +
-            "</div>",
-        true
+    var appName = (r && r.name) || appId || "";
+    var subtitle =
+        appName && appId && appName !== appId
+            ? appName + "（" + appId + "）"
+            : appName;
+    var html =
+        '<div class="flex flex-col max-h-[72vh]">' +
+        '<div class="flex items-center justify-between gap-4 pl-2 pb-2.5 mb-2.5 border-b border-bord-light shrink-0">' +
+        '<div class="min-w-0">' +
+        '<div class="text-base font-bold">官网 / 下载地址</div>' +
+        (subtitle
+            ? '<div class="text-xs text-sub truncate mt-0.5">' +
+              escapeHtml(subtitle) +
+              "</div>"
+            : "") +
+        "</div>" +
+        '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="w-7 h-7 shrink-0 flex items-center justify-center rounded-control border border-bord-mid bg-transparent text-sub text-lg leading-none cursor-pointer hover:bg-active hover:text-text">&times;</button>' +
+        "</div>" +
+        '<div class="overflow-y-auto min-h-0">' +
+        body +
+        "</div>" +
+        "</div>";
+    var modal = showModal(html, true, { padding: "compact" });
+    Array.prototype.forEach.call(
+        modal.querySelectorAll(".link-row"),
+        setupLinkRowHover
     );
 }
 
-function linkItem(it, autofocus) {
-    var raw = escapeAttr(it.command ? it.url : absoluteUrl(it.url));
+// 链接行悬浮展开动画
+function setupLinkRowHover(row) {
+    var anim = null;
+    function expand(open) {
+        var oldH = row.getBoundingClientRect().height;
+        if (anim) {
+            anim.cancel();
+            anim = null;
+        }
+        row.classList.toggle("is-expanded", open);
+        var newH = row.getBoundingClientRect().height;
+        if (
+            Math.abs(newH - oldH) < 0.5 ||
+            (window.matchMedia &&
+                window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+        ) {
+            row.style.overflow = "";
+            return;
+        }
+        row.style.overflow = "hidden";
+        var current = row.animate(
+            [{ height: oldH + "px" }, { height: newH + "px" }],
+            { duration: 180, easing: "ease" }
+        );
+        anim = current;
+        current.onfinish = function () {
+            if (anim === current) {
+                anim = null;
+                row.style.overflow = "";
+            }
+        };
+        current.oncancel = function () {
+            if (anim === current) anim = null;
+        };
+    }
+    row.addEventListener("mouseenter", function () {
+        expand(true);
+    });
+    row.addEventListener("mouseleave", function () {
+        expand(false);
+    });
+}
+
+function highlightLinkText(text, isCommand, hostOnly) {
+    var s = String(text || "");
+    if (isCommand) {
+        var space = s.search(/\s/);
+        if (space < 0) {
+            return (
+                '<span class="text-ok font-semibold">' +
+                escapeHtml(s) +
+                "</span>"
+            );
+        }
+        return (
+            '<span class="text-ok font-semibold">' +
+            escapeHtml(s.slice(0, space)) +
+            "</span>" +
+            escapeHtml(s.slice(space))
+        );
+    }
+    var ranges = [];
+    try {
+        var u = new URL(s);
+        var schemeEnd = s.indexOf("://");
+        var hostStart = schemeEnd >= 0 ? schemeEnd + 3 : 0;
+        var hostEnd = hostStart;
+        while (hostEnd < s.length && "/?#".indexOf(s[hostEnd]) < 0) hostEnd++;
+        var host = s.slice(hostStart, hostEnd);
+        if (host) ranges.push([hostStart, hostEnd]);
+        var pathEnd = s.length;
+        var q = s.search(/[?#]/);
+        if (q >= 0) pathEnd = q;
+        var slash = s.lastIndexOf("/", pathEnd - 1);
+        if (!hostOnly && slash >= hostEnd && slash + 1 < pathEnd) {
+            ranges.push([slash + 1, pathEnd]);
+        }
+    } catch (e) {}
+    if (!ranges.length) return escapeHtml(s);
+    var out = "";
+    var pos = 0;
+    ranges.forEach(function (r) {
+        if (r[0] > pos) out += escapeHtml(s.slice(pos, r[0]));
+        out +=
+            '<span class="text-ok font-semibold">' +
+            escapeHtml(s.slice(r[0], r[1])) +
+            "</span>";
+        pos = r[1];
+    });
+    out += escapeHtml(s.slice(pos));
+    return out;
+}
+
+function linkRow(it, autofocus) {
+    var url = it.command ? String(it.url) : absoluteUrl(it.url);
+    var urlAttr = escapeAttr(url);
     var cls =
-        'class="px-2.5 py-1 rounded-chip border border-bord bg-transparent text-sub text-xs cursor-pointer hover:bg-active hover:text-text"';
+        "shrink-0 px-2 py-1 rounded-chip border-0 bg-transparent text-xs cursor-pointer hover:bg-active transition-colors";
     var copyBtn =
         '<button data-url="' +
-        raw +
+        urlAttr +
         (autofocus ? " data-autofocus" : "") +
-        ' onclick="copyLink(this)" ' +
+        '" onclick="copyLink(this)" class="' +
         cls +
-        ">复制</button>";
+        ' text-sub hover:text-text">复制</button>';
     var openBtn = it.command
         ? ""
         : '<button data-url="' +
-          raw +
-          '" onclick="openUrl(this.dataset.url)" ' +
+          urlAttr +
+          '" onclick="openUrl(this.dataset.url)" class="' +
           cls +
-          ">打开</button>";
+          ' text-accent">打开</button>';
+    var tag = it.tag
+        ? '<span class="shrink-0 px-1.5 py-0.5 rounded-chip bg-active text-[10px] text-sub">' +
+          escapeHtml(it.tag) +
+          "</span>"
+        : "";
     return (
-        '<div class="mb-5">' +
-        '<div class="flex items-center justify-between mb-1.5">' +
-        '<div class="text-sm text-text font-medium">' +
-        escapeHtml(it.label) +
-        "</div>" +
-        '<div class="flex gap-2">' +
+        '<div class="link-row flex items-center gap-2 min-w-0 rounded-control px-2 py-1.5 hover:bg-active transition-colors">' +
+        tag +
+        '<span class="link-row-url select-text text-xs text-text" title="' +
+        urlAttr +
+        '">' +
+        highlightLinkText(url, it.command, it.hostOnly) +
+        "</span>" +
+        '<span class="flex items-center gap-0.5 shrink-0">' +
         copyBtn +
         openBtn +
-        "</div>" +
-        "</div>" +
-        '<input value="' +
-        raw +
-        '" spellcheck="false" class="input w-full">' +
+        "</span>" +
         "</div>"
     );
 }

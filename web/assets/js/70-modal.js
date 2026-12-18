@@ -48,7 +48,8 @@ function modalFocusables(root) {
 }
 
 // 弹窗
-function showModal(html, wide) {
+function showModal(html, wide, opts) {
+    opts = opts || {};
     const el = document.createElement("div");
     el.className =
         "fixed inset-0 z-[51] flex items-center justify-center bg-scrim-soft backdrop-blur-sm transition-opacity duration-200";
@@ -91,9 +92,10 @@ function showModal(html, wide) {
         }
     });
     const size = wide
-        ? "min-w-[560px] max-w-[780px]"
+        ? "min-w-[560px] max-w-[800px]"
         : "min-w-[400px] max-w-[520px]";
-    el.innerHTML = `<div class="bg-surface-alt border border-bord rounded-card p-6 ${size} shadow-overlay transition-all duration-200 max-h-[85vh] overflow-y-auto" style="opacity:0;transform:scale(.95)">${html}</div>`;
+    const padding = opts.padding === "compact" ? "p-4" : "p-6";
+    el.innerHTML = `<div class="bg-surface-alt border border-bord rounded-card ${padding} ${size} shadow-overlay transition-all duration-200 max-h-[85vh] overflow-y-auto" style="opacity:0;transform:scale(.95)">${html}</div>`;
     document.body.appendChild(el);
     lockScroll();
     requestAnimationFrame(function () {
