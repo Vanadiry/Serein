@@ -58,11 +58,11 @@ func (s *Server) handleRulesCheck(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(r.Body).Decode(&body)
 
 	if body.Dev {
-		if s.config.Serein.RuleSourceDev == "" {
+		if s.config.Sources.RuleSourceDev == "" {
 			writeError(w, http.StatusBadRequest, "未配置 rule_source_dev")
 			return
 		}
-		issues, err := store.ValidateDevSource(s.config.Serein.RuleSourceDev, s.config.RuleValues)
+		issues, err := store.ValidateDevSource(s.config.Sources.RuleSourceDev, s.config.RuleValues)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return

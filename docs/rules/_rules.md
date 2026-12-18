@@ -41,7 +41,7 @@
 规则编写期间，可以在 `config.toml` 中，配置指向你开发目录的 `_source.json` 文件。
 
 ```toml
-[serein]
+[sources]
 rule_source_dev = "~/Project/SereinRulesList/_source.json"
 # 路径支持 ~ 展开，仅支持本地路径
 ```

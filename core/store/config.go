@@ -14,8 +14,9 @@ import (
 )
 
 type SourcesConfig struct {
-	Rules    []string `toml:"rules,omitempty"`
-	Profiles []string `toml:"profiles,omitempty"`
+	Rules         []string `toml:"rules,omitempty"`
+	Profiles      []string `toml:"profiles,omitempty"`
+	RuleSourceDev string   `toml:"rule_source_dev,omitempty"` // 可选：本地开发规则源（_source.json 路径）
 }
 
 type Config struct {
@@ -46,9 +47,8 @@ func (c Config) ProxyURL() *url.URL {
 }
 
 type SereinConfig struct {
-	Host          string `toml:"host"`
-	Port          int    `toml:"port"`
-	RuleSourceDev string `toml:"rule_source_dev"` // 可选：本地开发规则源（_source.json 路径）
+	Host string `toml:"host"`
+	Port int    `toml:"port"`
 }
 
 type TrackerConfig struct {
@@ -115,6 +115,11 @@ func LoadConfig(home string) (Config, error) {
 		if sources, ok := raw["sources"].(map[string]any); ok {
 			if _, ok := sources["profile"]; ok {
 				return Config{}, fmt.Errorf("read config: sources.profile 已移除")
+			}
+		}
+		if serein, ok := raw["serein"].(map[string]any); ok {
+			if _, ok := serein["rule_source_dev"]; ok {
+				return Config{}, fmt.Errorf("read config: serein.rule_source_dev 已移除")
 			}
 		}
 	}

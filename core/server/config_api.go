@@ -95,6 +95,6 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"config":          kv,
 		"profile":         profileData,
-		"rule_source_dev": cfg.Serein.RuleSourceDev,
+		"rule_source_dev": cfg.Sources.RuleSourceDev,
 	})
 }
