@@ -58,6 +58,44 @@ type = "xml"
 	}
 }
 
+func TestCompareVersionsConfig(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "c.toml")
+	body := `[info]
+app_id = "c"
+name = "C"
+platforms = ["windows", "macos"]
+
+[config]
+type = "json"
+url = "https://x"
+
+[config.windows]
+v_position = ["v"]
+d_position = ["d"]
+compare_versions = false
+`
+	if err := os.WriteFile(p, []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+	rule, issues, err := ParseRuleFile(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 0 {
+		t.Fatalf("不应有校验问题: %+v", issues)
+	}
+	if !rule.Config.ShouldCompareVersions() {
+		t.Fatal("未配置时应默认比较版本")
+	}
+	if rule.MergedConfig("windows").ShouldCompareVersions() {
+		t.Fatal("compare_versions = false 应生效")
+	}
+	if !rule.MergedConfig("macos").ShouldCompareVersions() {
+		t.Fatal("未覆盖的平台应保持默认开启")
+	}
+}
+
 func TestParseRuleStatus(t *testing.T) {
 	if st, bad := ParseRuleStatus(nil); st.Message != "" || st.Level != "" || bad {
 		t.Fatalf("空: %+v %v", st, bad)

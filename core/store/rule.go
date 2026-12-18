@@ -84,6 +84,12 @@ type PlatConfig struct {
 	DownloadMethod   string            `toml:"download_method,omitempty"`
 	DownloadViaProxy bool              `toml:"download_via_proxy,omitempty"`
 	DownloadName     string            `toml:"download_name,omitempty"`
+	CompareVersions  *bool             `toml:"compare_versions,omitempty"`
+}
+
+// ShouldCompareVersions 未配置时默认按版本大小比较
+func (c PlatConfig) ShouldCompareVersions() bool {
+	return c.CompareVersions == nil || *c.CompareVersions
 }
 
 // PreRequestStep 一个前置请求步骤（TOML 解析与运行时共用）

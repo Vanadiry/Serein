@@ -44,7 +44,8 @@
         "d_position": { "$ref": "#/$defs/position" },
         "download_method": { "enum": ["browser", "downloader"] },
         "download_via_proxy": { "type": "boolean" },
-        "download_name": { "type": "string" }
+        "download_name": { "type": "string" },
+        "compare_versions": { "type": "boolean" }
       }
     },
     "pre_step": {

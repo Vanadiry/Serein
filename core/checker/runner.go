@@ -48,7 +48,13 @@ type PlatformCheckConfig struct {
 	DownloadViaProxy bool
 	DownloadName     string
 	AllowPrerelease  bool
+	CompareVersions  *bool
 	Label            string // 事件标题里的标识
+}
+
+// ShouldCompareVersions 未配置时默认按版本大小比较
+func (c PlatformCheckConfig) ShouldCompareVersions() bool {
+	return c.CompareVersions == nil || *c.CompareVersions
 }
 
 // CheckResponse API 返回的检查结果
@@ -70,6 +76,9 @@ type CheckPlatform struct {
 	DownloadViaProxy bool   `json:"download_via_proxy,omitempty"`
 	DownloadName     string `json:"download_name,omitempty"`
 	ProxyURL         any    `json:"proxy_url,omitempty"`
+	VersionStatus    string `json:"version_status,omitempty"`
+	// CompareVersions 供确认更新后重算状态，不对外输出
+	CompareVersions bool `json:"-"`
 	// Warnings 非致命异常，取不到正式版、asset 解析失败等
 	// 与 Error 分开是因为 Error 会让 hasUpdate 与 checkedAny 判定为“没结果”，Warnings 不会
 	Warnings []string `json:"warnings,omitempty"`
@@ -114,6 +123,8 @@ func newCheckPlatform(pc PlatformCheckConfig, pr PlatformResult, err error) Chec
 	}
 	cp.LatestVersion = pr.LatestVersion
 	cp.URL = pr.URL
+	cp.CompareVersions = pc.ShouldCompareVersions()
+	cp.VersionStatus = ComputeVersionStatus(cp.CurrentVersion, cp.LatestVersion, cp.CompareVersions)
 	dType := pc.DType
 	if dType == "" {
 		dType = pc.Type
@@ -152,6 +163,7 @@ func NewPlatformCheckConfig(os, label, currentVer string, pc store.PlatConfig) P
 		DownloadViaProxy: pc.DownloadViaProxy,
 		DownloadName:     pc.DownloadName,
 		AllowPrerelease:  pc.AllowPrerelease,
+		CompareVersions:  pc.CompareVersions,
 		Label:            label,
 	}
 }
