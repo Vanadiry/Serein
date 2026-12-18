@@ -187,7 +187,7 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
             "</div>";
     });
     window._makeToast(
-        items.length + " 个错误",
+        title + "（" + items.length + " 个错误）",
         body,
         "bg-err",
         "toast-error-body",

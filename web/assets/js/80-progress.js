@@ -511,13 +511,14 @@ function startSyncProgress(taskId) {
                         line(fileErrors + " 条规则下载失败") +
                         "</div>";
                 }
-                var title =
-                    failedSources > 0
-                        ? failedSources + " 个源更新失败"
-                        : fileErrors > 0
-                          ? fileErrors + " 条规则下载失败"
-                          : "拉取规则失败";
-                _makeToast(title, body, "bg-err", "toast-error-body", 0);
+                var failCount = failures.length || fileErrors;
+                _makeToast(
+                    "拉取规则完成（" + failCount + " 条失败）",
+                    body,
+                    "bg-err",
+                    "toast-error-body",
+                    0
+                );
             }
             if (typeof loadSources === "function") loadSources();
             return;
