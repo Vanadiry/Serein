@@ -12,7 +12,7 @@ import (
 	"github.com/vanadiry/serein/core/log"
 )
 
-const DefaultProfileID = "default"
+const DefaultProfileID = "official"
 
 var profileIDRe = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 

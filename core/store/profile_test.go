@@ -71,8 +71,9 @@ func TestLoadProfileNoFiles(t *testing.T) {
 
 func TestSyncProfiles(t *testing.T) {
 	home := t.TempDir()
-	writeProfileFile(t, filepath.Join(profileDir(home), "default.json"),
-		`{"profile_id":"default","version":0,"known_extensions":["dmg"],"version_prefixes":[],"version_suffixes":[]}`)
+	// 内置配置也是 official，可被官方源覆盖
+	writeProfileFile(t, filepath.Join(profileDir(home), "official.json"),
+		`{"profile_id":"official","version":0,"known_extensions":["dmg"],"version_prefixes":[],"version_suffixes":[]}`)
 
 	srcDir := t.TempDir()
 	official := filepath.Join(srcDir, "official.json")
@@ -89,7 +90,7 @@ func TestSyncProfiles(t *testing.T) {
 	if !updated || len(warnings) != 0 {
 		t.Fatalf("updated=%v warnings=%v", updated, warnings)
 	}
-	if want := []string{"dmg", "exe", "zip"}; !reflect.DeepEqual(p.KnownExtensions, want) {
+	if want := []string{"exe", "zip"}; !reflect.DeepEqual(p.KnownExtensions, want) {
 		t.Errorf("known_extensions = %v, want %v", p.KnownExtensions, want)
 	}
 	if _, err := os.Stat(filepath.Join(profileDir(home), "official.json")); err != nil {
@@ -121,8 +122,8 @@ func TestSyncProfiles(t *testing.T) {
 
 func TestSyncProfilesRejectsInvalidID(t *testing.T) {
 	home := t.TempDir()
-	writeProfileFile(t, filepath.Join(profileDir(home), "default.json"),
-		`{"profile_id":"default","version":0}`)
+	writeProfileFile(t, filepath.Join(profileDir(home), "official.json"),
+		`{"profile_id":"official","version":0}`)
 	src := filepath.Join(t.TempDir(), "bad.json")
 	writeProfileFile(t, src, `{"profile_id":"../evil","version":1}`)
 
