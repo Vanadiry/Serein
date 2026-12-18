@@ -434,11 +434,11 @@
                 );
             }
 
-            function buildVersionHTML(d, checked, hasUpdate, checkedAny) {
+            function buildVersionHTML(d, checked, checkedAny) {
                 if (d.rule_missing) {
                     return `<span class="text-yellow-500 text-sm">⚠ 规则缺失</span>`;
                 }
-                if (hasUpdate) {
+                if (checkedAny) {
                     const parts = [];
                     var sortedOS = Object.keys(checked.platforms).sort(
                         cmpPlatform
@@ -448,13 +448,27 @@
                     for (var si = 0; si < sortedOS.length; si++) {
                         var os = sortedOS[si];
                         var p = checked.platforms[os];
-                        var cur = p.current_version || "-";
-                        var lat = p.latest_version || "-";
-                        var key = cur + "|" + lat;
+                        var ok = !p.error && !!p.latest_version;
+                        var cur = ok
+                            ? p.current_version || ""
+                            : p.current_version ||
+                              d.current_version?.[os] ||
+                              "";
+                        var lat = ok ? p.latest_version : "";
+                        var status = ok ? p.version_status || "unknown" : "";
+                        var key =
+                            (ok ? "ok|" : "raw|") +
+                            status +
+                            "|" +
+                            cur +
+                            "|" +
+                            lat;
                         if (!groups[key]) {
                             groups[key] = {
+                                ok: ok,
+                                status: status,
                                 current: cur,
-                                latest: p.latest_version,
+                                latest: lat,
                                 oses: []
                             };
                             groupOrder.push(key);
@@ -468,70 +482,29 @@
                             icons += platformIcon(g.oses[ii], "w-4 h-4");
                         }
                         icons += "</span>";
-                        if (g.latest && g.latest !== g.current) {
-                            var cmp = compareVersions(g.latest, g.current);
-                            if (cmp > 0) {
-                                parts.push(
-                                    `<span class="opacity-50">${icons}</span> <span class="text-warn">${escapeHtml(g.current)}</span> <span class="text-sub">→</span> <span class="text-ok">${escapeHtml(g.latest)}</span>`
-                                );
-                            } else if (cmp < 0) {
-                                parts.push(
-                                    `<span class="opacity-50">${icons}</span> <span class="text-ok">${escapeHtml(g.current)}</span> <span class="text-sub">→</span> <span class="text-err">${escapeHtml(g.latest)}</span>`
-                                );
-                            } else {
-                                parts.push(
-                                    `<span class="opacity-50">${icons}</span> <span class="text-warn">${escapeHtml(g.current)}</span> <span class="text-sub">→</span> <span class="text-ok">${escapeHtml(g.latest)}</span>`
-                                );
-                            }
-                        } else if (g.latest) {
+                        if (!g.ok) {
                             parts.push(
-                                `<span class="opacity-50">${icons}</span> <span class="text-ok">${escapeHtml(g.current)}</span> <span class="text-sub">(无更新)</span>`
+                                `<span class="opacity-50">${icons}</span> <span class="text-sub">${escapeHtml(g.current || "-")}</span>`
+                            );
+                            continue;
+                        }
+                        var curText = escapeHtml(g.current || "-");
+                        var latText = escapeHtml(g.latest);
+                        if (g.status === "update") {
+                            parts.push(
+                                `<span class="opacity-50">${icons}</span> <span class="text-warn">${curText}</span> <span class="text-sub">→</span> <span class="text-ok">${latText}</span>`
+                            );
+                        } else if (g.status === "older") {
+                            parts.push(
+                                `<span class="opacity-50">${icons}</span> <span class="text-ok">${curText}</span> <span class="text-sub">→</span> <span class="text-err">${latText}</span>`
+                            );
+                        } else if (g.status === "same") {
+                            parts.push(
+                                `<span class="opacity-50">${icons}</span> <span class="text-ok">${escapeHtml(g.current || g.latest)}</span> <span class="text-sub">(无更新)</span>`
                             );
                         } else {
                             parts.push(
-                                `<span class="opacity-50">${icons}</span> <span class="text-sub">${escapeHtml(g.current)}</span>`
-                            );
-                        }
-                    }
-                    return `<span class="select-text text-sm text-sub inline-flex items-center gap-1">${parts.join(" &nbsp;&nbsp;")}</span>`;
-                }
-                if (checkedAny) {
-                    const parts = [];
-                    var sortedOS = Object.keys(checked.platforms).sort(
-                        cmpPlatform
-                    );
-                    var groups2 = {};
-                    var groupOrder2 = [];
-                    for (var si = 0; si < sortedOS.length; si++) {
-                        var os = sortedOS[si];
-                        var p = checked.platforms[os];
-                        var ok = !p.error && !!p.latest_version;
-                        var v = ok
-                            ? p.current_version || p.latest_version || "-"
-                            : p.current_version ||
-                              d.current_version?.[os] ||
-                              "-";
-                        var key = (ok ? "ok|" : "raw|") + v;
-                        if (!groups2[key]) {
-                            groups2[key] = { v: v, ok: ok, oses: [] };
-                            groupOrder2.push(key);
-                        }
-                        groups2[key].oses.push(os);
-                    }
-                    for (var gi = 0; gi < groupOrder2.length; gi++) {
-                        var g2 = groups2[groupOrder2[gi]];
-                        var icons = '<span class="inline-flex gap-px">';
-                        for (var ii = 0; ii < g2.oses.length; ii++) {
-                            icons += platformIcon(g2.oses[ii], "w-4 h-4");
-                        }
-                        icons += "</span>";
-                        if (g2.ok) {
-                            parts.push(
-                                `<span class="opacity-50">${icons}</span> <span class="text-ok">${escapeHtml(g2.v)}</span> <span class="text-sub">(无更新)</span>`
-                            );
-                        } else {
-                            parts.push(
-                                `<span class="opacity-50">${icons}</span> <span class="text-sub">${escapeHtml(g2.v)}</span>`
+                                `<span class="opacity-50">${icons}</span> <span class="text-sub">${escapeHtml(g.current || g.latest || "-")}</span>`
                             );
                         }
                     }
@@ -566,7 +539,7 @@
                 return `<span class="select-text text-sm text-sub inline-flex items-center gap-1">${parts.join(" &nbsp;&nbsp;") || "未记录版本"}</span>`;
             }
 
-            function buildRightIcons(d, checked, checkedAny) {
+            function buildRightIcons(d, checked, hasUpdate) {
                 let rightIcons = `<span class="flex items-center gap-2 shrink-0">`;
                 // 平台下载图标（检查后有数据才显示）
                 if (
@@ -600,7 +573,7 @@
                             });
                         }
                     }
-                    if (checkedAny) {
+                    if (hasUpdate) {
                         rightIcons += `<span onclick="event.stopPropagation(); confirmUpdate(this.dataset.appid)" data-appid="${escapeAttr(d.app_id)}" class="mx-3" ${tipAttr("确认这个更新")}>${iconYes("应用更新", "w-5 h-5")}</span>`;
                     }
                 }
@@ -618,9 +591,7 @@
                 const hasUpdate =
                     checked &&
                     Object.values(checked.platforms || {}).some(
-                        (p) =>
-                            p.latest_version &&
-                            p.latest_version !== p.current_version
+                        (p) => p.version_status === "update"
                     );
                 const checkedAny =
                     checked &&
@@ -636,13 +607,8 @@
                         formatRelativeTime(d.confirmed_at) +
                         ")</span>";
                 }
-                var versionHTML = buildVersionHTML(
-                    d,
-                    checked,
-                    hasUpdate,
-                    checkedAny
-                );
-                var rightIcons = buildRightIcons(d, checked, checkedAny);
+                var versionHTML = buildVersionHTML(d, checked, checkedAny);
+                var rightIcons = buildRightIcons(d, checked, hasUpdate);
 
                 return `<div data-appid="${escapeAttr(d.app_id)}" class="flex items-center bg-surface-alt border border-bord-mid rounded-control pl-2 pr-4 h-16 hover:border-bord transition-colors mb-2 overflow-hidden">
       <div class="flex-1 min-w-0 pr-4 flex flex-col justify-center">
@@ -671,7 +637,9 @@
                 if (!cr) return;
                 const body = { app_id: appId };
                 for (const [os, p] of Object.entries(cr.platforms || {})) {
-                    if (p.latest_version) body[os] = p.latest_version;
+                    if (p.version_status === "update" && p.latest_version) {
+                        body[os] = p.latest_version;
+                    }
                 }
                 console.log("[confirm]", appId, body);
                 var res;

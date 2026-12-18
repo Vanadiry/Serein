@@ -524,7 +524,7 @@ func TestHandleTrackerListAll(t *testing.T) {
 	s.setCheckResults("apps", []checker.CheckResponse{{
 		AppID: "a",
 		Platforms: map[string]checker.CheckPlatform{
-			"macos": {LatestVersion: "2", CurrentVersion: "1"},
+			"macos": {LatestVersion: "2", CurrentVersion: "1", VersionStatus: checker.VersionStatusUpdate},
 		},
 	}})
 
@@ -542,5 +542,50 @@ func TestHandleTrackerListAll(t *testing.T) {
 	}
 	if out[0]["checked"] != true || out[0]["updated"] != float64(1) {
 		t.Fatalf("checked/updated 错误: %v", out[0])
+	}
+}
+
+func TestHandleTrackerListAllOlderNotUpdated(t *testing.T) {
+	home := t.TempDir()
+	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\n"
+	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	s.setCheckResults("apps", []checker.CheckResponse{{
+		AppID: "a",
+		Platforms: map[string]checker.CheckPlatform{
+			"macos": {LatestVersion: "1", CurrentVersion: "2", VersionStatus: checker.VersionStatusOlder},
+		},
+	}})
+	rec := httptest.NewRecorder()
+	s.handleTrackerListAll(rec, httptest.NewRequest("GET", "/api/tracker/list/all", nil))
+	var out []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out[0]["checked"] != true || out[0]["updated"] != float64(0) {
+		t.Fatalf("远端更旧不应计入更新: %v", out[0])
+	}
+}
+
+func TestSyncCachedCurrentRecomputesStatus(t *testing.T) {
+	s := newTestServer(t.TempDir())
+	s.setCheckResults("k", []checker.CheckResponse{{
+		AppID: "x",
+		Platforms: map[string]checker.CheckPlatform{
+			"macos": {
+				CurrentVersion:  "1.0",
+				LatestVersion:   "2.0",
+				VersionStatus:   checker.VersionStatusUpdate,
+				CompareVersions: true,
+			},
+		},
+	}})
+	s.syncCachedCurrent("x", map[string]string{"macos": "2.0"})
+	got := s.getCheckResults("k")[0].Platforms["macos"]
+	if got.VersionStatus != checker.VersionStatusSame {
+		t.Fatalf("确认后状态应重算为 same: %+v", got)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/vanadiry/serein/core/checker"
 	"github.com/vanadiry/serein/core/store"
 )
 
@@ -31,7 +32,7 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 			it.Checked = true
 			for _, resp := range bucket {
 				for _, p := range resp.Platforms {
-					if p.LatestVersion != "" && p.LatestVersion != p.CurrentVersion {
+					if p.VersionStatus == checker.VersionStatusUpdate {
 						it.Updated++
 						break
 					}

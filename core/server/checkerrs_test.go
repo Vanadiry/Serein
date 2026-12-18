@@ -147,8 +147,12 @@ func TestDirectCheckResponseRejectsEmpty(t *testing.T) {
 	}
 	ctx := context.Background()
 	c := &http.Client{}
-	if _, err := directCheckResponse(ctx, ok, c, "a.b", "msvsix", nil); err != nil {
+	resp, err := directCheckResponse(ctx, ok, c, "a.b", "msvsix", nil)
+	if err != nil {
 		t.Errorf("正常情况不该报错: %v", err)
+	}
+	if p := resp.Platforms["msvsix"]; p.VersionStatus != checker.VersionStatusUpdate || !p.CompareVersions {
+		t.Errorf("direct 检查应计算版本状态: %+v", p)
 	}
 	if _, err := directCheckResponse(ctx, noVer, c, "a.b", "msvsix", nil); err == nil {
 		t.Error("未能提取版本号应报错")

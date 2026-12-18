@@ -168,6 +168,7 @@ func (s *Server) syncCachedCurrent(appID string, versions map[string]string) {
 		for os, v := range versions {
 			p := cp[os]
 			p.CurrentVersion = v
+			p.VersionStatus = checker.ComputeVersionStatus(v, p.LatestVersion, p.CompareVersions)
 			cp[os] = p
 		}
 		r.Platforms = cp
@@ -426,6 +427,8 @@ func directCheckResponse(ctx context.Context, checkFn func(context.Context, stri
 				LatestVersion:    pr.LatestVersion,
 				URL:              pr.URL,
 				DownloadViaProxy: true,
+				CompareVersions:  true,
+				VersionStatus:    checker.ComputeVersionStatus(currentVer, pr.LatestVersion, true),
 			},
 		},
 	}, nil
