@@ -26,8 +26,18 @@ d_position = "<a href=\"(/example\\.zip)\""
 <a href="/example.zip">ZIP</a>
 ```
 
+## 按版本选值
+
+`position` 除字符串外，还可写成对象，`take` 用法见 [规则表](_toml.md#版本取值)：
+
+```toml
+v_position = { regex = "<b>(\\d+(?:\\.\\d+)*)</b>", take = "max" }
+```
+
+字符串写法等价于 `take = "first"`。
+
 ## 注意事项
 
 - 正则必须包含一个捕获组 `()`，取第一个捕获组的值
-- 对于示例中 `v_position` 这样多个符合的结果，取第一个
+- 多个符合的结果可通过 `take` 选择
 - 版本号推荐用 `\d+(?:\.\d+)*`，段数随上游变化

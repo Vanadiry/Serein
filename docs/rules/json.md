@@ -47,6 +47,15 @@ d_position = [0, "assets", "name~darwin-arm64", "url"]
 
 当最终存在多个匹配项时，取第一个。
 
+### 按版本选值
+
+position 也可以写成对象，`path` 为原有层级数组，最终结果为数组时按 `take` 取值。  
+`take` 用法见 [规则表](_toml.md#版本取值)：
+
+```toml
+v_position = { path = ["versions"], take = "max" }
+```
+
 ### 多路径拼接
 
 传入多个 `position`，并设置拼接分隔符 `v_join`，可以将多个字符串的内容拼接为一个。

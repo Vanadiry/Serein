@@ -2,9 +2,15 @@
 
 ## [v3.0.0-dev.2] - 2026-12-18
 
+### Breaking Changes
+
+- `html_selector` 的 `all = true` 改为 `take = "all"`
+
 ### Added
 
 - `baseurl` 支持引用前置请求结果
+- 新增版本号比较器，支持数字段、预发布版本与文件名版本提取
+- `html_selector`、`regex`、JSON、XML 的 position 支持 `take` 按版本选值
 
 ## [v3.0.0-dev.1] - 2026-12-18
 

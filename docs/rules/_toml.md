@@ -92,6 +92,25 @@ app_id.value_name = "xxx"
 | `download_via_proxy` | 强制通过下载代理（可选） |
 | `download_name` | 下载代理落盘文件名，仅 `download_via_proxy`（可选） |
 
+### 版本取值
+
+`v_position` 与 `d_position` 的对象写法可增加 `take`，用于从多个匹配结果中取值：
+
+| 值 | 行为 |
+| --- | --- |
+| `first` | 第一个（默认） |
+| `last` | 最后一个 |
+| `max` / `min` | 按版本号取最大 / 最小 |
+| `all` | 返回全部值 |
+
+`max` 与 `min` 按版本号比较：  
+数字段按数值比较，缺段补零，忽略构建元数据，预发布版本低于正式版。
+文件名或 URL 中的版本会提取数字段最多的片段。
+
+`all` 仅支持 `d_position`，返回字符串数组，每个值都会成为下载链接。
+
+各解析器的 position 写法见对应解析器文档。
+
 ### 下载方式和下载代理
 
 `download_method` 决定下载链接的打开方式。不写此项，将交由程序决定。  
@@ -140,7 +159,7 @@ type = "json"
 position = ["data", "download_url"]
 ```
 
-上一步提取的 URL 自动成为下一步的请求地址。`position` 只提取一个链接。
+上一步提取的 URL 自动成为下一步的请求地址。`position` 只提取一个链接，可使用 `take` 按版本选值，但不支持 `take = "all"`。
 
 支持分平台：`[pre_request.001.macos]`、`[pre_request.001.windows]`。
 
