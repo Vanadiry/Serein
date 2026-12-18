@@ -92,7 +92,8 @@
             toggleTrackerSel(id);
             return;
         }
-        window.scrollTo(0, 0);
+        var pageScroll = document.getElementById("page-scroll");
+        if (pageScroll) pageScroll.scrollTop = 0;
         currentTracker = id;
         checkResults = {};
         var cache;

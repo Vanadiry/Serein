@@ -99,6 +99,24 @@ body {
         ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+/* 页面滚动限制在顶栏下方，顶栏不占滚动条宽度 */
+body.app-shell {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+#topbar {
+    flex-shrink: 0;
+}
+#page-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
 /* 统一交互过渡（Tailwind 的 transition-* 工具类会覆盖此处） */
 button,
 a,
