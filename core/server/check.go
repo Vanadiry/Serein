@@ -178,11 +178,6 @@ func (s *Server) syncCachedCurrent(appID string, versions map[string]string) {
 
 // 异步检查（后台 goroutine，通过 SSE 推送进度）
 
-// checkMaxErrors 单次检查返回的错误条数上限。超出后只累加计数
-// 由 done 事件里的 overflow 告知前端“还有更多”，避免超长响应
-// 声明为 var 以便测试覆盖
-var checkMaxErrors = 2000
-
 // CheckError 一次检查里的一条错误。随 done 事件返回给前端一次性展示
 // 不写入结果缓存，缓存存的是版本号与下载链接而非错误
 type CheckError struct {
@@ -196,9 +191,8 @@ type CheckError struct {
 // checkErrs 收集一次检查的错误，四种 scope 共用 runCheckAllAsync
 // 所以收集逻辑只有这一份
 type checkErrs struct {
-	mu       sync.Mutex
-	items    []CheckError
-	overflow int
+	mu    sync.Mutex
+	items []CheckError
 }
 
 func (c *checkErrs) add(e CheckError) {
@@ -207,11 +201,7 @@ func (c *checkErrs) add(e CheckError) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if len(c.items) < checkMaxErrors {
-		c.items = append(c.items, e)
-	} else {
-		c.overflow++
-	}
+	c.items = append(c.items, e)
 }
 
 // scoped 返回一个绑定到某个 Tracker 的 report，用于交给取数阶段的各函数
@@ -224,10 +214,10 @@ func (c *checkErrs) scoped(tracker string) func(CheckError) {
 	}
 }
 
-func (c *checkErrs) snapshot() ([]CheckError, int) {
+func (c *checkErrs) snapshot() []CheckError {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.items, c.overflow
+	return c.items
 }
 
 // recordResultErrors 把一次取数结果里的错误与告警收进收集器
@@ -739,11 +729,11 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 	// 不注册、不出接口、不写入结果缓存
 	ce := &checkErrs{}
 	defer func() {
-		items, overflow := ce.snapshot()
+		items := ce.snapshot()
 		if items == nil {
 			items = []CheckError{}
 		}
-		p.SetFinalEvent(map[string]any{"errors": items, "overflow": overflow})
+		p.SetFinalEvent(map[string]any{"errors": items})
 		p.Close()
 	}()
 	ctx := p.Context()

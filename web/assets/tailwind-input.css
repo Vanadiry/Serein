@@ -228,3 +228,42 @@ main > div:not(.hidden) {
         scroll-behavior: auto !important;
     }
 }
+
+/* 检查错误汇总弹窗 */
+.toast-error-body {
+    background-color: #2f171a;
+    padding: 14px 16px;
+    max-width: 780px;
+}
+.check-error-section {
+    margin-bottom: 14px;
+}
+.check-error-section:last-child {
+    margin-bottom: 0;
+}
+.check-error-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0 0 6px;
+    padding: 0 0 4px 8px;
+    border-left: 3px solid rgba(255, 255, 255, 0.75);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.5;
+    color: #fff;
+}
+.check-error-count {
+    font-size: 12px;
+    font-weight: 400;
+    opacity: 0.65;
+}
+.check-error-line {
+    margin-top: 5px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+.check-error-line:first-child {
+    margin-top: 0;
+}

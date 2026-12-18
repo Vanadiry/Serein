@@ -4,6 +4,7 @@
     import SoftwareRow from "./SoftwareRow.svelte";
     import { showCheckDone } from "./check-errors.js";
     import { versionStatusOf } from "./version.js";
+    import { triggerDevDebug } from "./dev-debug.js";
 
     let trackers = $state([]);
     let currentTracker = $state(null);
@@ -421,6 +422,8 @@
         window.loadTrackers = loadTrackers;
         var btnCheckAll = document.getElementById("btn-check-all");
         if (btnCheckAll) btnCheckAll.onclick = checkAll;
+        var btnDevDebug = document.getElementById("btn-dev-debug");
+        if (btnDevDebug) btnDevDebug.onclick = triggerDevDebug;
         var btnTrackerCheck = document.getElementById("btn-tracker-check");
         if (btnTrackerCheck) {
             btnTrackerCheck.onclick = function () {
@@ -449,6 +452,8 @@
         detailSeq++;
         var btnCheckAll = document.getElementById("btn-check-all");
         if (btnCheckAll) btnCheckAll.onclick = null;
+        var btnDevDebug = document.getElementById("btn-dev-debug");
+        if (btnDevDebug) btnDevDebug.onclick = null;
         var btnTrackerCheck = document.getElementById("btn-tracker-check");
         if (btnTrackerCheck) btnTrackerCheck.onclick = null;
         if (window.loadTrackers === loadTrackers) delete window.loadTrackers;

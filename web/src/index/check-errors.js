@@ -66,11 +66,19 @@ export function formatCheckErrors(errs) {
                 msg = "HTTP 403";
             }
         }
-        var label = window.escapeHtml(e.name || e.app_id || "");
-        if (e.os) label += " " + window.escapeHtml(e.os);
+        var label =
+            '<span class="text-warn">' +
+            window.escapeHtml(e.name || e.app_id || "") +
+            "</span>";
+        if (e.os) {
+            label +=
+                ' <span class="text-white" style="opacity:.85">[' +
+                window.escapeHtml(e.os) +
+                "]</span>";
+        }
         out.push({
             tracker: e.tracker || "",
-            text: '<span class="text-warn">' + label + "</span>: " + msg,
+            text: label + ": " + msg,
             raw: String(e.message || "")
         });
     });
@@ -94,12 +102,13 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
     }
     var items = formatCheckErrors(errs);
     var title = cancelled ? "检查已终止" : "检查完成";
-    var ld = window.showLoading(title, "");
     if (!items.length) {
-        ld.done(
-            cancelled ? "已终止，未发现问题" : "检查完成",
-            cancelled ? "warn" : "ok"
-        );
+        window
+            .showLoading(title, "")
+            .done(
+                cancelled ? "已终止，未发现问题" : "检查完成",
+                cancelled ? "warn" : "ok"
+            );
         return;
     }
     var hasRateLimit = items.some(function (e) {
@@ -108,9 +117,7 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
     var hasAbuse = items.some(function (e) {
         return e.raw.indexOf("abuse detection") >= 0;
     });
-    var body = "";
     var tips = [];
-    if (cancelled) body += "以下是已检查完的部分发现的问题：<br><br>";
     if (hasRateLimit)
         tips.push(
             "你似乎达到了 GitHub 请求速率限制，查看 Serein 文档获取更多信息。"
@@ -119,7 +126,7 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
         tips.push(
             "你似乎在短时间大量请求 GitHub API 导致被暂时封禁。请降低并发，不要频繁操作，稍等片刻再继续尝试。"
         );
-    if (window._hasChallenge) tips.push("似乎触发了人机验证，请尝试手动更新。");
+    if (window._hasChallenge) tips.push("似乎触发了人机验证，请尝试手动访问页面。");
     window._hasChallenge = false;
     if (window._hasPrivateBlocked)
         tips.push(
@@ -132,6 +139,37 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
         );
     window._hasNetworkError = false;
 
+    var heading = function (title, count) {
+        return (
+            '<div class="check-error-heading">' +
+            title +
+            (count
+                ? '<span class="check-error-count">' + count + "</span>"
+                : "") +
+            "</div>"
+        );
+    };
+    var lines = function (arr) {
+        return arr
+            .map(function (line) {
+                return '<div class="check-error-line">' + line + "</div>";
+            })
+            .join("");
+    };
+    var body = "";
+    if (tips.length) {
+        body +=
+            '<div class="check-error-section">' +
+            heading("提示") +
+            lines(tips) +
+            "</div>";
+    }
+    if (cancelled) {
+        body +=
+            '<div class="check-error-section">' +
+            lines(["以下是已检查完的部分发现的问题："]) +
+            "</div>";
+    }
     var groups = [];
     var byName = {};
     items.forEach(function (it) {
@@ -143,19 +181,19 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
         byName[key].lines.push(it.text);
     });
     groups.forEach(function (g) {
-        if (g.name) {
-            body +=
-                '<span class="font-semibold">' +
-                window.escapeHtml(g.name) +
-                "</span><br>";
-        }
-        body += g.lines.join("<br>");
-        body += "<br>";
+        body +=
+            '<div class="check-error-section">' +
+            (g.name
+                ? heading(window.escapeHtml(g.name), g.lines.length + " 条")
+                : "") +
+            lines(g.lines) +
+            "</div>";
     });
-    if (overflow > 0) body += "…还有 " + overflow + " 条未显示<br>";
-    if (tips.length) {
-        body += '<span class="font-semibold">提示</span><br>';
-        body += tips.join("<br>") + "<br>";
-    }
-    ld.done(body, "err", 0, items.length + " 个错误");
+    window._makeToast(
+        items.length + " 个错误",
+        body,
+        "bg-err",
+        "toast-error-body",
+        0
+    );
 }

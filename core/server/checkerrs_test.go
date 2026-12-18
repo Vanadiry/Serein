@@ -29,11 +29,11 @@ func TestCheckErrorsRideOnDoneEvent(t *testing.T) {
 	}})
 
 	p := progress.NewProgress(0)
-	items, overflow := ce.snapshot()
+	items := ce.snapshot()
 	if items == nil {
 		items = []CheckError{}
 	}
-	p.SetFinalEvent(map[string]any{"errors": items, "overflow": overflow})
+	p.SetFinalEvent(map[string]any{"errors": items})
 	p.Close()
 
 	var done map[string]any
@@ -78,7 +78,7 @@ func TestCheckErrsScopedTracker(t *testing.T) {
 	a(CheckError{Message: "1"})
 	b(CheckError{Message: "2"})
 	a(CheckError{Message: "3"})
-	items, _ := ce.snapshot()
+	items := ce.snapshot()
 	if len(items) != 3 {
 		t.Fatalf("应有 3 条: %+v", items)
 	}
@@ -103,29 +103,22 @@ func TestCheckErrsConcurrent(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
-	items, _ := ce.snapshot()
+	items := ce.snapshot()
 	if len(items) != 50 {
 		t.Errorf("并发下应收到 50 条，实际 %d", len(items))
 	}
 }
 
-// 空消息不进列表；超上限只计数
-func TestCheckErrsLimitAndEmpty(t *testing.T) {
-	old := checkMaxErrors
-	checkMaxErrors = 2
-	t.Cleanup(func() { checkMaxErrors = old })
-
+// 空消息不进列表；所有错误都应保留
+func TestCheckErrsKeepsAllAndIgnoresEmpty(t *testing.T) {
 	ce := &checkErrs{}
 	ce.add(CheckError{Message: ""})
 	ce.add(CheckError{Message: "a"})
 	ce.add(CheckError{Message: "b"})
 	ce.add(CheckError{Message: "c"})
-	items, overflow := ce.snapshot()
-	if len(items) != 2 {
-		t.Errorf("应截断到 2 条，实际 %d", len(items))
-	}
-	if overflow != 1 {
-		t.Errorf("overflow = %d, want 1", overflow)
+	items := ce.snapshot()
+	if len(items) != 3 {
+		t.Errorf("应保留 3 条，实际 %d", len(items))
 	}
 	for _, e := range items {
 		if e.Message == "" {
