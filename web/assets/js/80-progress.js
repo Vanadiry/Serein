@@ -1,0 +1,368 @@
+// 进度遮罩期间锁定页面滚动，避免滚轮穿透；多个遮罩叠加时用计数平衡
+var _scrollLocks = 0;
+var _prevBodyOverflow = "";
+
+function lockScroll() {
+    if (_scrollLocks++ === 0) {
+        _prevBodyOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+    }
+}
+
+function unlockScroll() {
+    if (_scrollLocks > 0 && --_scrollLocks === 0) {
+        document.body.style.overflow = _prevBodyOverflow;
+    }
+}
+
+// 进度弹窗（全屏遮罩，不可关闭）
+
+function showProgressModal(title, cancel) {
+    var prevFocus = document.activeElement;
+    var overlay = document.createElement("div");
+    overlay.className =
+        "fixed inset-0 z-[200] bg-scrim backdrop-blur-md flex items-center justify-center transition-opacity duration-200";
+    overlay.style.opacity = "0";
+    overlay.id = "progress-overlay";
+
+    var card = document.createElement("div");
+    card.className =
+        "w-[440px] max-w-[90vw] flex flex-col items-center text-center transition-all duration-200";
+    card.tabIndex = -1;
+    card.style.outline = "none";
+    card.style.opacity = "0";
+    card.style.transform = "scale(.95)";
+    card.innerHTML =
+        '<h3 id="prog-title" class="text-lg font-bold text-text mb-1">' +
+        escapeHtml(title) +
+        "</h3>" +
+        '<p id="prog-status" class="text-xs text-sub mb-3">准备中...</p>' +
+        '<div class="w-full bg-[rgba(128,128,128,.2)] rounded-pill h-2 overflow-hidden">' +
+        '<div id="prog-bar" class="bg-accent h-full rounded-pill transition-all duration-300" style="width:0%"></div>' +
+        "</div>" +
+        '<button id="prog-cancel" class="mt-5 h-10 px-5 rounded-control border border-[rgba(220,38,38,.45)] bg-transparent text-[#dc2626] text-sm cursor-pointer hover:bg-[rgba(220,38,38,.1)]">终止</button>';
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    lockScroll();
+
+    // 背景设为 inert：鼠标由遮罩拦截，键盘和辅助技术也进不去，
+    // 关闭时逐个还原，不影响本来就带 inert 的元素。
+    var inerted = [];
+    Array.prototype.forEach.call(document.body.children, function (node) {
+        if (node === overlay || !node.hasAttribute) return;
+        if (node.hasAttribute("inert")) return;
+        node.setAttribute("inert", "");
+        inerted.push(node);
+    });
+
+    // Tab 只在进度弹窗内循环；没有可聚焦元素时停在卡片上
+    overlay.addEventListener("keydown", function (e) {
+        if (e.key !== "Tab") return;
+        var items = modalFocusables(overlay);
+        if (!items.length) {
+            e.preventDefault();
+            card.focus();
+            return;
+        }
+        var first = items[0];
+        var last = items[items.length - 1];
+        if (
+            e.shiftKey &&
+            (document.activeElement === first ||
+                document.activeElement === card)
+        ) {
+            e.preventDefault();
+            last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+        }
+    });
+
+    requestAnimationFrame(function () {
+        overlay.style.opacity = "1";
+        card.style.opacity = "1";
+        card.style.transform = "scale(1)";
+        card.focus({ preventScroll: true });
+    });
+
+    // 终止：cancel 为 URL 字符串（POST）或回调函数
+    var cancelTimer = null;
+    var cancelling = false;
+    if (cancel) {
+        card.querySelector("#prog-cancel").onclick = function () {
+            if (typeof cancel === "function") cancel();
+            else fetch(cancel, { method: "POST" });
+            // 终止后服务端可能还会发一两条进度，不能再覆盖标题和状态
+            cancelling = true;
+            var bar = card.querySelector("#prog-bar");
+            bar.style.background = "var(--c-warn)";
+            card.querySelector("#prog-title").textContent =
+                title + " - 正在终止...";
+            card.querySelector("#prog-status").textContent = "";
+            card.querySelector("#prog-cancel").remove();
+            // 被移除的按钮会把焦点丢到 body，拉回卡片，Tab 循环才不会断
+            card.focus({ preventScroll: true });
+            // 兜底：终止请求可能失败，任务也可能卡住不发 done，
+            // 超时后给出明确状态并允许收起遮罩，避免永久阻断界面。
+            cancelTimer = setTimeout(function () {
+                cancelTimer = null;
+                var status = card.querySelector("#prog-status");
+                if (status)
+                    status.textContent = "终止请求无响应，任务可能仍在后台运行";
+                var actions = document.createElement("div");
+                actions.className = "mt-3 flex justify-center";
+                var btn = document.createElement("button");
+                btn.textContent = "关闭";
+                btn.className =
+                    "px-3 py-1 rounded-control border border-bord bg-transparent text-sub text-xs cursor-pointer hover:bg-active hover:text-text";
+                btn.onclick = close;
+                actions.appendChild(btn);
+                card.appendChild(actions);
+            }, 15000);
+        };
+    }
+
+    var closed = false;
+    function close() {
+        if (closed) return;
+        closed = true;
+        if (cancelTimer) {
+            clearTimeout(cancelTimer);
+            cancelTimer = null;
+        }
+        inerted.forEach(function (node) {
+            node.removeAttribute("inert");
+        });
+        unlockScroll();
+        overlay.style.opacity = "0";
+        card.style.opacity = "0";
+        card.style.transform = "scale(.95)";
+        setTimeout(function () {
+            overlay.remove();
+        }, 200);
+        if (prevFocus && typeof prevFocus.focus === "function") {
+            prevFocus.focus({ preventScroll: true });
+        }
+    }
+
+    return {
+        setProgress: function (done, total) {
+            var pct = total > 0 ? Math.round((done / total) * 100) : 0;
+            if (!cancelling) {
+                card.querySelector("#prog-title").textContent =
+                    title + "（" + done + "/" + total + "）";
+            }
+            card.querySelector("#prog-bar").style.width = pct + "%";
+        },
+        setStatus: function (text) {
+            if (cancelling) return;
+            card.querySelector("#prog-status").textContent = text || "";
+        },
+        close: close
+    };
+}
+
+// SSE 进度检查（批量）
+// 检查进度。done 事件带本次检查的全部错误（见 core/server/check.go 的 checkErrs），
+// 一次性交给 onDone 展示——不逐条弹 toast，也不再从结果缓存里反推。
+async function asyncCheck(apiPath, body, onDone) {
+    var res;
+    try {
+        res = await apiPost(apiPath, body);
+    } catch (e) {
+        showRequestError(e);
+        return;
+    }
+    if (!res || !res.task_id) {
+        // 接口报错（例如已有检查任务在跑）已由 _handleResponse 提示，
+        // 不能再当成“没有可检查的内容”
+        if (res && res.error) return;
+        if (onDone) onDone(false, [], 0, true); // 空选择：也要给一句提示
+        return;
+    }
+    var taskId = res.task_id;
+    var pm = showProgressModal(
+        "检查更新",
+        API + "/api/progress/cancel/" + taskId
+    );
+    var settled = false;
+    var reconnects = 0;
+    var evt = new EventSource(API + "/api/progress/" + taskId);
+
+    function finish(d, lost) {
+        if (settled) return;
+        settled = true;
+        evt.close();
+        pm.close();
+        // 终止提示统一由 showCheckDone 展示，这里不再额外弹一个
+        onDone(!!d.cancelled, d.errors || [], d.overflow || 0, false, !!lost);
+    }
+
+    evt.onmessage = function (e) {
+        var d;
+        try {
+            d = JSON.parse(e.data);
+        } catch (err) {
+            console.warn("[progress] 无法解析进度消息", e.data);
+            finish({ cancelled: false, errors: [], overflow: 0 }, true);
+            return;
+        }
+        if (d.step === "done") {
+            finish(d);
+            return;
+        }
+        if (d.step === "app") {
+            pm.setProgress(d.done, d.total);
+            pm.setStatus(d.name);
+        }
+    };
+
+    // 连接断了不代表检查结束，绝不能在这里报“完成”。
+    // EventSource 默认会自动重连，而服务端在任务结束后仍保留一段时间
+    // （progressRetain），期间重连能从 Replay() 拿回同一条 done（含错误列表）。
+    // 所以这里只做兜底：反复重连仍拿不到，就按“连接中断”收口，由调用方提示
+    // 任务可能仍在后台继续，不能显示成检查完成。
+    evt.onerror = function () {
+        if (settled) return;
+        if (++reconnects >= 8) {
+            finish({ cancelled: false, errors: [], overflow: 0 }, true);
+        }
+    };
+}
+
+// SSE 进度拉取规则
+function startSyncProgress(taskId) {
+    var sourcesSkipped = 0,
+        sourcesUpdated = 0,
+        sourcesFailed = 0,
+        filesTotal = 0,
+        fileErrors = 0;
+    var pm = showProgressModal(
+        "拉取规则",
+        API + "/api/progress/cancel/" + taskId
+    );
+    var settled = false;
+    var reconnects = 0;
+    var evt = new EventSource(API + "/api/progress/" + taskId);
+
+    // 连接中断或消息无法解析：任务可能仍在后台，明确提示后收口
+    function finishLost() {
+        if (settled) return;
+        settled = true;
+        evt.close();
+        pm.close();
+        _makeToast(
+            "错误",
+            "进度连接中断，规则拉取可能仍在后台继续",
+            "bg-err",
+            "bg-err/80",
+            0
+        );
+        if (typeof loadSources === "function") loadSources();
+    }
+
+    evt.onmessage = function (e) {
+        var d;
+        try {
+            d = JSON.parse(e.data);
+        } catch (err) {
+            console.warn("[progress] 无法解析进度消息", e.data);
+            finishLost();
+            return;
+        }
+        if (d.step === "done") {
+            settled = true;
+            evt.close();
+            pm.close();
+            var parts = [];
+            if (d.sources_skipped > 0)
+                parts.push(d.sources_skipped + " 个源已是最新，跳过");
+            if (d.sources_updated > 0)
+                parts.push(
+                    d.sources_updated + " 个源已更新，共 " + d.files + " 条规则"
+                );
+            else if (d.sources_updated == 0 && d.sources_total > 0)
+                parts.push("无任何规则源需要更新");
+            var failures = d.failures || [];
+            var failedSources = d.sources_failed || 0;
+            if (failures.length > 0) {
+                var lines = [];
+                for (var i = 0; i < failures.length && i < 20; i++) {
+                    var f = failures[i];
+                    lines.push(
+                        escapeHtml(f.source) +
+                            (f.file ? "/" + escapeHtml(f.file) : "") +
+                            "：" +
+                            escapeHtml(f.error)
+                    );
+                }
+                if (failures.length > 20)
+                    lines.push("...还有 " + (failures.length - 20) + " 条");
+                parts.push(
+                    failedSources + " 个源更新失败：<br>" + lines.join("<br>")
+                );
+            } else if (d.file_errors > 0) {
+                parts.push(d.file_errors + " 条规则下载失败");
+            }
+            if (d.cancelled) {
+                _makeToast(
+                    "已终止",
+                    "取消拉取，规则未被替换",
+                    "bg-warn",
+                    "bg-warn/80",
+                    5
+                );
+                if (typeof loadSources === "function") loadSources();
+                return;
+            }
+            var msg = parts.length > 0 ? parts.join("<br>") : "同步完成";
+            var hasError =
+                d.file_errors > 0 || failedSources > 0 || sourcesFailed > 0;
+            showLoading("拉取规则", msg).done(msg, hasError ? "err" : "ok");
+            if (typeof loadSources === "function") loadSources();
+            return;
+        }
+        if (d.step === "error") {
+            sourcesFailed++;
+            pm.setStatus(d.name + " 获取失败");
+            return;
+        }
+        if (d.step === "list") {
+            pm.setStatus("正在拉取规则源 " + d.name);
+            return;
+        }
+        if (d.step === "skip") {
+            sourcesSkipped++;
+            pm.setStatus(d.name + "，已是最新，跳过");
+            return;
+        }
+        if (d.step === "source") {
+            sourcesUpdated++;
+            pm.setStatus(d.name + " 开始拉取");
+            return;
+        }
+        if (d.step === "file") {
+            if (d.done) pm.setProgress(d.done, d.total);
+            if (d.name.indexOf("(失败)") >= 0) {
+                fileErrors++;
+            }
+            pm.setStatus(d.name);
+        }
+        if (d.step === "write") {
+            // 落盘阶段：进度条已满，只换状态文案
+            pm.setStatus(d.name || "正在写入磁盘");
+        }
+        if (d.step === "start" && d.total) {
+            pm.setProgress(0, d.total);
+        }
+    };
+    // 与检查更新一致：EventSource 会自动重连，服务端也会保留一段时间的结果，
+    // 短暂断线不直接关闭弹窗；反复重连仍拿不到才收口，并明确提示任务可能仍在后台。
+    evt.onerror = function () {
+        if (settled) return;
+        if (++reconnects >= 8) {
+            finishLost();
+        }
+    };
+}
