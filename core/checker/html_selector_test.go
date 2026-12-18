@@ -70,6 +70,76 @@ func TestExtractSelectorAllPartialFailure(t *testing.T) {
 	}
 }
 
+func TestExtractSelectorTake(t *testing.T) {
+	body := []byte(`<html><body>
+<a class="pkg" href="/files/blender-4.5.9-macos.dmg">a</a>
+<a class="pkg" href="/files/blender-4.5.10-macos.dmg">b</a>
+<a class="pkg" href="/files/blender-4.5.2-macos.dmg">c</a>
+</body></html>`)
+
+	// 正则提取版本后取最大
+	pos := map[string]any{
+		"selector": "a.pkg",
+		"attr":     "href",
+		"regex":    `blender-(\d+(?:\.\d+)*)-macos\.dmg`,
+		"take":     "max",
+	}
+	v, _, err := extractValueWithWarnings(body, "html_selector", pos, "", "")
+	if err != nil || v != "4.5.10" {
+		t.Fatalf("正则 take max: %v %v", v, err)
+	}
+
+	// href 直接按版本取最大
+	pos = map[string]any{
+		"selector": "a.pkg",
+		"attr":     "href",
+		"take":     "max",
+	}
+	v, _, err = extractValueWithWarnings(body, "html_selector", pos, "", "https://cdn.example.com")
+	if err != nil || v != "https://cdn.example.com/files/blender-4.5.10-macos.dmg" {
+		t.Fatalf("href take max: %v %v", v, err)
+	}
+
+	// last 与 min
+	pos = map[string]any{"selector": "a.pkg", "attr": "href", "take": "last"}
+	v, _, err = extractValueWithWarnings(body, "html_selector", pos, "", "")
+	if err != nil || v != "/files/blender-4.5.2-macos.dmg" {
+		t.Fatalf("take last: %v %v", v, err)
+	}
+	pos = map[string]any{
+		"selector": "a.pkg",
+		"attr":     "href",
+		"regex":    `blender-(\d+(?:\.\d+)*)-macos\.dmg`,
+		"take":     "min",
+	}
+	v, _, err = extractValueWithWarnings(body, "html_selector", pos, "", "")
+	if err != nil || v != "4.5.2" {
+		t.Fatalf("take min: %v %v", v, err)
+	}
+}
+
+func TestExtractSelectorTakePartialFailure(t *testing.T) {
+	body := []byte(`<html><body>
+<a class="pkg" href="/files/blender-4.5.9-macos.dmg">a</a>
+<a class="pkg" href="/files/readme.txt">b</a>
+</body></html>`)
+	pos := map[string]any{
+		"selector": "a.pkg",
+		"attr":     "href",
+		"regex":    `blender-(\d+(?:\.\d+)*)-macos\.dmg`,
+		"take":     "max",
+	}
+	v, warns, err := extractValueWithWarnings(body, "html_selector", pos, "", "")
+	if err != nil || v != "4.5.9" || len(warns) != 1 {
+		t.Fatalf("v=%v warns=%v err=%v", v, warns, err)
+	}
+
+	pos["all"] = true
+	if _, _, err := extractValueWithWarnings(body, "html_selector", pos, "", ""); err == nil {
+		t.Fatal("all 与 take 同时使用应报错")
+	}
+}
+
 func TestExtractSelectorAllNoMatch(t *testing.T) {
 	_, _, err := extractValueWithWarnings([]byte(`<html><body></body></html>`), "html_selector",
 		map[string]any{"selector": ".none", "attr": "href", "all": true}, "", "")

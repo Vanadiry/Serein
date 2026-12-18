@@ -789,13 +789,34 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 				add("regex 无法编译：" + err.Error())
 			}
 		}
+		all := false
 		if rawAll, ok := m["all"]; ok {
-			all, ok := rawAll.(bool)
+			v, ok := rawAll.(bool)
 			if !ok {
 				add("all 应为布尔值")
-			} else if all && field != "d_position" {
-				add("all 仅支持 d_position")
+			} else {
+				all = v
+				if all && field != "d_position" {
+					add("all 仅支持 d_position")
+				}
 			}
+		}
+		take := ""
+		if rawTake, ok := m["take"]; ok {
+			v, ok := rawTake.(string)
+			if !ok {
+				add("take 应为字符串")
+			} else {
+				switch v {
+				case "", "first", "last", "max", "min":
+					take = v
+				default:
+					add(fmt.Sprintf("take 值 %q 不合法，应当为 first、last、max 或 min", v))
+				}
+			}
+		}
+		if all && take != "" {
+			add("all 与 take 不能同时使用")
 		}
 	case "github":
 		s, ok := pos.(string)

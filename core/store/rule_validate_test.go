@@ -477,6 +477,30 @@ func TestValidateRejectsBadGitHubSlug(t *testing.T) {
 	}
 }
 
+func TestValidateHTMLSelectorTake(t *testing.T) {
+	valid := PlatConfig{
+		Type:      "html_selector",
+		VPosition: map[string]any{"selector": ".v", "take": "max"},
+	}
+	if issues := validatePlatConfig("config", valid); len(issues) != 0 {
+		t.Fatalf("合法 take 不应报错: %+v", issues)
+	}
+	bad := PlatConfig{
+		Type:      "html_selector",
+		VPosition: map[string]any{"selector": ".v", "take": "biggest"},
+	}
+	if issues := validatePlatConfig("config", bad); !hasIssue(issues, "warn", "take 值") {
+		t.Fatalf("非法 take 应报 warn: %+v", issues)
+	}
+	both := PlatConfig{
+		Type:      "html_selector",
+		DPosition: map[string]any{"selector": ".d", "all": true, "take": "max"},
+	}
+	if issues := validatePlatConfig("config", both); !hasIssue(issues, "warn", "all 与 take 不能同时使用") {
+		t.Fatalf("all 与 take 互斥应报 warn: %+v", issues)
+	}
+}
+
 func TestValidatePreRequestBaseURL(t *testing.T) {
 	valid := infoHead + `[config]
 type = "html_selector"
