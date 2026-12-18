@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -89,5 +90,41 @@ func TestCheckActiveSnapshots(t *testing.T) {
 		case <-time.After(time.Second):
 			t.Fatalf("等待第 %d 条 active 事件超时", i)
 		}
+	}
+}
+
+// 取消后不再启动排队中的任务，且立即退出
+func TestRunConcurrentHookedCancelStopsQueued(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	var started atomic.Int32
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		runConcurrentHooked(ctx, []int{1, 2, 3, 4, 5, 6, 7, 8}, 2,
+			func(ctx context.Context, _ int) (checker.CheckResponse, error) {
+				<-ctx.Done()
+				return checker.CheckResponse{}, ctx.Err()
+			},
+			nil,
+			nil,
+			func(int) { started.Add(1) },
+			nil,
+		)
+	}()
+	deadline := time.Now().Add(time.Second)
+	for started.Load() < 2 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if started.Load() != 2 {
+		t.Fatalf("前置条件失败: started=%d", started.Load())
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("取消后未及时退出")
+	}
+	if got := started.Load(); got != 2 {
+		t.Errorf("取消后不应再启动排队任务: started=%d", got)
 	}
 }

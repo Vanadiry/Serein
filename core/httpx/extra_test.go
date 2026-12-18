@@ -131,10 +131,10 @@ func TestIsBlockedIP(t *testing.T) {
 }
 
 func TestResolveAndCheck(t *testing.T) {
-	if _, err := resolveAndCheck("127.0.0.1"); err == nil {
+	if _, err := resolveAndCheck(context.Background(), "127.0.0.1"); err == nil {
 		t.Fatal("回环地址应报错")
 	}
-	ips, err := resolveAndCheck("8.8.8.8")
+	ips, err := resolveAndCheck(context.Background(), "8.8.8.8")
 	if err != nil || len(ips) != 1 {
 		t.Fatalf("公网 IP 应通过: %v %v", ips, err)
 	}

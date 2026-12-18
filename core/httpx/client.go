@@ -44,7 +44,7 @@ func newTransport() *http.Transport {
 type guardTransport struct{ base http.RoundTripper }
 
 func (t guardTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if err := BlockPrivate(req.URL.String()); err != nil {
+	if err := blockPrivateContext(req.Context(), req.URL.String()); err != nil {
 		return nil, err
 	}
 	return t.base.RoundTrip(req)
@@ -62,7 +62,7 @@ func newClient(timeout time.Duration) *http.Client {
 			if len(via) >= 10 {
 				return fmt.Errorf("stopped after 10 redirects")
 			}
-			return blockPrivate(req.URL.String())
+			return blockPrivateContext(req.Context(), req.URL.String())
 		},
 	}
 }

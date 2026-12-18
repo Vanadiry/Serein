@@ -542,12 +542,18 @@ func runConcurrentHooked[T any, R any](
 		wg.Add(1)
 		go func(it T) {
 			defer wg.Done()
+			if ctx.Err() != nil {
+				return
+			}
 			select {
 			case <-ctx.Done():
 				return
 			case sem <- struct{}{}:
 			}
 			defer func() { <-sem }()
+			if ctx.Err() != nil {
+				return
+			}
 			if onStart != nil {
 				onStart(it)
 			}

@@ -69,14 +69,14 @@ func isBlockedIP(ip net.IP) bool {
 }
 
 // resolveAndCheck 解析 host，并确保其所有 IP 均非内网/回环地址
-func resolveAndCheck(host string) ([]net.IP, error) {
+func resolveAndCheck(ctx context.Context, host string) ([]net.IP, error) {
 	if ip := net.ParseIP(host); ip != nil {
 		if !allowPrivate.Load() && isBlockedIP(ip) {
 			return nil, fmt.Errorf("%s 是私网地址，已拦截", host)
 		}
 		return []net.IP{ip}, nil
 	}
-	ips, err := net.DefaultResolver.LookupIP(context.Background(), "ip", host)
+	ips, err := net.DefaultResolver.LookupIP(ctx, "ip", host)
 	if err != nil {
 		return nil, err
 	}
@@ -95,6 +95,10 @@ func resolveAndCheck(host string) ([]net.IP, error) {
 
 // BlockPrivate 拒绝私网/回环地址（导出供 test 与其它包复用）
 func BlockPrivate(rawURL string) error {
+	return blockPrivateContext(context.Background(), rawURL)
+}
+
+func blockPrivateContext(ctx context.Context, rawURL string) error {
 	u, err := url.Parse(rawURL)
 	if err != nil {
 		return fmt.Errorf("url 不合法：%w", err)
@@ -105,11 +109,9 @@ func BlockPrivate(rawURL string) error {
 	if allowPrivate.Load() {
 		return nil
 	}
-	_, err = resolveAndCheck(u.Hostname())
+	_, err = resolveAndCheck(ctx, u.Hostname())
 	return err
 }
-
-func blockPrivate(rawURL string) error { return BlockPrivate(rawURL) }
 
 // safeDialContext 拨号前校验目标 IP，并直接用已校验的 IP 连接，消除 DNS rebinding 的 TOCTOU
 func safeDialContext(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -123,7 +125,10 @@ func safeDialContext(ctx context.Context, network, addr string) (net.Conn, error
 	if err != nil {
 		return nil, err
 	}
-	ips, err := resolveAndCheck(host)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	ips, err := resolveAndCheck(ctx, host)
 	if err != nil {
 		return nil, err
 	}
