@@ -11,6 +11,8 @@
 - `baseurl` 支持引用前置请求结果
 - 新增版本号比较器，支持数字段、预发布版本与文件名版本提取
 - `html_selector`、`regex`、JSON、XML 的 position 支持 `take` 按版本选值
+- 规则配置新增 `compare_versions`，默认按版本号大小判定更新
+- 检查结果新增 `version_status`，前端据此展示更新、无更新与更旧状态
 
 ## [v3.0.0-dev.1] - 2026-12-18
 

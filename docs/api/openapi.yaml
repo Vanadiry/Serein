@@ -522,6 +522,10 @@ components:
             properties:
               current_version: { type: string }
               latest_version: { type: string }
+              version_status:
+                type: string
+                enum: [update, same, older, unknown]
+                description: "update=远端更新，same=相同，older=远端更旧，unknown=无法判断"
               url:
                 oneOf:
                   - type: string

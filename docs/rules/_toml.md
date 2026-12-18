@@ -91,6 +91,7 @@ app_id.value_name = "xxx"
 | `download_method` | 下载方式，`browser / downloader`，不写则自动（可选） |
 | `download_via_proxy` | 强制通过下载代理（可选） |
 | `download_name` | 下载代理落盘文件名，仅 `download_via_proxy`（可选） |
+| `compare_versions` | 按版本号大小判定更新（可选，默认 `true`） |
 
 ### 版本取值
 
@@ -110,6 +111,20 @@ app_id.value_name = "xxx"
 `all` 仅支持 `d_position`，返回字符串数组，每个值都会成为下载链接。
 
 各解析器的 position 写法见对应解析器文档。
+
+### 判定更新
+
+远端版本提取后，会先按[动态配置](_profile.md)去除前后缀，再与本地记录的版本号比较。  
+`compare_versions = true`（默认）时，只有远端版本大于本地版本才判定为更新。  
+远端版本更旧时不会提示更新，而是显示为更旧。
+
+对于日期、哈希或多产品线等不适合按数字大小比较的版本，可以关闭比较。  
+关闭后，只要远端与本地版本字符串不同即判定为更新：
+
+```toml
+[config]
+compare_versions = false
+```
 
 ### 下载方式和下载代理
 
