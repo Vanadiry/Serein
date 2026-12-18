@@ -193,11 +193,19 @@ paths:
                   每行 data: <json>。每个任务以 step 为 done 的事件结束。
 
                   同步过程中为 start、list、source、skip、file、write、error、done。
-                  检查过程中为 start、app、done。
+                  检查过程中为 start、active、app、done。
 
                   done 与 total 跨源累计，只增不减。
                   start 只发一次。
                   files 为本轮实际下载的文件数，跳过的不计入。
+
+                  检查任务的 active 事件为当前正在执行的并发任务完整快照：
+                  data: {"step":"active","items":["桌面：Blender","移动：Godot"]}
+                  items 按任务开始顺序排列，新任务开始加入，完成、失败或取消后移除。
+
+                  检查任务的 app 事件为单个任务完成：
+                  data: {"step":"app","name":"桌面：Blender","done":1,"total":10}
+                  检查结束时 done 事件携带本次检查的全部 errors。
         "404": { description: 任务不存在或已过期 }
       parameters:
         - name: task_id
