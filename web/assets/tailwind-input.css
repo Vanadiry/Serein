@@ -383,3 +383,34 @@ main > div:not(.hidden) {
     white-space: normal;
     overflow-wrap: anywhere;
 }
+
+/* 弹窗关闭按钮 */
+.modal-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+.modal-close:hover {
+    background: var(--c-active);
+}
+.modal-close img {
+    display: block;
+    width: 20px;
+    height: 20px;
+    opacity: 0.6;
+    transition: opacity 0.15s ease;
+}
+.modal-close:hover img {
+    opacity: 1;
+}
+html.light .modal-close img {
+    filter: invert(1);
+}

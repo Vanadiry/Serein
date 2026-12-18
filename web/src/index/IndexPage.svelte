@@ -404,7 +404,7 @@
                 window.escapeHtml(subtitle) +
                 "</div>" +
                 "</div>" +
-                '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="w-7 h-7 shrink-0 flex items-center justify-center rounded-control border border-bord-mid bg-transparent text-sub text-lg leading-none cursor-pointer hover:bg-active hover:text-text">&times;</button>' +
+                '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
                 "</div>" +
                 '<div id="edit-platforms" class="flex flex-col gap-1 overflow-y-auto min-h-0">' +
                 rows +

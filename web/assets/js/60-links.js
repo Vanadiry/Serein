@@ -286,7 +286,7 @@ function openLinksModal(appId, site, appName) {
               "</div>"
             : "") +
         "</div>" +
-        '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="w-7 h-7 shrink-0 flex items-center justify-center rounded-control border border-bord-mid bg-transparent text-sub text-lg leading-none cursor-pointer hover:bg-active hover:text-text">&times;</button>' +
+        '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
         "</div>" +
         '<div class="overflow-y-auto min-h-0">' +
         body +
@@ -513,7 +513,7 @@ function externalUrlModal(url, opts) {
                   "</div>"
                 : "") +
             "</div>" +
-            '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="w-7 h-7 shrink-0 flex items-center justify-center rounded-control border border-bord-mid bg-transparent text-sub text-lg leading-none cursor-pointer hover:bg-active hover:text-text">&times;</button>' +
+            '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
             "</div>" +
             '<div class="link-row is-expanded flex items-center gap-2 min-w-0 rounded-control px-2 py-1.5 hover:bg-active transition-colors">' +
             '<span class="link-row-url select-text text-[13px] text-text" title="' +
