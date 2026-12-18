@@ -1,5 +1,41 @@
 # Changelog
 
+## [v3.0.0-dev.1] - 2026-12-18
+
+> 升级前请阅读[迁移说明](MIGRATION.md)
+
+### Breaking Changes
+
+- 重构下载器配置
+- 动态配置移除 `version` 字段
+
+### Added
+
+- 新增 `aria2` 下载方式，支持 aria2 RPC
+- 新增 `command` 下载方式，支持含空格的程序路径
+- 支持 `downloader` 数组按顺序尝试下载器
+- 新增 `[serein].allow_private`，可放行私网与保留地址
+- 直通模式的 `d_url` 支持命令文本
+- `html_selector` 的 `d_position` 支持一次提取多个下载链接
+- 动态配置支持多个远端地址或本地路径
+- `source_dev` 支持配置多个本地开发目录，同时校验其中的规则源与动态配置
+
+### Changed
+
+- 首页与设置页展示下载器调用顺序与详细配置
+- 下载器配置增加启动校验
+- 补充下载器配置文档、MDM 接入文档与迁移说明
+
+### Fixed
+
+- 修正禁止选中的文字仍显示文本指针的问题
+- 静态 HTML 压缩不再移除行内标签两侧空格
+- `html_selector` 匹配元素缺少属性或取值为空时改为报错
+
+### Security
+
+- 收紧 URL 校验，拒绝缺少 host 的 http(s) 地址与畸形协议写法
+
 ## [v2.3.0] - 2026-11-14
 
 ### Changed
