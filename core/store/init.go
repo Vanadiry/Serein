@@ -21,6 +21,7 @@ func Init(home string) error {
 		filepath.Join(home, "rules"),
 		filepath.Join(home, "tracker"),
 		filepath.Join(home, "user"),
+		filepath.Join(home, "user", "settings"),
 		filepath.Join(home, "profiles"),
 	}
 	for _, d := range dirs {

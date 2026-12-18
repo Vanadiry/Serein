@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/vanadiry/serein/core/store"
 )
 
 var (
@@ -38,9 +40,7 @@ func formatCommandArgs(args []string) string {
 	return strings.Join(parts, " ")
 }
 
-func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
-	cfg := s.config
-
+func buildConfigKV(cfg store.Config) map[string]string {
 	kv := map[string]string{
 		"监听地址": fmt.Sprintf("%s:%d", cfg.Serein.Host, cfg.Serein.Port),
 		"下载器":  formatDownloaderChain(cfg.Downloader),
@@ -84,6 +84,11 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	} else {
 		kv["代理"] = "未配置"
 	}
+	return kv
+}
+
+func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
+	kv := buildConfigKV(s.config)
 
 	profileData := map[string]any{}
 	if p, ok := s.getProfile(); ok {
@@ -95,6 +100,6 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"config":     kv,
 		"profile":    profileData,
-		"source_dev": cfg.Sources.SourceDev,
+		"source_dev": s.config.Sources.SourceDev,
 	})
 }

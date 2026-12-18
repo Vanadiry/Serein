@@ -30,7 +30,7 @@ func TestInitPermissions(t *testing.T) {
 	if err := os.Chmod(home, 0755); err != nil {
 		t.Fatal(err)
 	}
-	for _, sub := range []string{"rules", "tracker", "user", "profiles", "logs"} {
+	for _, sub := range []string{"rules", "tracker", "user", filepath.Join("user", "settings"), "profiles", "logs"} {
 		if err := os.MkdirAll(filepath.Join(home, sub), 0755); err != nil {
 			t.Fatal(err)
 		}
@@ -51,7 +51,7 @@ func TestInitPermissions(t *testing.T) {
 	if m := modeOf(t, home); m != 0700 {
 		t.Errorf("home 权限 = %o, want 700", m)
 	}
-	for _, sub := range []string{"rules", "tracker", "user", "profiles", "logs"} {
+	for _, sub := range []string{"rules", "tracker", "user", filepath.Join("user", "settings"), "profiles", "logs"} {
 		p := filepath.Join(home, sub)
 		if m := modeOf(t, p); m != 0700 {
 			t.Errorf("%s 权限 = %o, want 700", sub, m)
