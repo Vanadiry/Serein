@@ -1,6 +1,9 @@
 package checker
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestGitHubPickMax(t *testing.T) {
 	body := `[
@@ -20,6 +23,32 @@ func TestGitHubPickMax(t *testing.T) {
 	pr, err = pickLatestRelease(root, arr, GitHubConfig{Owner: "o", Repo: "r", Pick: "max", DPosition: `app\.exe$`}, 3)
 	if err != nil || pr.LatestVersion != "1.2.10" || pr.URL != "https://x/1.2.10.exe" {
 		t.Fatalf("pick=max 应取 1.2.10: %+v %v", pr, err)
+	}
+}
+
+func TestGitHubPickModes(t *testing.T) {
+	body := `[
+		{"tag_name":"2.0.0","prerelease":false,"assets":[{"name":"app.exe","browser_download_url":"https://x/2.exe"}]},
+		{"tag_name":"1.0.0","prerelease":false,"assets":[{"name":"app.exe","browser_download_url":"https://x/1.exe"}]},
+		{"tag_name":"3.0.0","prerelease":false,"assets":[{"name":"app.exe","browser_download_url":"https://x/3.exe"}]}
+	]`
+	root, arr := mustParse(t, body), mustArr(t, body)
+	cases := map[string]string{
+		"":      "2.0.0",
+		"first": "2.0.0",
+		"last":  "3.0.0",
+		"max":   "3.0.0",
+		"min":   "1.0.0",
+	}
+	for pick, want := range cases {
+		pr, err := pickLatestRelease(root, arr, GitHubConfig{Owner: "o", Repo: "r", Pick: pick, DPosition: `app\.exe$`}, 3)
+		if err != nil || pr.LatestVersion != want {
+			t.Errorf("pick=%q → %+v %v, want %s", pick, pr, err, want)
+		}
+	}
+	if _, err := pickLatestRelease(root, arr, GitHubConfig{Owner: "o", Repo: "r", Pick: "all", DPosition: `app\.exe$`}, 3); err == nil ||
+		!strings.Contains(err.Error(), "pick") {
+		t.Errorf("pick=all 应报错: %v", err)
 	}
 }
 

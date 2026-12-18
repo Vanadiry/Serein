@@ -10,7 +10,6 @@ import (
 	"regexp"
 
 	"github.com/vanadiry/serein/core/httpx"
-	"github.com/vanadiry/serein/core/version"
 )
 
 const (
@@ -81,8 +80,8 @@ func pickLatestRelease(root any, arr []any, cfg GitHubConfig, perPage int) (Plat
 		warns = append(warns, msg)
 	}
 
-	selectedIdx := -1
-	selectedVer := ""
+	var versions []string
+	var indexes []int
 	for i := range arr {
 		tag, err := extractGitHubVersion(root, i)
 		if err != nil {
@@ -91,20 +90,11 @@ func pickLatestRelease(root any, arr []any, cfg GitHubConfig, perPage int) (Plat
 		if !cfg.AllowPrerelease && isGitHubPrerelease(root, i, collect) {
 			continue
 		}
-		if cfg.Pick == "max" {
-			if selectedIdx >= 0 && version.Compare(tag, selectedVer) <= 0 {
-				continue
-			}
-			selectedIdx = i
-			selectedVer = tag
-			continue
-		}
-		selectedIdx = i
-		selectedVer = tag
-		break
+		versions = append(versions, tag)
+		indexes = append(indexes, i)
 	}
 
-	if selectedIdx < 0 {
+	if len(versions) == 0 {
 		// 版本号与下载链接同时取不到时根因唯一，即没有可用的 release
 		// 拆成“未能提取版本”与“未能提取链接”两条会让用户以为是两个问题
 		reason := "仓库没有任何 release"
@@ -120,8 +110,13 @@ func pickLatestRelease(root any, arr []any, cfg GitHubConfig, perPage int) (Plat
 		return latest, fmt.Errorf("未找到可用的 release：%s", reason)
 	}
 
-	latest := PlatformResult{LatestVersion: selectedVer}
-	latest.URL = extractGitHubAssets(root, selectedIdx, cfg.DPosition, collect)
+	idx, ok := pickIndex(versions, cfg.Pick)
+	if !ok {
+		return PlatformResult{Warnings: warns}, fmt.Errorf("github: pick 值 %q 不合法，应当为 first、last、max、min", cfg.Pick)
+	}
+	selected := indexes[idx]
+	latest := PlatformResult{LatestVersion: versions[idx]}
+	latest.URL = extractGitHubAssets(root, selected, cfg.DPosition, collect)
 
 	// 取到版本号但没有下载链接：同样算失败。否则 UI 会显示“有更新”
 	// 用户点确认后版本落盘，软件却永远装不上，且没有任何提示

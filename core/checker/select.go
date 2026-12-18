@@ -8,38 +8,51 @@ import (
 	"github.com/vanadiry/serein/core/version"
 )
 
+// pickIndex 按 first/last/max/min 选出候选下标，空值按 first 处理
+func pickIndex(values []string, pick string) (int, bool) {
+	if len(values) == 0 {
+		return -1, false
+	}
+	switch pick {
+	case "", "first":
+		return 0, true
+	case "last":
+		return len(values) - 1, true
+	case "max":
+		best := 0
+		for i := 1; i < len(values); i++ {
+			if version.Compare(values[i], values[best]) > 0 {
+				best = i
+			}
+		}
+		return best, true
+	case "min":
+		best := 0
+		for i := 1; i < len(values); i++ {
+			if version.Compare(values[i], values[best]) < 0 {
+				best = i
+			}
+		}
+		return best, true
+	default:
+		return -1, false
+	}
+}
+
 // selectTake 从候选值中按 take 方式选出最终值
 // take = "all" 返回 []string，其余返回 string
 func selectTake(values []string, take string) (any, error) {
 	if len(values) == 0 {
 		return nil, fmt.Errorf("没有可选值")
 	}
-	switch take {
-	case "", "first":
-		return values[0], nil
-	case "last":
-		return values[len(values)-1], nil
-	case "max":
-		best := values[0]
-		for _, v := range values[1:] {
-			if version.Compare(v, best) > 0 {
-				best = v
-			}
-		}
-		return best, nil
-	case "min":
-		best := values[0]
-		for _, v := range values[1:] {
-			if version.Compare(v, best) < 0 {
-				best = v
-			}
-		}
-		return best, nil
-	case "all":
+	if take == "all" {
 		return values, nil
-	default:
+	}
+	idx, ok := pickIndex(values, take)
+	if !ok {
 		return nil, fmt.Errorf("take 值 %q 不合法", take)
 	}
+	return values[idx], nil
 }
 
 // selectTakeFromValue 将步进结果转为候选列表并应用 take
