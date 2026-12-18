@@ -41,6 +41,15 @@ function copyStatic() {
             fs.rmSync(path.join(oldAssets, file));
         }
     }
+    const assetsSrc = path.join(SRC_DIR, "assets");
+    for (const file of fs.readdirSync(assetsSrc)) {
+        if (file.endsWith(".json")) {
+            fs.copyFileSync(
+                path.join(assetsSrc, file),
+                path.join(oldAssets, file)
+            );
+        }
+    }
 }
 
 async function main() {

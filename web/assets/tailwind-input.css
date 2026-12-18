@@ -429,3 +429,21 @@ main > div:not(.hidden) {
 html.light .modal-close img {
     filter: invert(1);
 }
+
+/* 第三方许可弹窗折叠项 */
+.license-item > summary::-webkit-details-marker {
+    display: none;
+}
+.license-chevron {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.15s ease;
+    opacity: 0.7;
+}
+.license-item[open] .license-chevron {
+    transform: rotate(225deg);
+}

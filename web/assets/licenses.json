@@ -1,0 +1,45 @@
+{
+    "licenses": [
+        {
+            "name": "Google Material Icons",
+            "author": "Material Design Authors",
+            "license": "Apache-2.0",
+            "url": "https://github.com/material-icons/material-icons/blob/master/LICENSE",
+            "icons": ["close", "code", "refresh"]
+        },
+        {
+            "name": "Material Design Icons",
+            "author": "Pictogrammers",
+            "license": "Apache-2.0",
+            "url": "https://github.com/Templarian/MaterialDesign/blob/master/LICENSE",
+            "icons": [
+                "android",
+                "apple",
+                "extra",
+                "firmware",
+                "font",
+                "ios",
+                "key",
+                "link",
+                "plugin",
+                "release",
+                "windows",
+                "yes"
+            ]
+        },
+        {
+            "name": "Carbon",
+            "author": "IBM",
+            "license": "Apache-2.0",
+            "url": "https://github.com/carbon-design-system/carbon/tree/main/packages/icons",
+            "icons": ["linux"]
+        },
+        {
+            "name": "IconaMoon",
+            "author": "Dariush Habibpour",
+            "license": "CC BY 4.0",
+            "url": "https://github.com/dariushhpg1/IconaMoon",
+            "icons": ["edit"]
+        }
+    ]
+}

@@ -222,26 +222,27 @@
         {#if about}
             <div class="text-sm text-text">{about.name || "Serein"}</div>
             <div
-                class="text-xs text-sub mt-1 flex items-center justify-center gap-1.5 flex-wrap"
+                class="text-xs text-sub mt-1 flex items-center justify-center gap-1 flex-wrap"
             >
                 {#if about.version}<span>版本：{about.version}</span>{/if}
-                {#if about.version && (about.license || about.repository)}<span>
-                        /
-                    </span>{/if}
+                <span class="opacity-50">｜</span>
                 {#if about.license}<span>许可证：{about.license}</span>{/if}
-                {#if about.license && about.repository}<span>/</span>{/if}
-                {#if about.repository}
-                    <a
-                        href={about.repository}
-                        onclick={(e) => {
-                            e.preventDefault();
-                            window.openExternalUrl(about.repository);
-                        }}
-                        class="text-accent hover:underline"
-                    >
-                        项目仓库
-                    </a>
-                {/if}
+                <span class="opacity-50">｜</span>
+                <button
+                    type="button"
+                    onclick={() => window.openExternalUrl(about.repository)}
+                    class="text-accent hover:underline cursor-pointer border-0 bg-transparent p-0 text-xs"
+                >
+                    项目仓库
+                </button>
+                <span class="opacity-50">｜</span>
+                <button
+                    type="button"
+                    onclick={() => window.openLicensesModal()}
+                    class="text-accent hover:underline cursor-pointer border-0 bg-transparent p-0 text-xs"
+                >
+                    第三方许可
+                </button>
             </div>
             {#if about.copyright}
                 <div class="text-xs text-sub mt-1">{about.copyright}</div>
