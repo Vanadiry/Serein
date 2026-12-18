@@ -90,6 +90,96 @@ function _refreshToastLayout(toastEl) {
     });
 }
 
+function _toastReducedMotion() {
+    return (
+        window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+}
+
+function _lockToastRegionSize(region) {
+    if (!region._toastSizeLocks) region._toastSizeLocks = 0;
+    if (region._toastSizeLocks === 0) {
+        // 内容未溢出时，动画期间锁定容器高度，避免容器先收缩把顶部 toast 裁掉
+        region.style.height = region.getBoundingClientRect().height + "px";
+        region.style.justifyContent = "flex-end";
+    }
+    region._toastSizeLocks++;
+    setTimeout(function () {
+        region._toastSizeLocks--;
+        if (region._toastSizeLocks <= 0) {
+            region._toastSizeLocks = 0;
+            region.style.height = "";
+            region.style.justifyContent = "";
+            _refreshToastLayout();
+        }
+    }, 350);
+}
+
+function _toastAnimateOut(el) {
+    var stack = _toastStackEl;
+    if (!stack) return;
+    var region = _toastRegion;
+    if (region && region.scrollHeight <= region.clientHeight + 1) {
+        _lockToastRegionSize(region);
+    }
+    var moving = [];
+    _toastStack.forEach(function (t) {
+        if (t.el === el || t.closed()) return;
+        if (t.el.parentNode !== stack) return;
+        var top = t.el.getBoundingClientRect().top;
+        if (t.el._toastMoveAnim) {
+            t.el._toastMoveAnim.cancel();
+            t.el._toastMoveAnim = null;
+        }
+        moving.push({ el: t.el, top: top });
+    });
+    var rect = el.getBoundingClientRect();
+    if (el._toastMoveAnim) {
+        el._toastMoveAnim.cancel();
+        el._toastMoveAnim = null;
+    }
+    el.style.transition = "opacity 300ms ease, transform 300ms ease";
+    el.style.position = "fixed";
+    el.style.left = rect.left + "px";
+    el.style.top = rect.top + "px";
+    el.style.width = rect.width + "px";
+    el.style.right = "auto";
+    el.style.bottom = "auto";
+    el.style.margin = "0";
+    // 退场 toast 放到其余 toast 下方，避免移动中的 toast 从它下面穿过时被遮挡
+    el.style.zIndex = "199";
+    el.style.pointerEvents = "none";
+    document.body.appendChild(el);
+    void el.offsetWidth;
+    el.style.opacity = "0";
+    el.style.transform = "translateY(8px)";
+
+    var reduceMotion = _toastReducedMotion();
+    moving.forEach(function (m) {
+        var newTop = m.el.getBoundingClientRect().top;
+        var delta = m.top - newTop;
+        if (reduceMotion || Math.abs(delta) < 0.5) return;
+        var anim = m.el.animate(
+            [
+                { transform: "translateY(" + delta + "px)" },
+                { transform: "translateY(0)" }
+            ],
+            {
+                duration: 300,
+                easing: "cubic-bezier(0.4, 0, 0.2, 1)"
+            }
+        );
+        m.el._toastMoveAnim = anim;
+        anim.onfinish = function () {
+            if (m.el._toastMoveAnim === anim) m.el._toastMoveAnim = null;
+        };
+        anim.oncancel = function () {
+            if (m.el._toastMoveAnim === anim) m.el._toastMoveAnim = null;
+        };
+    });
+}
+
 // updateToastEl 更新已存在 toast 的配色与内容（保留右上角关闭按钮）
 function updateToastEl(el, title, body, titleBg, bodyBg) {
     var head = el.children[0];
@@ -238,8 +328,7 @@ function _makeToast(title, body, titleBg, bodyBg, autoCloseSec) {
             timer = null;
         }
         stopBarLoop();
-        el.style.opacity = "0";
-        el.style.transform = "translateY(8px)";
+        _toastAnimateOut(el);
         _scheduleToastVisibility();
         setTimeout(function () {
             el.remove();
