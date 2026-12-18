@@ -10,8 +10,14 @@ export function formatCheckErrors(errs) {
     if (!Array.isArray(errs)) return [];
     var out = [];
     errs.forEach(function (e) {
-        var msg = cleanGitHubError(String(e.message || ""));
-        msg = window.escapeHtml(msg);
+        var rawMsg = cleanGitHubError(String(e.message || ""));
+        if (
+            rawMsg.indexOf("私网地址") !== -1 &&
+            rawMsg.indexOf("已拦截") !== -1
+        ) {
+            window._hasPrivateBlocked = true;
+        }
+        var msg = window.escapeHtml(rawMsg);
         if (/^HTTP 403/.test(msg)) {
             var challengePatterns = [
                 "challenges.cloudflare.com",
@@ -100,6 +106,10 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
     if (window._hasChallenge)
         body += "提示：似乎触发了人机验证，请尝试手动更新。<br><br>";
     window._hasChallenge = false;
+    if (window._hasPrivateBlocked)
+        body +=
+            "提示：部分请求因解析到私网地址被拦截。若确认当前网络环境安全，可将配置中 allow_private 设置为 true 放行私网与保留地址。<br><br>";
+    window._hasPrivateBlocked = false;
 
     var groups = [];
     var byName = {};
