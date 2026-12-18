@@ -256,7 +256,6 @@ main > div:not(.hidden) {
 .toast-error-body {
     background-color: #2f171a;
     padding: 14px 16px;
-    max-width: 780px;
 }
 .check-error-section {
     margin-bottom: 14px;
