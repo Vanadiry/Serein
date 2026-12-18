@@ -1,5 +1,9 @@
 <script>
     import { onMount, onDestroy } from "svelte";
+    import TrackerSidebar from "./TrackerSidebar.svelte";
+    import SoftwareRow from "./SoftwareRow.svelte";
+    import { showCheckDone } from "./check-errors.js";
+    import { versionStatusOf } from "./version.js";
 
     let trackers = $state([]);
     let currentTracker = $state(null);
@@ -33,27 +37,6 @@
         }
     });
 
-    function formatRelativeTime(ts) {
-        if (!ts) return "";
-        var diff = Math.floor(Date.now() / 1000) - parseInt(ts);
-        if (diff < 0) return "";
-        if (diff < 180) return "刚刚";
-        if (diff > 172800) return Math.floor(diff / 86400) + "天前";
-        if (diff > 28800) return Math.floor(diff / 3600) + "小时前";
-        return Math.max(1, Math.floor(diff / 60)) + "分钟前";
-    }
-
-    function formatUTCTime(ts) {
-        if (!ts) return "";
-        var d = new Date(parseInt(ts) * 1000);
-        return (
-            d
-                .toISOString()
-                .replace("T", " ")
-                .replace(/\.\d+Z/, "") + " UTC"
-        );
-    }
-
     async function loadTrackers() {
         try {
             trackers = (await window.api("/api/tracker/list/all")) || [];
@@ -69,19 +52,6 @@
         return t ? t.display_name || t.id : id;
     }
 
-    function trackerCls(t) {
-        var on = multiSelect
-            ? selectedTrackers.indexOf(t.id) >= 0
-            : currentTracker === t.id;
-        return on
-            ? "text-text bg-surface border-l-[2px] border-l-accent"
-            : "text-sub hover:text-text border-l-[2px] border-l-transparent hover:bg-surface hover:border-l-bord";
-    }
-
-    function badgeCls() {
-        return window.highlightUpdatesEnabled() ? "text-warn" : "text-sub";
-    }
-
     function setCheckResults(next) {
         checkResults = next;
     }
@@ -94,13 +64,7 @@
     }
 
     function appVersionStatus(appId) {
-        var checked = checkResults[appId];
-        if (!checked) return "";
-        var platforms = Object.values(checked.platforms || {});
-        if (platforms.some((p) => p.version_status === "update"))
-            return "update";
-        if (platforms.some((p) => p.version_status === "older")) return "older";
-        return "";
+        return versionStatusOf(checkResults[appId]);
     }
 
     function hasAppUpdate(appId) {
@@ -194,133 +158,6 @@
             loadTrackerDetail(currentTracker);
         }
         loadTrackers();
-    }
-
-    function cleanGitHubError(msg) {
-        var m = msg.match(/"message"\s*:\s*"([^"]+)"/);
-        if (m) msg = m[1];
-        var idx = msg.indexOf("(But here's the good news");
-        if (idx >= 0) msg = msg.substring(0, idx).trim();
-        return msg;
-    }
-
-    function formatCheckErrors(errs) {
-        if (!Array.isArray(errs)) return [];
-        var out = [];
-        errs.forEach(function (e) {
-            var msg = cleanGitHubError(String(e.message || ""));
-            msg = window.escapeHtml(msg);
-            if (/^HTTP 403/.test(msg)) {
-                var challengePatterns = [
-                    "challenges.cloudflare.com",
-                    "_cf_chl_opt",
-                    "cf_chl",
-                    "turnstile",
-                    "captcha",
-                    "recaptcha",
-                    "hcaptcha",
-                    "/cdn-cgi/challenge-platform",
-                    "akamai",
-                    "challenge-platform",
-                    "distil",
-                    "perimeterx",
-                    "datadome",
-                    "imperva",
-                    "incapsula",
-                    "sucuri",
-                    "Just a moment",
-                    "Checking your browser"
-                ];
-                var isChallenge = false;
-                for (var ci = 0; ci < challengePatterns.length; ci++) {
-                    if (msg.indexOf(challengePatterns[ci]) !== -1) {
-                        isChallenge = true;
-                        break;
-                    }
-                }
-                if (isChallenge) {
-                    window._hasChallenge = true;
-                    msg = "HTTP 403 (Challenge)";
-                } else {
-                    msg = "HTTP 403";
-                }
-            }
-            var label = window.escapeHtml(e.name || e.app_id || "");
-            if (e.os) label += " " + window.escapeHtml(e.os);
-            out.push({
-                tracker: e.tracker || "",
-                text: '<span class="text-warn">' + label + "</span>: " + msg,
-                raw: String(e.message || "")
-            });
-        });
-        return out;
-    }
-
-    function showCheckDone(cancelled, errs, overflow, empty, lost) {
-        if (lost) {
-            window._makeToast(
-                "错误",
-                "进度连接中断，检查可能仍在后台继续",
-                "bg-err",
-                "bg-err/80",
-                0
-            );
-            return;
-        }
-        if (empty) {
-            window.showLoading("检查更新", "").done("没有可检查的内容");
-            return;
-        }
-        var items = formatCheckErrors(errs);
-        var title = cancelled ? "检查已终止" : "检查完成";
-        var ld = window.showLoading(title, "");
-        if (!items.length) {
-            ld.done(
-                cancelled ? "已终止，未发现问题" : "检查完成",
-                cancelled ? "warn" : "ok"
-            );
-            return;
-        }
-        var hasRateLimit = items.some(function (e) {
-            return e.raw.indexOf("API rate limit exceeded") >= 0;
-        });
-        var hasAbuse = items.some(function (e) {
-            return e.raw.indexOf("abuse detection") >= 0;
-        });
-        var body = "";
-        if (cancelled) body += "以下是已检查完的部分发现的问题：<br><br>";
-        if (hasRateLimit)
-            body +=
-                "提示：你似乎达到了 GitHub 请求速率限制，查看 Serein 文档获取更多信息。<br><br>";
-        if (hasAbuse)
-            body +=
-                "提示：你似乎在短时间大量请求 GitHub API 导致被暂时封禁。请降低并发，不要频繁操作，稍等片刻再继续尝试。<br><br>";
-        if (window._hasChallenge)
-            body += "提示：似乎触发了人机验证，请尝试手动更新。<br><br>";
-        window._hasChallenge = false;
-
-        var groups = [];
-        var byName = {};
-        items.forEach(function (it) {
-            var key = it.tracker || "";
-            if (!byName[key]) {
-                byName[key] = { name: key, lines: [] };
-                groups.push(byName[key]);
-            }
-            byName[key].lines.push(it.text);
-        });
-        groups.forEach(function (g) {
-            if (g.name) {
-                body +=
-                    '<span class="font-semibold">' +
-                    window.escapeHtml(g.name) +
-                    "</span><br>";
-            }
-            body += g.lines.join("<br>");
-            body += "<br>";
-        });
-        if (overflow > 0) body += "…还有 " + overflow + " 条未显示<br>";
-        ld.done(body, "err", 0, items.length + " 个错误");
     }
 
     async function finishCheckTracker(cancelled) {
@@ -577,125 +414,6 @@
         };
     }
 
-    function checkedAny(d) {
-        var checked = checkResults[d.app_id];
-        return !!(
-            checked &&
-            Object.values(checked.platforms || {}).some(
-                (p) => !p.error && p.latest_version
-            )
-        );
-    }
-
-    function versionGroups(d) {
-        var checked = checkResults[d.app_id];
-        if (!checked || !checked.platforms) return [];
-        var sortedOS = Object.keys(checked.platforms).sort(window.cmpPlatform);
-        var groups = {};
-        var order = [];
-        sortedOS.forEach(function (os) {
-            var p = checked.platforms[os];
-            var ok = !p.error && !!p.latest_version;
-            var cur = ok
-                ? p.current_version || ""
-                : p.current_version ||
-                  (d.current_version && d.current_version[os]) ||
-                  "";
-            var lat = ok ? p.latest_version : "";
-            var status = ok ? p.version_status || "unknown" : "";
-            var key = (ok ? "ok|" : "raw|") + status + "|" + cur + "|" + lat;
-            if (!groups[key]) {
-                groups[key] = {
-                    ok: ok,
-                    status: status,
-                    current: cur,
-                    latest: lat,
-                    oses: []
-                };
-                order.push(key);
-            }
-            groups[key].oses.push(os);
-        });
-        return order.map(function (k) {
-            return groups[k];
-        });
-    }
-
-    function currentVersionGroups(d) {
-        var groups = {};
-        var order = [];
-        Object.keys(d.current_version || {})
-            .sort(window.cmpPlatform)
-            .forEach(function (os) {
-                var v = (d.current_version || {})[os] || "-";
-                if (!groups[v]) {
-                    groups[v] = { value: v, oses: [] };
-                    order.push(v);
-                }
-                groups[v].oses.push(os);
-            });
-        return order.map(function (v) {
-            return groups[v];
-        });
-    }
-
-    function downloadLinks(d) {
-        var checked = checkResults[d.app_id];
-        if (!checked || !checked.platforms) return [];
-        var out = [];
-        Object.keys(checked.platforms)
-            .sort(window.cmpPlatform)
-            .forEach(function (os) {
-                var p = checked.platforms[os];
-                if (!p.url) return;
-                var urls = typeof p.url === "string" ? [p.url] : p.url || [];
-                var proxies =
-                    typeof p.proxy_url === "string"
-                        ? [p.proxy_url]
-                        : p.proxy_url || [];
-                urls.forEach(function (url, i) {
-                    out.push({
-                        key: os + ":" + i,
-                        html: window.linkWithTooltip(
-                            url,
-                            window.platformIcon(os, "w-5 h-5"),
-                            os,
-                            {
-                                method: p.download_method,
-                                proxy: proxies[i],
-                                command: p.is_command
-                            }
-                        )
-                    });
-                });
-            });
-        return out;
-    }
-
-    function rowStyle(status) {
-        if (!window.highlightUpdatesEnabled()) return undefined;
-        if (status === "update") {
-            return "border-color:var(--c-warn);background:color-mix(in srgb,var(--c-warn) 10%,var(--c-surface-alt))";
-        }
-        if (status === "older") {
-            return "border-color:var(--c-err);background:color-mix(in srgb,var(--c-err) 10%,var(--c-surface-alt))";
-        }
-        return undefined;
-    }
-
-    function nameTooltip(d) {
-        var st = window.statusInfo(d.status);
-        return (
-            window.escapeHtml(d.app_id || "") +
-            (d.description ? "<br>" + window.escapeHtml(d.description) : "") +
-            (st ? "<br>状态：" + window.escapeHtml(st.message) : "")
-        );
-    }
-
-    function confirmedTooltip(ts) {
-        return window.escapeHtml("确认于 " + formatUTCTime(ts));
-    }
-
     onMount(function () {
         window.renderTopbar("应用");
         window.loadTrackers = loadTrackers;
@@ -736,73 +454,16 @@
 </script>
 
 <div class="max-w-[1200px] mx-auto p-6 flex gap-6 min-h-[calc(100vh-49px)]">
-    <aside class="w-[200px] shrink-0 pr-4 border-r border-bord-mid">
-        <div class="sticky top-[72px] flex flex-col max-h-[calc(100vh-96px)]">
-            <div
-                class="shrink-0 flex items-center justify-between gap-2 pb-2 mb-2 border-b border-bord-mid"
-            >
-                <div class="text-sm text-sub font-semibold">Tracker</div>
-                <button
-                    id="btn-multi"
-                    onclick={() => toggleMultiSelect()}
-                    class="text-xs cursor-pointer border rounded-chip bg-transparent px-2 py-0.5 transition-colors {multiSelect
-                        ? 'text-accent font-semibold border-accent'
-                        : 'text-sub hover:text-text border-bord'}"
-                    title="多选 Tracker"
-                >
-                    多选
-                </button>
-            </div>
-            <div class="flex-1 min-h-0 overflow-y-auto scrollbar-hidden">
-                <nav id="tracker-nav" class="flex flex-col gap-0.5">
-                    {#each trackers as t (t.id)}
-                        <div
-                            role="button"
-                            tabindex="0"
-                            onclick={() => selectTracker(t.id)}
-                            onkeydown={(e) => {
-                                if (e.key === "Enter" || e.key === " ") {
-                                    e.preventDefault();
-                                    selectTracker(t.id);
-                                }
-                            }}
-                            class="cursor-pointer text-left flex items-center justify-between gap-2 px-3 py-2 text-sm rounded-r-chip transition-colors {trackerCls(
-                                t
-                            )}"
-                        >
-                            <span class="flex-1 min-w-0 truncate">
-                                {t.display_name || t.id}
-                            </span>
-                            {#if t.count > 0}
-                                {#if t.checked && t.updated > 0}
-                                    <button
-                                        onclick={(e) => {
-                                            e.stopPropagation();
-                                            jumpToTrackerUpdate(t.id);
-                                        }}
-                                        class="shrink-0 text-xs {badgeCls()} cursor-pointer hover:underline border-0 bg-transparent p-0"
-                                    >
-                                        ({t.updated}/{t.count})
-                                    </button>
-                                {:else}
-                                    <span class="shrink-0 text-xs text-sub">
-                                        ({t.count})
-                                    </span>
-                                {/if}
-                            {/if}
-                        </div>
-                    {/each}
-                </nav>
-                <button
-                    id="btn-new-tracker"
-                    onclick={showNewTrackerModal}
-                    class="mt-3 w-full text-center text-xs text-sub hover:text-text border border-dashed border-bord-strong rounded-control py-1.5 cursor-pointer hover:border-accent transition-colors"
-                >
-                    新建 Tracker
-                </button>
-            </div>
-        </div>
-    </aside>
+    <TrackerSidebar
+        {trackers}
+        {currentTracker}
+        {multiSelect}
+        {selectedTrackers}
+        onSelect={selectTracker}
+        onJumpUpdate={jumpToTrackerUpdate}
+        onToggleMulti={toggleMultiSelect}
+        onNewTracker={showNewTrackerModal}
+    />
 
     <main class="flex-1 min-w-0">
         {#if multiSelect}
@@ -830,216 +491,15 @@
         {:else if currentTracker && detailLoaded && softwareList.length > 0}
             <div id="software-list" class="flex flex-col gap-0">
                 {#each softwareList as d (d.app_id)}
-                    {@const checked = checkResults[d.app_id]}
-                    {@const st = window.statusInfo(d.status)}
-                    {@const versionStatus = appVersionStatus(d.app_id)}
-                    <div
-                        data-appid={d.app_id}
-                        class="flex items-center bg-surface-alt border border-bord-mid rounded-control pl-2 pr-4 h-16 hover:border-bord transition-colors mb-2 overflow-hidden"
-                        style={rowStyle(versionStatus)}
-                    >
-                        <div
-                            class="flex-1 min-w-0 pr-4 flex flex-col justify-center"
-                        >
-                            <div class="text-base font-semibold truncate pl-1">
-                                <span
-                                    role="note"
-                                    class="select-text{st && st.nameClass
-                                        ? ' ' + st.nameClass
-                                        : ''}"
-                                    data-tip={nameTooltip(d)}
-                                    onmouseenter={(e) =>
-                                        window.showTooltip(e, nameTooltip(d))}
-                                    onmouseleave={() => window.hideTooltip()}
-                                >
-                                    {d.name || d.app_id}
-                                </span>
-                                {#if d.confirmed_at}
-                                    <span
-                                        role="note"
-                                        class="text-sub text-xs ml-1"
-                                        data-tip={confirmedTooltip(
-                                            d.confirmed_at
-                                        )}
-                                        onmouseenter={(e) =>
-                                            window.showTooltip(
-                                                e,
-                                                confirmedTooltip(d.confirmed_at)
-                                            )}
-                                        onmouseleave={() =>
-                                            window.hideTooltip()}
-                                    >
-                                        ({formatRelativeTime(d.confirmed_at)})
-                                    </span>
-                                {/if}
-                                {#if st}
-                                    <span
-                                        class="inline-block w-2 h-2 rounded-pill align-middle {st.level ===
-                                            'error' || st.level === 'removed'
-                                            ? 'bg-err'
-                                            : 'bg-warn'}"
-                                    ></span>
-                                {/if}
-                            </div>
-                            <div class="mt-0.5">
-                                {#if d.rule_missing}
-                                    <span class="text-yellow-500 text-sm">
-                                        ⚠ 规则缺失
-                                    </span>
-                                {:else if checkedAny(d)}
-                                    <span
-                                        class="select-text text-sm text-sub inline-flex items-center gap-1"
-                                    >
-                                        {#each versionGroups(d) as g, gi (gi)}
-                                            {#if gi > 0}&nbsp;&nbsp;{/if}
-                                            <span class="opacity-50">
-                                                <span
-                                                    class="inline-flex gap-px"
-                                                >
-                                                    {#each g.oses as os (os)}
-                                                        {@html window.platformIcon(
-                                                            os,
-                                                            "w-4 h-4"
-                                                        )}
-                                                    {/each}
-                                                </span>
-                                            </span>
-                                            {#if !g.ok}
-                                                <span class="text-sub">
-                                                    {g.current || "-"}
-                                                </span>
-                                            {:else if g.status === "update"}
-                                                <span class="text-warn">
-                                                    {g.current || "-"}
-                                                </span>
-                                                <span class="text-sub">→</span>
-                                                <span class="text-ok">
-                                                    {g.latest}
-                                                </span>
-                                            {:else if g.status === "older"}
-                                                <span class="text-ok">
-                                                    {g.current || "-"}
-                                                </span>
-                                                <span class="text-sub">→</span>
-                                                <span class="text-err">
-                                                    {g.latest}
-                                                </span>
-                                            {:else if g.status === "same"}
-                                                <span class="text-ok">
-                                                    {g.current || g.latest}
-                                                </span>
-                                                <span class="text-sub">
-                                                    (无更新)
-                                                </span>
-                                            {:else}
-                                                <span class="text-sub">
-                                                    {g.current ||
-                                                        g.latest ||
-                                                        "-"}
-                                                </span>
-                                            {/if}
-                                        {/each}
-                                    </span>
-                                {:else}
-                                    {@const groups = currentVersionGroups(d)}
-                                    <span
-                                        class="select-text text-sm text-sub inline-flex items-center gap-1"
-                                    >
-                                        {#if groups.length === 0}
-                                            未记录版本
-                                        {:else}
-                                            {#each groups as g, gi (gi)}
-                                                {#if gi > 0}&nbsp;&nbsp;{/if}
-                                                <span class="opacity-50">
-                                                    <span
-                                                        class="inline-flex gap-px"
-                                                    >
-                                                        {#each g.oses as os (os)}
-                                                            {@html window.platformIcon(
-                                                                os,
-                                                                "w-4 h-4"
-                                                            )}
-                                                        {/each}
-                                                    </span>
-                                                </span>
-                                                {g.value}
-                                            {/each}
-                                        {/if}
-                                    </span>
-                                {/if}
-                            </div>
-                        </div>
-                        <span class="flex items-center gap-2 shrink-0">
-                            {#each downloadLinks(d) as link (link.key)}
-                                {@html link.html}
-                            {/each}
-                            {#if versionStatus === "update"}
-                                <button
-                                    type="button"
-                                    onclick={() => confirmUpdate(d.app_id)}
-                                    class="mx-3 border-0 bg-transparent p-0 cursor-pointer"
-                                    data-tip="确认这个更新"
-                                    onmouseenter={(e) =>
-                                        window.showTooltip(e, "确认这个更新")}
-                                    onmouseleave={() => window.hideTooltip()}
-                                >
-                                    {@html window.iconYes(
-                                        "应用更新",
-                                        "w-5 h-5"
-                                    )}
-                                </button>
-                            {/if}
-                            <button
-                                type="button"
-                                onclick={() => editVersion(d.app_id)}
-                                class="border-0 bg-transparent p-0 cursor-pointer"
-                                data-tip="修改已记录的版本号"
-                                onmouseenter={(e) =>
-                                    window.showTooltip(e, "修改已记录的版本号")}
-                                onmouseleave={() => window.hideTooltip()}
-                            >
-                                {@html window.iconImg(
-                                    "edit",
-                                    "修改已记录的版本号",
-                                    "w-5 h-5"
-                                )}
-                            </button>
-                            <button
-                                type="button"
-                                onclick={() =>
-                                    window.openLinksModal(
-                                        d.app_id,
-                                        d.official_website || ""
-                                    )}
-                                class="cursor-pointer hover:opacity-80 transition-opacity border-0 bg-transparent p-0"
-                                data-tip="官网/下载地址"
-                                onmouseenter={(e) =>
-                                    window.showTooltip(e, "官网/下载地址")}
-                                onmouseleave={() => window.hideTooltip()}
-                            >
-                                {@html window.iconImg(
-                                    "earth",
-                                    "官网/下载地址",
-                                    "w-5 h-5"
-                                )}
-                            </button>
-                            <button
-                                type="button"
-                                onclick={() => refreshApp(d.app_id)}
-                                class="border-0 bg-transparent p-0 cursor-pointer"
-                                data-tip="检查更新"
-                                onmouseenter={(e) =>
-                                    window.showTooltip(e, "检查更新")}
-                                onmouseleave={() => window.hideTooltip()}
-                            >
-                                {@html window.iconImg(
-                                    "refresh",
-                                    "检查更新",
-                                    "w-5 h-5"
-                                )}
-                            </button>
-                        </span>
-                    </div>
+                    <SoftwareRow
+                        app={d}
+                        checked={checkResults[d.app_id]}
+                        onConfirm={confirmUpdate}
+                        onEdit={editVersion}
+                        onOpenLinks={(id, site) =>
+                            window.openLinksModal(id, site)}
+                        onRefresh={refreshApp}
+                    />
                 {/each}
             </div>
         {:else if currentTracker && detailLoaded && softwareList.length === 0}
