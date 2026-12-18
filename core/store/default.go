@@ -15,7 +15,7 @@ platforms = ["macos", "windows"] # 全局平台偏好，可被 Tracker 中的记
 # command.args = ["aria2c", "{url}"] # 第一项为程序路径，{url} 会替换为下载链接，路径可包含空格
 
 [access]
-# github_token = "github_xxx"    # GitHub 令牌，用于提升请求限制，对所有发往 api.github.com 的请求生效
+# token.github = "github_xxx"    # GitHub 令牌，用于提升请求限制，对所有发往 api.github.com 的请求生效
 
 # [rule_values]                  # 规则变量，用于填充规则中的自定义变量
 # app_id.values = "xxx"

@@ -10,7 +10,8 @@
 建议先备份 `config.toml` 配置文件，然后根据下述内容修改。
 
 `download.concurrency` 移至 `[serein].fetch_concurrency`。  
-`tracker.platforms` 移至 `[serein].platforms`。
+`tracker.platforms` 移至 `[serein].platforms`。  
+`access.github_token` 改为 `[access].token.github`。
 
 旧的 `[download]` 段改为 `[downloader]`，其内部变更参考下表：
 

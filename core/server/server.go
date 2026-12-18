@@ -264,10 +264,10 @@ func New(home string, webFS fs.FS) (*Server, error) {
 	proxy := cfg.ProxyURL()
 	httpx.SetProxy(proxy)
 	httpx.SetAllowPrivate(cfg.Serein.AllowPrivate)
-	// 所有发往 api.github.com 的请求自动带 GithubToken
+	// 所有发往 api.github.com 的请求自动带 token.github
 	var authTargets []httpx.AuthTarget
-	if cfg.Access.GithubToken != "" {
-		authTargets = append(authTargets, httpx.AuthTarget{Host: "api.github.com", Token: cfg.Access.GithubToken})
+	if cfg.Access.Token.Github != "" {
+		authTargets = append(authTargets, httpx.AuthTarget{Host: "api.github.com", Token: cfg.Access.Token.Github})
 	}
 	httpx.SetAuthTargets(authTargets)
 	profile, profileErr := store.LoadProfile(home)

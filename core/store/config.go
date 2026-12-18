@@ -91,7 +91,11 @@ func (c DownloaderConfig) EffectiveDownloaders() []string {
 }
 
 type AccessConfig struct {
-	GithubToken string `toml:"github_token,omitempty"`
+	Token TokenConfig `toml:"token,omitempty"`
+}
+
+type TokenConfig struct {
+	Github string `toml:"github,omitempty"`
 }
 
 func LoadConfig(home string) (Config, error) {
@@ -136,6 +140,9 @@ func LoadConfig(home string) (Config, error) {
 		if access, ok := raw["access"].(map[string]any); ok {
 			if _, ok := access["allow_private"]; ok {
 				return Config{}, fmt.Errorf("read config: access.allow_private 已移除")
+			}
+			if _, ok := access["github_token"]; ok {
+				return Config{}, fmt.Errorf("read config: access.github_token 已移除")
 			}
 		}
 	}

@@ -21,7 +21,7 @@ platforms = ["macos", "windows"] # 全局平台偏好，可被 Tracker 中的记
 # command.args = ["aria2c", "{url}"] # 第一项为程序路径，{url} 会替换为下载链接，路径可包含空格
 
 [access]
-# github_token = "github_xxx"    # GitHub 令牌，用于提升请求限制，对所有发往 api.github.com 的请求生效
+# token.github = "github_xxx"    # GitHub 令牌，用于提升请求限制，对所有发往 api.github.com 的请求生效
 
 # [rule_values]                  # 规则变量，用于填充规则中的自定义变量
 # app_id.values = "xxx"
@@ -50,7 +50,7 @@ profiles = [
 
 访问 [GitHub Personal access tokens](https://github.com/settings/personal-access-tokens)，点击 Generate new token。  
 设置名称和你想要的 Expiration 过期时间，其他全部默认即可，然后创建。  
-创建后，将 Token 写入到配置文件的 `[access]` 节，即可提升请求次数上限。
+创建后，将 Token 写入到配置文件的 `[access].token.github`，即可提升请求次数上限。
 
 Serein 不会收集你的 Token，请勿将 Token 外泄。
 
