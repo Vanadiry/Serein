@@ -419,7 +419,7 @@ function linkRow(it, autofocus) {
     return (
         '<div class="link-row flex items-center gap-2 min-w-0 rounded-control px-2 py-1.5 hover:bg-active transition-colors">' +
         tag +
-        '<span class="link-row-url select-text text-xs text-text" title="' +
+        '<span class="link-row-url select-text text-[13px] text-text" title="' +
         urlAttr +
         '">' +
         highlightLinkText(url, it.command, it.hostOnly) +
@@ -496,26 +496,10 @@ function copyCommandText(text) {
 function externalUrlModal(url, opts) {
     opts = opts || {};
     var urlAttr = escapeAttr(url);
-    var cls =
-        "shrink-0 px-2 py-1 rounded-chip border-0 bg-transparent text-xs cursor-pointer hover:bg-active transition-colors";
-    var copyBtn =
-        '<button type="button" data-url="' +
-        urlAttr +
-        '" data-autofocus onclick="copyButton(this)" class="' +
-        cls +
-        ' text-sub hover:text-text">复制</button>';
-    var openBtn =
-        '<button type="button" data-url="' +
-        urlAttr +
-        '" onclick="openUrl(this.dataset.url);closeModal(this.closest(\'.fixed\'))" class="' +
-        cls +
-        ' text-accent">打开</button>';
     var extra = opts.showDownloader
-        ? '<div class="flex justify-end mt-3">' +
-          '<button type="button" data-url="' +
+        ? '<button type="button" data-url="' +
           urlAttr +
-          '" onclick="downloadFile(this.dataset.url);closeModal(this.closest(\'.fixed\'))" class="px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">仍然发送到下载器</button>' +
-          "</div>"
+          '" onclick="downloadFile(this.dataset.url);closeModal(this.closest(\'.fixed\'))" class="w-full mt-2 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">仍然发送到下载器</button>'
         : "";
 
     showModal(
@@ -532,15 +516,19 @@ function externalUrlModal(url, opts) {
             '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="w-7 h-7 shrink-0 flex items-center justify-center rounded-control border border-bord-mid bg-transparent text-sub text-lg leading-none cursor-pointer hover:bg-active hover:text-text">&times;</button>' +
             "</div>" +
             '<div class="link-row is-expanded flex items-center gap-2 min-w-0 rounded-control px-2 py-1.5 hover:bg-active transition-colors">' +
-            '<span class="link-row-url select-text text-xs text-text" title="' +
+            '<span class="link-row-url select-text text-[13px] text-text" title="' +
             urlAttr +
             '">' +
             highlightLinkText(url, false, true) +
             "</span>" +
-            '<span class="flex items-center gap-0.5 shrink-0">' +
-            copyBtn +
-            openBtn +
-            "</span>" +
+            "</div>" +
+            '<div class="flex gap-2 mt-3">' +
+            '<button type="button" data-url="' +
+            urlAttr +
+            '" data-autofocus onclick="copyButton(this)" class="flex-1 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">复制</button>' +
+            '<button type="button" data-url="' +
+            urlAttr +
+            '" onclick="openUrl(this.dataset.url);closeModal(this.closest(\'.fixed\'))" class="flex-1 px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90">打开</button>' +
             "</div>" +
             extra +
             "</div>"

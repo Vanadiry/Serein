@@ -305,8 +305,8 @@
         <div class="text-base font-bold mb-4">新建 Tracker</div>
         <input id="new-tracker-name" class="input w-full mb-3" placeholder="Tracker 名称">
         <div class="flex gap-2">
-          <button onclick="closeModal(this.closest('.fixed'))" class="flex-1 px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">取消</button>
-          <button id="btn-create-tracker" class="flex-1 px-4 py-2 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default">创建</button>
+          <button onclick="closeModal(this.closest('.fixed'))" class="flex-1 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">取消</button>
+          <button id="btn-create-tracker" class="flex-1 px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default">创建</button>
         </div>
       </div>`);
         var createBtn = modal.querySelector("#btn-create-tracker");
@@ -410,7 +410,7 @@
                 rows +
                 "</div>" +
                 '<div class="pt-3 shrink-0">' +
-                '<button id="btn-save-version" class="w-full px-4 py-2 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">确认</button>' +
+                '<button id="btn-save-version" class="w-full px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">确认</button>' +
                 "</div>" +
                 "</div>"
         );

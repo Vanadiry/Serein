@@ -18,8 +18,8 @@ function confirmDialog(msg, cb, opts) {
             escapeHtml(msg) +
             "</p>" +
             '<div class="flex gap-2">' +
-            '<button onclick="closeModal(this.closest(\'.fixed\'))" class="flex-1 px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">取消</button>' +
-            '<button id="btn-confirm-exec" class="flex-1 px-4 py-2 rounded-control text-white text-sm font-semibold cursor-pointer ' +
+            '<button onclick="closeModal(this.closest(\'.fixed\'))" class="flex-1 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">取消</button>' +
+            '<button id="btn-confirm-exec" class="flex-1 px-4 py-1.5 rounded-control text-white text-sm font-semibold cursor-pointer ' +
             okClass +
             '">' +
             escapeHtml(okText) +
