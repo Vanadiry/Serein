@@ -80,7 +80,7 @@ var (
 )
 
 // DefaultClient 返回共享的 HTTP 客户端（首次使用时按当前配置创建）
-// 供规则源 / 动态配置拉取等复用，避免每次请求新建客户端
+// 检查、规则源、动态配置等复用同一连接池，避免频繁创建 Transport 与空闲连接，避免每次请求新建客户端
 func DefaultClient() *http.Client {
 	defaultOnce.Do(func() { defaultClient = NewClient() })
 	return defaultClient

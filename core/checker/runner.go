@@ -94,7 +94,7 @@ func RunCheck(ctx context.Context, req CheckRequest) (CheckResponse, error) {
 		Platforms:       make(map[string]CheckPlatform),
 	}
 
-	client := httpx.NewClient()
+	client := httpx.DefaultClient()
 
 	if req.RuleType == "github" {
 		return runGitHubCheck(ctx, req, client)

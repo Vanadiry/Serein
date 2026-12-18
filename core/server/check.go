@@ -364,7 +364,7 @@ func (s *Server) resolveTaskPlatforms(ctx context.Context, task checkTask) ([]ch
 				runPre = checker.RunPreRequests
 			}
 			var err error
-			preRes, err = runPre(ctx, preSteps, httpx.NewClient())
+			preRes, err = runPre(ctx, preSteps, httpx.DefaultClient())
 			if err != nil {
 				if errors.Is(err, context.Canceled) {
 					return nil, context.Canceled
@@ -870,7 +870,7 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 
 	tasks := s.buildCheckTasks(list, ce)
 	active := newCheckActive(p)
-	directClient := httpx.NewClient()
+	directClient := httpx.DefaultClient()
 
 	var doneMu sync.Mutex
 	doneApps := 0
