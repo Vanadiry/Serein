@@ -215,7 +215,7 @@
                         if (t.count > 0) {
                             badge =
                                 t.checked && t.updated > 0
-                                    ? `<span class="shrink-0 text-xs text-warn">(${t.updated}/${t.count})</span>`
+                                    ? `<span onclick="event.stopPropagation(); jumpToTrackerUpdate(this.dataset.id)" data-id="${escapeAttr(t.id)}" class="shrink-0 text-xs text-warn cursor-pointer hover:underline" ${tipAttr("查看第一个未确认更新")}>(${t.updated}/${t.count})</span>`
                                     : `<span class="shrink-0 text-xs text-sub">(${t.count})</span>`;
                         }
                         return `<button onclick="selectTracker(this.dataset.id)" data-id="${escapeAttr(t.id)}" class="text-left flex items-center justify-between gap-2 px-3 py-2 text-sm rounded-r-chip transition-colors ${active}"><span class="flex-1 min-w-0 truncate">${escapeHtml(t.display_name || t.id)}</span>${badge}</button>`;
@@ -366,7 +366,30 @@
                 );
             }
 
-            async function selectTracker(id) {
+            function hasAppUpdate(appId) {
+                var checked = checkResults[appId];
+                return (
+                    !!checked &&
+                    Object.values(checked.platforms || {}).some(
+                        (p) => p.version_status === "update"
+                    )
+                );
+            }
+
+            function highlightRow(el) {
+                if (!el) return;
+                el.scrollIntoView({ block: "center" });
+                el.classList.add("ring-2", "ring-accent");
+                setTimeout(function () {
+                    el.classList.remove("ring-2", "ring-accent");
+                }, 2500);
+            }
+
+            async function jumpToTrackerUpdate(id) {
+                await selectTracker(id, true);
+            }
+
+            async function selectTracker(id, jumpToUpdate) {
                 if (multiSelect) {
                     toggleTrackerSel(id);
                     return;
@@ -384,7 +407,18 @@
                 mergeCheckResults((cache && cache.results) || []);
                 loadTrackers();
                 hideView(document.getElementById("placeholder"));
-                await loadTrackerDetail(id);
+                var data = await loadTrackerDetail(id);
+                if (!jumpToUpdate) return;
+                var first = (data || []).find((d) => hasAppUpdate(d.app_id));
+                if (!first) return;
+                setTimeout(function () {
+                    var el = document.querySelector(
+                        '#software-list [data-appid="' +
+                            CSS.escape(first.app_id) +
+                            '"]'
+                    );
+                    highlightRow(el);
+                }, 150);
             }
 
             async function loadTrackerDetail(id) {
@@ -588,11 +622,7 @@
             function renderSoftwareRow(d) {
                 const checked = checkResults[d.app_id];
                 const st = statusInfo(d.status);
-                const hasUpdate =
-                    checked &&
-                    Object.values(checked.platforms || {}).some(
-                        (p) => p.version_status === "update"
-                    );
+                const hasUpdate = hasAppUpdate(d.app_id);
                 const checkedAny =
                     checked &&
                     Object.values(checked.platforms || {}).some(
@@ -945,12 +975,7 @@
                     var el = document.querySelector(
                         '[data-appid="' + CSS.escape(aid) + '"]'
                     );
-                    if (!el) return;
-                    el.scrollIntoView({ block: "center" });
-                    el.classList.add("ring-2", "ring-accent");
-                    setTimeout(function () {
-                        el.classList.remove("ring-2", "ring-accent");
-                    }, 2500);
+                    highlightRow(el);
                 }, 150);
             })();
         </script>
