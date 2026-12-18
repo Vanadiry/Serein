@@ -171,7 +171,7 @@ function linkWithTooltip(href, innerHTML, os, opts) {
 }
 
 // 链接弹窗：官网 + 各平台下载链接（含代理链接）
-function openLinksModal(appId, site) {
+function openLinksModal(appId, site, appName) {
     var r =
         typeof checkResults !== "undefined" && checkResults
             ? checkResults[appId]
@@ -270,11 +270,11 @@ function openLinksModal(appId, site) {
         })
         .join("");
 
-    var appName = (r && r.name) || appId || "";
+    var displayName = appName || (r && r.name) || appId || "";
     var subtitle =
-        appName && appId && appName !== appId
-            ? appName + "（" + appId + "）"
-            : appName;
+        displayName && appId && displayName !== appId
+            ? displayName + "（" + appId + "）"
+            : displayName;
     var html =
         '<div class="flex flex-col max-h-[72vh]">' +
         '<div class="flex items-center justify-between gap-4 pl-2 pb-2.5 mb-2.5 border-b border-bord-light shrink-0">' +

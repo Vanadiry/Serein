@@ -145,7 +145,12 @@
         </button>
         <button
             type="button"
-            onclick={() => onOpenLinks(app.app_id, app.official_website || "")}
+            onclick={() =>
+                onOpenLinks(
+                    app.app_id,
+                    app.official_website || "",
+                    app.name || app.app_id
+                )}
             class="cursor-pointer hover:opacity-80 transition-opacity border-0 bg-transparent p-0"
             data-tip="官网/下载地址"
             onmouseenter={(e) => window.showTooltip(e, "官网/下载地址")}
