@@ -109,23 +109,27 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
         return e.raw.indexOf("abuse detection") >= 0;
     });
     var body = "";
+    var tips = [];
     if (cancelled) body += "以下是已检查完的部分发现的问题：<br><br>";
     if (hasRateLimit)
-        body +=
-            "提示：你似乎达到了 GitHub 请求速率限制，查看 Serein 文档获取更多信息。<br><br>";
+        tips.push(
+            "你似乎达到了 GitHub 请求速率限制，查看 Serein 文档获取更多信息。"
+        );
     if (hasAbuse)
-        body +=
-            "提示：你似乎在短时间大量请求 GitHub API 导致被暂时封禁。请降低并发，不要频繁操作，稍等片刻再继续尝试。<br><br>";
-    if (window._hasChallenge)
-        body += "提示：似乎触发了人机验证，请尝试手动更新。<br><br>";
+        tips.push(
+            "你似乎在短时间大量请求 GitHub API 导致被暂时封禁。请降低并发，不要频繁操作，稍等片刻再继续尝试。"
+        );
+    if (window._hasChallenge) tips.push("似乎触发了人机验证，请尝试手动更新。");
     window._hasChallenge = false;
     if (window._hasPrivateBlocked)
-        body +=
-            "提示：部分请求因解析到私网地址被拦截。若确认当前网络环境安全，可将配置中 allow_private 设置为 true 放行私网与保留地址。<br><br>";
+        tips.push(
+            "部分请求因解析到私网地址被拦截。若确认当前网络环境安全，可将配置中 allow_private 设置为 true 放行私网与保留地址。"
+        );
     window._hasPrivateBlocked = false;
     if (window._hasNetworkError)
-        body +=
-            "提示：部分请求出现连接被重置、超时或 DNS 解析失败，可能是网络环境或代理问题。<br><br>";
+        tips.push(
+            "部分请求出现连接被重置、超时或 DNS 解析失败，可能是网络环境或代理问题。"
+        );
     window._hasNetworkError = false;
 
     var groups = [];
@@ -149,5 +153,9 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
         body += "<br>";
     });
     if (overflow > 0) body += "…还有 " + overflow + " 条未显示<br>";
+    if (tips.length) {
+        body += '<span class="font-semibold">提示</span><br>';
+        body += tips.join("<br>") + "<br>";
+    }
     ld.done(body, "err", 0, items.length + " 个错误");
 }
