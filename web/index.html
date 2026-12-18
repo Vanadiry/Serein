@@ -366,14 +366,19 @@
                 );
             }
 
-            function hasAppUpdate(appId) {
+            function appVersionStatus(appId) {
                 var checked = checkResults[appId];
-                return (
-                    !!checked &&
-                    Object.values(checked.platforms || {}).some(
-                        (p) => p.version_status === "update"
-                    )
-                );
+                if (!checked) return "";
+                var platforms = Object.values(checked.platforms || {});
+                if (platforms.some((p) => p.version_status === "update"))
+                    return "update";
+                if (platforms.some((p) => p.version_status === "older"))
+                    return "older";
+                return "";
+            }
+
+            function hasAppUpdate(appId) {
+                return appVersionStatus(appId) === "update";
             }
 
             function highlightRow(el) {
@@ -622,7 +627,16 @@
             function renderSoftwareRow(d) {
                 const checked = checkResults[d.app_id];
                 const st = statusInfo(d.status);
-                const hasUpdate = hasAppUpdate(d.app_id);
+                const versionStatus = appVersionStatus(d.app_id);
+                const hasUpdate = versionStatus === "update";
+                var highlightStyle = "";
+                if (versionStatus === "update") {
+                    highlightStyle =
+                        ' style="border-color:var(--c-warn);background:color-mix(in srgb,var(--c-warn) 10%,var(--c-surface-alt))"';
+                } else if (versionStatus === "older") {
+                    highlightStyle =
+                        ' style="border-color:var(--c-err);background:color-mix(in srgb,var(--c-err) 10%,var(--c-surface-alt))"';
+                }
                 const checkedAny =
                     checked &&
                     Object.values(checked.platforms || {}).some(
@@ -640,7 +654,7 @@
                 var versionHTML = buildVersionHTML(d, checked, checkedAny);
                 var rightIcons = buildRightIcons(d, checked, hasUpdate);
 
-                return `<div data-appid="${escapeAttr(d.app_id)}" class="flex items-center bg-surface-alt border border-bord-mid rounded-control pl-2 pr-4 h-16 hover:border-bord transition-colors mb-2 overflow-hidden">
+                return `<div data-appid="${escapeAttr(d.app_id)}" class="flex items-center bg-surface-alt border border-bord-mid rounded-control pl-2 pr-4 h-16 hover:border-bord transition-colors mb-2 overflow-hidden"${highlightStyle}>
       <div class="flex-1 min-w-0 pr-4 flex flex-col justify-center">
         <div class="text-base font-semibold truncate pl-1"><span class="select-text${st && st.nameClass ? " " + st.nameClass : ""}" ${tipAttr(escapeHtml(d.app_id || "") + (d.description ? "<br>" + escapeHtml(d.description) : "") + (st ? "<br>状态：" + escapeHtml(st.message) : ""))}>${escapeHtml(d.name || d.app_id)}</span>${timeHTML}${st ? " " + st.dotHTML : ""}</div>
         <div class="mt-0.5">${versionHTML}</div>
