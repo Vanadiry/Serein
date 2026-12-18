@@ -40,6 +40,7 @@ func TestLegacySourceConfigRejected(t *testing.T) {
 		{"sources.rules_dev", "[sources]\nrules_dev = [\"/tmp/source\"]\n", "sources.rules_dev 已移除"},
 		{"download", "[download]\nconcurrency = 8\n", "download 已移除"},
 		{"tracker.platforms", "[tracker]\nplatforms = [\"macos\"]\n", "tracker.platforms 已移除"},
+		{"access.allow_private", "[access]\nallow_private = true\n", "access.allow_private 已移除"},
 	}
 	for _, tc := range cases {
 		dir := t.TempDir()
@@ -213,7 +214,7 @@ func TestValidateDownloadConfig(t *testing.T) {
 func TestAccessAllowPrivate(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
-	data := []byte("[serein]\nhost = \"127.0.0.1\"\nport = 12510\n[access]\nallow_private = true\n")
+	data := []byte("[serein]\nhost = \"127.0.0.1\"\nport = 12510\nallow_private = true\n")
 	if err := os.WriteFile(path, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +222,7 @@ func TestAccessAllowPrivate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("加载配置失败: %v", err)
 	}
-	if !cfg.Access.AllowPrivate {
+	if !cfg.Serein.AllowPrivate {
 		t.Fatal("allow_private = true 应解析为 true")
 	}
 }

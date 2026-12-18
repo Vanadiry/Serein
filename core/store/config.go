@@ -50,6 +50,7 @@ type SereinConfig struct {
 	Port             int      `toml:"port"`
 	FetchConcurrency int      `toml:"fetch_concurrency"`
 	Platforms        []string `toml:"platforms,omitempty"`
+	AllowPrivate     bool     `toml:"allow_private,omitempty"` // 放行私网与保留地址，关闭 SSRF 防护
 }
 
 // DownloaderList 下载器名称列表，TOML 中只接受字符串数组
@@ -90,8 +91,7 @@ func (c DownloaderConfig) EffectiveDownloaders() []string {
 }
 
 type AccessConfig struct {
-	AllowPrivate bool   `toml:"allow_private,omitempty"` // 放行私网与保留地址，关闭 SSRF 防护
-	GithubToken  string `toml:"github_token,omitempty"`
+	GithubToken string `toml:"github_token,omitempty"`
 }
 
 func LoadConfig(home string) (Config, error) {
@@ -131,6 +131,11 @@ func LoadConfig(home string) (Config, error) {
 		if tracker, ok := raw["tracker"].(map[string]any); ok {
 			if _, ok := tracker["platforms"]; ok {
 				return Config{}, fmt.Errorf("read config: tracker.platforms 已移除")
+			}
+		}
+		if access, ok := raw["access"].(map[string]any); ok {
+			if _, ok := access["allow_private"]; ok {
+				return Config{}, fmt.Errorf("read config: access.allow_private 已移除")
 			}
 		}
 	}

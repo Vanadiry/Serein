@@ -12,6 +12,7 @@ host = "127.0.0.1"               # 监听地址，设为 0.0.0.0 则允许局域
 port = 12510                     # 监听端口
 fetch_concurrency = 8            # 检查更新与规则同步的并发数
 platforms = ["macos", "windows"] # 全局平台偏好，可被 Tracker 中的记录覆盖
+# allow_private = false          # 是否允许访问私网与保留地址
 
 [downloader]
 # method = ["browser"]            # 下载器数组：browser | ndm | aria2 | command，按顺序回退到浏览器
@@ -20,7 +21,6 @@ platforms = ["macos", "windows"] # 全局平台偏好，可被 Tracker 中的记
 # command.args = ["aria2c", "{url}"] # 第一项为程序路径，{url} 会替换为下载链接，路径可包含空格
 
 [access]
-# allow_private = false          # 是否允许访问私网与保留地址
 # github_token = "github_xxx"    # GitHub 令牌，用于提升请求限制，对所有发往 api.github.com 的请求生效
 
 # [rule_values]                  # 规则变量，用于填充规则中的自定义变量
@@ -101,9 +101,9 @@ port = 7890
 
 程序默认拦截解析到私网或保留地址的出站请求。  
 如果你使用校园网、部分 VPN，或有内网私有镜像等，可能会被错误拦截。  
-你可以在配置文件的 `[access]` 段，将 `allow_private` 设置为 `true`。这将禁用程序对解析记录的检查。
+你可以在配置文件的 `[serein]` 段，将 `allow_private` 设置为 `true`。这将禁用程序对解析记录的检查。
 
 ```toml
-[access]
+[serein]
 allow_private = true
 ```
