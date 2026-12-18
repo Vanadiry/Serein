@@ -3,7 +3,8 @@
 `profile.json` 用于在不更新 Serein 自身的情况下，热更新前端行为和后端处理逻辑。  
 Serein 内置了一组简单的动态配置。
 
-配置文件的地址在 `config.toml` 的 `[sources].profiles` 中指定，可以填写多个远端地址或本地路径。推荐和规则源放在同一个仓库中，只需不将 `profile.json` 列入 `_source.json` 的 `files` 列表，它就不会被作为规则拉取。
+配置文件的地址在 `config.toml` 的 `[sources].profiles` 中指定，可以填写多个远端地址或本地路径，本地路径支持 `~` 展开。  
+推荐和规则源放在同一个仓库中，只要不将 `profile.json` 列入 `_source.json` 的 `files` 列表，它就不会被作为规则拉取。
 
 ## 格式
 

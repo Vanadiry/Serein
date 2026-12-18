@@ -60,7 +60,11 @@ func getHTTP(ctx context.Context, url string, limit int64) ([]byte, error) {
 // readURLOrFile 读取内容：http(s) 走网络（带 ctx / 状态码校验 / 大小上限），否则读本地文件
 func readURLOrFile(ctx context.Context, rawURL string, limit int64) ([]byte, error) {
 	if !strings.HasPrefix(rawURL, "http://") && !strings.HasPrefix(rawURL, "https://") {
-		return os.ReadFile(rawURL)
+		path, err := expandHome(rawURL)
+		if err != nil {
+			return nil, err
+		}
+		return os.ReadFile(path)
 	}
 	return getHTTP(ctx, rawURL, limit)
 }

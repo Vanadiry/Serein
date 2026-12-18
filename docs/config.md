@@ -62,12 +62,12 @@ Serein 不会收集你的 Token，请勿将 Token 外泄。
 
 ## 规则源
 
-规则源在 `[sources].rules` 中配置，可以填写多个，每条都必须指向一个 `_source.json` 文件，远端或本地皆可。  
+规则源在 `[sources].rules` 中配置，可以填写多个，每条都必须指向一个 `_source.json` 文件，远端或本地皆可，本地路径支持 `~` 展开。  
 如果你是规则编写者，请查看 [rules/source](rules/_source.md)。
 
 ## 动态配置
 
-`profile.json` 的地址在 `[sources].profiles` 中配置，可以填写多个远端地址或本地路径。  
+`profile.json` 的地址在 `[sources].profiles` 中配置，可以填写多个远端地址或本地路径，本地路径支持 `~` 展开。  
 Serein 从远端或本地拉取 `profile.json` 来自动更新前端参数与版本处理行为，例如何种链接被下载器捕获、版本前后缀去除。  
 你可以在规则页面右上角拉取动态配置。
 

@@ -1,11 +1,25 @@
 package store
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestReadURLOrFileExpandsHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	if err := os.WriteFile(filepath.Join(home, "profile.json"), []byte("ok"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readURLOrFile(context.Background(), "~/profile.json", 1024)
+	if err != nil || string(got) != "ok" {
+		t.Fatalf("读取 ~ 路径失败: %q %v", got, err)
+	}
+}
 
 func TestSafeRelPath(t *testing.T) {
 	base := t.TempDir()
