@@ -61,11 +61,7 @@
     }
 
     function onGlobalKeydown(e) {
-        if (
-            e.key !== "/" ||
-            document.activeElement === inputEl
-        )
-            return;
+        if (e.key !== "/" || document.activeElement === inputEl) return;
         var t = e.target;
         if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
         e.preventDefault();
@@ -121,9 +117,7 @@
 <div id="results" class="mt-6">
     {#if !active}
         <div class="text-sub text-sm text-center py-16">
-            <h2 class="text-lg font-semibold text-text mb-3">
-                搜索应用与规则
-            </h2>
+            <h2 class="text-lg font-semibold text-text mb-3">搜索应用与规则</h2>
             <p class="mb-2">输入关键词搜索，在任意页面按 / 可唤起搜索框</p>
         </div>
     {:else if loading}
@@ -134,15 +128,18 @@
             <p class="mb-2">
                 试试其他关键词，或前往<a
                     href="/rules"
-                    class="text-accent hover:underline">规则页</a
-                >拉取规则。
+                    class="text-accent hover:underline"
+                >
+                    规则页
+                </a>拉取规则。
             </p>
         </div>
     {:else}
         {#if apps.length}
             <div class="mb-6">
                 <div class="flex items-center gap-2 mb-3">
-                    <span class="w-[3px] h-[18px] bg-accent rounded-chip"></span>
+                    <span class="w-[3px] h-[18px] bg-accent rounded-chip"
+                    ></span>
                     <span class="font-bold text-sm">应用</span>
                     <span class="text-xs text-sub">({apps.length})</span>
                 </div>
@@ -178,7 +175,8 @@
         {#if rules.length}
             <div class="mb-6">
                 <div class="flex items-center gap-2 mb-3">
-                    <span class="w-[3px] h-[18px] bg-accent rounded-chip"></span>
+                    <span class="w-[3px] h-[18px] bg-accent rounded-chip"
+                    ></span>
                     <span class="font-bold text-sm">规则</span>
                     <span class="text-xs text-sub">({rules.length})</span>
                 </div>

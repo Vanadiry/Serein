@@ -1,2 +1,6 @@
-// rules 页面入口（迁移中）
-export {};
+import { mount } from "svelte";
+import RulesPage from "./RulesPage.svelte";
+
+mount(RulesPage, {
+    target: document.getElementById("view")
+});
