@@ -147,7 +147,7 @@
                         if (!config || !(k in config)) continue;
                         var v = config[k] || "";
                         var display =
-                            k === "规则源"
+                            k === "规则源" || k === "动态配置"
                                 ? escapeHtml(v).replace(/\n/g, "<br>")
                                 : escapeHtml(v);
                         html +=
