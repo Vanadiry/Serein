@@ -235,9 +235,29 @@ func recordResultErrors(ce *checkErrs, tracker string, results []checker.CheckRe
 	}
 }
 
-type checkJob struct {
-	req  checker.CheckRequest
-	name string
+type checkTask struct {
+	id          int
+	trackerID   string
+	trackerName string
+	appID       string
+	name        string
+	typ         string // "" = 普通规则应用，msvsix/openvsx = direct
+	rule        store.Rule
+	entry       store.TrackerEntry
+	userData    store.UserData
+	report      func(CheckError)
+}
+
+func (t checkTask) label() string {
+	return t.trackerName + "：" + t.name
+}
+
+func (t checkTask) reportError(err error) {
+	if t.typ == "msvsix" || t.typ == "openvsx" {
+		t.report(CheckError{AppID: t.appID, Name: t.appID, Message: fmt.Sprintf("%s: %v", t.appID, err)})
+		return
+	}
+	t.report(CheckError{Name: t.name, Message: fmt.Sprintf("%s: %v", t.name, err)})
 }
 
 // loadUserData 读“已确认安装到哪个版本”
@@ -276,96 +296,158 @@ func (s *Server) confirmVersion(appID string, versions map[string]string) (map[s
 	return ud[appID], nil
 }
 
-func (s *Server) buildCheckJobs(ctx context.Context, entries []store.TrackerEntry, report func(CheckError)) ([]checkJob, int) {
+// buildCheckTasks 将所有 Tracker 的检查条目展开为全局任务列表
+// 前置请求与真正的检查都在任务执行阶段完成，统一受并发池限制
+func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs) []checkTask {
 	rules := s.getRules()
 	userData, udErr := s.loadUserDataErr()
 	if udErr != nil {
-		report(CheckError{Message: fmt.Sprintf("加载用户数据失败：%v", udErr)})
+		ce.add(CheckError{Message: fmt.Sprintf("加载用户数据失败：%v", udErr)})
 	}
-
-	conc := s.config.Serein.FetchConcurrency
-
-	var jobs []checkJob
-	for _, entry := range entries {
-		rule, ok := rules[entry.AppID]
-		if !ok {
-			continue
-		}
-		if rule.Status.Level == "removed" {
-			continue
-		}
-		if len(rule.MissingValues) > 0 {
-			continue
-		}
-		jobName := rule.Info.Name
-		platforms := store.PlatformsFor(entry, s.config.Serein.Platforms)
-
-		var platCfgs []checker.PlatformCheckConfig
-		for _, os := range platforms {
-			platCfg := rule.MergedConfig(os)
-
-			preSteps := rule.PreRequestChain(os)
-			preRes := checker.PreRequestResult{}
-			if len(preSteps) > 0 {
-				runPre := s.runPreRequests
-				if runPre == nil {
-					runPre = checker.RunPreRequests
-				}
-				var err error
-				preRes, err = runPre(ctx, preSteps, httpx.NewClient())
-				if err != nil {
-					if errors.Is(err, context.Canceled) {
-						return jobs, conc // 用户取消了，别再往下堆任务
-					}
-					// 原始 URL 并非版本页，请求它多半拿到一个错误页
-					// 解析器会从错误页里抠出版本号当成成功结果，用户确认后错值就写进了 software.json
-					// 之后这个应用再也不会提示更新，所以跳过比给出错误结果好
-					report(CheckError{Name: jobName, Message: fmt.Sprintf("%s 前置请求失败，已跳过 %s: %v", jobName, os, err)})
-					continue
-				}
-				if preRes.URL != "" {
-					platCfg.URL = preRes.URL
-				}
+	var tasks []checkTask
+	nextID := 0
+	add := func(t checkTask) {
+		t.id = nextID
+		nextID++
+		tasks = append(tasks, t)
+	}
+	for _, tr := range list {
+		report := ce.scoped(tr.name)
+		if tr.typ == "msvsix" || tr.typ == "openvsx" {
+			for _, entry := range tr.entries {
+				add(checkTask{
+					trackerID:   tr.id,
+					trackerName: tr.name,
+					appID:       entry.AppID,
+					name:        entry.AppID,
+					typ:         tr.typ,
+					entry:       entry,
+					userData:    userData,
+					report:      report,
+				})
 			}
-			if id, ok := store.ParsePreRequestBaseURL(platCfg.BaseURL); ok {
-				resolved, err := preRequestBaseURL(id, preRes)
-				if err != nil {
-					report(CheckError{Name: jobName, Message: fmt.Sprintf("%s 前置请求失败，已跳过 %s: %v", jobName, os, err)})
-					continue
-				}
-				platCfg.BaseURL = resolved
-			}
-
-			if platCfg.URL == "" && platCfg.VURL == "" && platCfg.DURL == "" && platCfg.Type != "github" {
+			continue
+		}
+		for _, entry := range tr.entries {
+			rule, ok := rules[entry.AppID]
+			if !ok || rule.Status.Level == "removed" || len(rule.MissingValues) > 0 {
 				continue
 			}
-
-			currentVer := ""
-			if ud, ok := userData[entry.AppID]; ok {
-				currentVer = ud[os]
-			}
-			platCfgs = append(platCfgs, checker.NewPlatformCheckConfig(os, jobName, currentVer, platCfg))
-		}
-
-		if len(platCfgs) == 0 {
-			continue
-		}
-
-		typeGroups := make(map[string][]checker.PlatformCheckConfig)
-		for _, pc := range platCfgs {
-			typeGroups[pc.Type] = append(typeGroups[pc.Type], pc)
-		}
-		for typ, group := range typeGroups {
-			jobs = append(jobs, checkJob{req: checker.CheckRequest{
-				AppID:           rule.Info.AppID,
-				Name:            rule.Info.Name,
-				OfficialWebsite: rule.Info.OfficialWebsite,
-				RuleType:        typ,
-				Platforms:       group,
-			}, name: jobName})
+			add(checkTask{
+				trackerID:   tr.id,
+				trackerName: tr.name,
+				appID:       rule.Info.AppID,
+				name:        rule.Info.Name,
+				rule:        rule,
+				entry:       entry,
+				userData:    userData,
+				report:      report,
+			})
 		}
 	}
-	return jobs, conc
+	return tasks
+}
+
+// resolveTaskPlatforms 执行前置请求并构建平台配置；预请求错误通过 task.report 上报
+func (s *Server) resolveTaskPlatforms(ctx context.Context, task checkTask) ([]checker.PlatformCheckConfig, error) {
+	var platCfgs []checker.PlatformCheckConfig
+	for _, os := range store.PlatformsFor(task.entry, s.config.Serein.Platforms) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		platCfg := task.rule.MergedConfig(os)
+		preSteps := task.rule.PreRequestChain(os)
+		preRes := checker.PreRequestResult{}
+		if len(preSteps) > 0 {
+			runPre := s.runPreRequests
+			if runPre == nil {
+				runPre = checker.RunPreRequests
+			}
+			var err error
+			preRes, err = runPre(ctx, preSteps, httpx.NewClient())
+			if err != nil {
+				if errors.Is(err, context.Canceled) {
+					return nil, context.Canceled
+				}
+				task.report(CheckError{Name: task.name, Message: fmt.Sprintf("%s 前置请求失败，已跳过 %s: %v", task.name, os, err)})
+				continue
+			}
+			if preRes.URL != "" {
+				platCfg.URL = preRes.URL
+			}
+		}
+		if id, ok := store.ParsePreRequestBaseURL(platCfg.BaseURL); ok {
+			resolved, err := preRequestBaseURL(id, preRes)
+			if err != nil {
+				task.report(CheckError{Name: task.name, Message: fmt.Sprintf("%s 前置请求失败，已跳过 %s: %v", task.name, os, err)})
+				continue
+			}
+			platCfg.BaseURL = resolved
+		}
+		if platCfg.URL == "" && platCfg.VURL == "" && platCfg.DURL == "" && platCfg.Type != "github" {
+			continue
+		}
+		currentVer := ""
+		if ud, ok := task.userData[task.appID]; ok {
+			currentVer = ud[os]
+		}
+		platCfgs = append(platCfgs, checker.NewPlatformCheckConfig(os, task.name, currentVer, platCfg))
+	}
+	return platCfgs, nil
+}
+
+func (s *Server) runAppTask(ctx context.Context, task checkTask) ([]checker.CheckResponse, error) {
+	platCfgs, err := s.resolveTaskPlatforms(ctx, task)
+	if err != nil {
+		return nil, err
+	}
+	if len(platCfgs) == 0 {
+		return nil, nil
+	}
+	typeGroups := make(map[string][]checker.PlatformCheckConfig)
+	for _, pc := range platCfgs {
+		typeGroups[pc.Type] = append(typeGroups[pc.Type], pc)
+	}
+	types := make([]string, 0, len(typeGroups))
+	for typ := range typeGroups {
+		types = append(types, typ)
+	}
+	sort.Strings(types)
+	var results []checker.CheckResponse
+	for _, typ := range types {
+		resp, err := checker.RunCheck(ctx, checker.CheckRequest{
+			AppID:           task.rule.Info.AppID,
+			Name:            task.rule.Info.Name,
+			OfficialWebsite: task.rule.Info.OfficialWebsite,
+			RuleType:        typ,
+			Platforms:       typeGroups[typ],
+		})
+		if err != nil {
+			if errors.Is(err, context.Canceled) {
+				return results, context.Canceled
+			}
+			task.report(CheckError{Name: task.name, Message: fmt.Sprintf("%s: %v", task.name, err)})
+			continue
+		}
+		results = append(results, resp)
+	}
+	return results, nil
+}
+
+func (s *Server) runDirectTask(ctx context.Context, task checkTask, client *http.Client) ([]checker.CheckResponse, error) {
+	checkFn := selectDirectCheckFn(task.typ)
+	resp, err := directCheckResponse(ctx, checkFn, client, task.appID, task.typ, task.userData)
+	if err != nil {
+		return nil, err
+	}
+	return []checker.CheckResponse{resp}, nil
+}
+
+func (s *Server) runCheckTask(ctx context.Context, task checkTask, directClient *http.Client) ([]checker.CheckResponse, error) {
+	if task.typ == "msvsix" || task.typ == "openvsx" {
+		return s.runDirectTask(ctx, task, directClient)
+	}
+	return s.runAppTask(ctx, task)
 }
 
 // selectDirectCheckFn 返回 typ 对应的 direct（vsix）检查函数
@@ -424,93 +506,81 @@ func directCheckResponse(ctx context.Context, checkFn func(context.Context, stri
 	}, nil
 }
 
-// runAppJobs 并发执行 app 检查任务；每完成一个（含失败）调用 record(appID, name)
-// 取消时返回已完成部分
 // runConcurrent 以并发上限 conc 执行 items：run 成功收集结果；失败（非取消）交 onError
 // 每个成功项交 record。ctx 取消则跳过未开始的任务
-func runConcurrent[T any](
+func runConcurrent[T any, R any](
 	ctx context.Context,
 	items []T,
 	conc int,
-	run func(context.Context, T) (checker.CheckResponse, error),
+	run func(context.Context, T) (R, error),
 	onError func(T, error),
-	record func(T, checker.CheckResponse),
-) []checker.CheckResponse {
+	record func(T, R),
+) []R {
+	return runConcurrentHooked(ctx, items, conc, run, onError, record, nil, nil)
+}
+
+// runConcurrentHooked 与 runConcurrent 相同，额外提供取得并发槽位后的 onStart
+// 与任务结束后的 onFinish 钩子
+func runConcurrentHooked[T any, R any](
+	ctx context.Context,
+	items []T,
+	conc int,
+	run func(context.Context, T) (R, error),
+	onError func(T, error),
+	record func(T, R),
+	onStart func(T),
+	onFinish func(T, R, error),
+) []R {
 	if conc < 1 {
 		conc = 1
 	}
 	sem := make(chan struct{}, conc)
 	var mu sync.Mutex
-	var results []checker.CheckResponse
+	var results []R
 	var wg sync.WaitGroup
 	for _, it := range items {
 		wg.Add(1)
 		go func(it T) {
 			defer wg.Done()
-			// 同上：worker 是 handler 之外 spawn 的 goroutine，panic 会静默退出整个进程
-			defer func() {
-				if r := recover(); r != nil {
-					log.LogfError("[check] 检查条目时 panic: %v\n%s", r, debug.Stack())
-					onError(it, fmt.Errorf("panic: %v", r))
-				}
-			}()
 			select {
 			case <-ctx.Done():
 				return
 			case sem <- struct{}{}:
 			}
 			defer func() { <-sem }()
-			resp, err := run(ctx, it)
-			if err != nil {
-				if errors.Is(err, context.Canceled) {
-					return
-				}
-				onError(it, err)
-				return
+			if onStart != nil {
+				onStart(it)
 			}
-			mu.Lock()
-			results = append(results, resp)
-			mu.Unlock()
-			record(it, resp)
+			var resp R
+			var err error
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						log.LogfError("[check] 检查条目时 panic: %v\n%s", r, debug.Stack())
+						err = fmt.Errorf("panic: %v", r)
+					}
+				}()
+				resp, err = run(ctx, it)
+			}()
+			if err != nil {
+				if !errors.Is(err, context.Canceled) && onError != nil {
+					onError(it, err)
+				}
+			} else {
+				mu.Lock()
+				results = append(results, resp)
+				mu.Unlock()
+				if record != nil {
+					record(it, resp)
+				}
+			}
+			if onFinish != nil {
+				onFinish(it, resp, err)
+			}
 		}(it)
 	}
 	wg.Wait()
 	return results
-}
-
-// runAppJobs 并发执行 app 检查任务；每完成一个（含失败）调用 record(appID, name)
-func (s *Server) runAppJobs(ctx context.Context, jobs []checkJob, conc int, record func(appID, name string), report func(CheckError)) []checker.CheckResponse {
-	return runConcurrent(ctx, jobs, conc,
-		func(ctx context.Context, j checkJob) (checker.CheckResponse, error) {
-			return checker.RunCheck(ctx, j.req)
-		},
-		func(j checkJob, err error) {
-			report(CheckError{Name: j.name, Message: fmt.Sprintf("%s: %v", j.name, err)})
-			record(j.req.AppID, j.name)
-		},
-		func(j checkJob, resp checker.CheckResponse) {
-			record(resp.AppID, j.name)
-		},
-	)
-}
-
-// runDirectEntries 并发执行 direct（vsix）检查；每完成一个（含失败）调用 record(appID, name)
-func (s *Server) runDirectEntries(ctx context.Context, entries []store.TrackerEntry, typ string, conc int, record func(appID, name string), report func(CheckError)) []checker.CheckResponse {
-	checkFn := selectDirectCheckFn(typ)
-	client := httpx.NewClient()
-	userData := s.loadUserData()
-	return runConcurrent(ctx, entries, conc,
-		func(ctx context.Context, e store.TrackerEntry) (checker.CheckResponse, error) {
-			return directCheckResponse(ctx, checkFn, client, e.AppID, typ, userData)
-		},
-		func(e store.TrackerEntry, err error) {
-			report(CheckError{AppID: e.AppID, Name: e.AppID, Message: fmt.Sprintf("%s: %v", e.AppID, err)})
-			record(e.AppID, e.AppID)
-		},
-		func(e store.TrackerEntry, resp checker.CheckResponse) {
-			record(resp.AppID, e.AppID)
-		},
-	)
 }
 
 func mergeResults(results []checker.CheckResponse) []checker.CheckResponse {
@@ -724,6 +794,55 @@ func (s *Server) buildCheckList(trackerIDs []string, idFilter map[string][]strin
 	return list
 }
 
+type checkActive struct {
+	mu    sync.Mutex
+	order []int
+	names map[int]string
+	p     *progress.Progress
+}
+
+func newCheckActive(p *progress.Progress) *checkActive {
+	return &checkActive{names: make(map[int]string), p: p}
+}
+
+func (a *checkActive) start(task checkTask) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if _, ok := a.names[task.id]; !ok {
+		a.order = append(a.order, task.id)
+	}
+	a.names[task.id] = task.label()
+	a.emitLocked()
+}
+
+func (a *checkActive) finish(task checkTask) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if _, ok := a.names[task.id]; !ok {
+		return
+	}
+	delete(a.names, task.id)
+	next := make([]int, 0, len(a.order))
+	for _, id := range a.order {
+		if _, ok := a.names[id]; ok {
+			next = append(next, id)
+		}
+	}
+	a.order = next
+	a.emitLocked()
+}
+
+func (a *checkActive) emitLocked() {
+	if a.p == nil {
+		return
+	}
+	items := make([]string, 0, len(a.order))
+	for _, id := range a.order {
+		items = append(items, a.names[id])
+	}
+	a.p.SendMap(map[string]any{"step": "active", "items": items})
+}
+
 func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, savePartial, replace bool) {
 	// 错误随 done 事件一次性返回：收集器只是本次调用的局部状态
 	// 不注册、不出接口、不写入结果缓存
@@ -742,33 +861,57 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 		conc = 1
 	}
 	totalApps := p.Total
+
+	tasks := s.buildCheckTasks(list, ce)
+	active := newCheckActive(p)
+	directClient := httpx.NewClient()
+
+	var doneMu sync.Mutex
 	doneApps := 0
+	seen := make(map[string]bool)
+	var resultsMu sync.Mutex
+	resultsByTracker := make(map[string][]checker.CheckResponse)
+
+	record := func(task checkTask, results []checker.CheckResponse) {
+		if len(results) > 0 {
+			resultsMu.Lock()
+			resultsByTracker[task.trackerID] = append(resultsByTracker[task.trackerID], results...)
+			resultsMu.Unlock()
+		}
+		doneMu.Lock()
+		key := task.trackerID + "\x00" + task.appID
+		if !seen[key] {
+			seen[key] = true
+			doneApps++
+		}
+		d := doneApps
+		doneMu.Unlock()
+		p.Send("app", task.label(), d, totalApps)
+	}
+
+	runConcurrentHooked(ctx, tasks, conc,
+		func(ctx context.Context, task checkTask) ([]checker.CheckResponse, error) {
+			return s.runCheckTask(ctx, task, directClient)
+		},
+		nil,
+		nil,
+		func(task checkTask) { active.start(task) },
+		func(task checkTask, results []checker.CheckResponse, err error) {
+			active.finish(task)
+			if errors.Is(err, context.Canceled) {
+				return
+			}
+			if err != nil {
+				task.reportError(err)
+				record(task, nil)
+				return
+			}
+			record(task, results)
+		},
+	)
 
 	for _, t := range list {
-		if ctx.Err() != nil {
-			break
-		}
-		seen := make(map[string]bool)
-		var recMu sync.Mutex
-		record := func(appID, name string) {
-			recMu.Lock()
-			if !seen[appID] {
-				seen[appID] = true
-				doneApps++
-			}
-			d := doneApps
-			recMu.Unlock()
-			p.Send("app", t.name+"："+name, d, totalApps)
-		}
-
-		report := ce.scoped(t.name)
-		var results []checker.CheckResponse
-		if t.typ == "msvsix" || t.typ == "openvsx" {
-			results = s.runDirectEntries(ctx, t.entries, t.typ, conc, record, report)
-		} else {
-			jobs, _ := s.buildCheckJobs(ctx, t.entries, report)
-			results = s.runAppJobs(ctx, jobs, conc, record, report)
-		}
+		results := resultsByTracker[t.id]
 		// per-platform 错误与告警在此收集，不能挂在提交阶段
 		// 取消时提交不执行，挂在那里会一条都收不上。遍历的是内存里的 results
 		// 遍历的是内存里的 results 而非结果缓存，所以天然只含本次的错误
@@ -801,9 +944,6 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 			default:
 				s.setCheckResults(t.id, merged)
 			}
-		}
-		if ctx.Err() != nil {
-			break
 		}
 	}
 }

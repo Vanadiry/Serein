@@ -56,6 +56,19 @@ func newPreReqServer(t *testing.T, home string) *Server {
 	return s
 }
 
+func buildPreReqTask(t *testing.T, s *Server, appID string) (checkTask, *checkErrs) {
+	t.Helper()
+	ce := &checkErrs{}
+	tasks := s.buildCheckTasks([]checkAllTracker{{
+		id: "T", name: "T", typ: "app",
+		entries: []store.TrackerEntry{{AppID: appID}},
+	}}, ce)
+	if len(tasks) != 1 {
+		t.Fatalf("应产生 1 个任务，实际 %d 个（错误：%+v）", len(tasks), ce.snapshot())
+	}
+	return tasks[0], ce
+}
+
 // 预请求失败时绝不能拿规则里的原始 URL 去检查
 // 那并非版本页，请求它多半拿到一个错误页，解析器会从里面抠出一个版本号
 // （比如 "v2.1.0 not found" 里的 2.1.0）当成成功结果。用户点一下“确认这个更新”
@@ -70,15 +83,16 @@ func TestPreRequestFailureSkipsPlatform(t *testing.T) {
 		return checker.PreRequestResult{}, errors.New("目标站点 503")
 	}
 
-	var errs []CheckError
-	jobs, _ := s.buildCheckJobs(t.Context(),
-		[]store.TrackerEntry{{AppID: "test.app"}},
-		func(e CheckError) { errs = append(errs, e) })
-
-	if len(jobs) != 0 {
-		t.Errorf("预请求失败后不应产生任何 job（否则会拿原始 URL 去查），实际 %d 个: %+v", len(jobs), jobs)
+	task, ce := buildPreReqTask(t, s, "test.app")
+	cfgs, err := s.resolveTaskPlatforms(context.Background(), task)
+	if err != nil {
+		t.Fatalf("resolveTaskPlatforms: %v", err)
+	}
+	if len(cfgs) != 0 {
+		t.Errorf("预请求失败后不应产生任何平台配置（否则会拿原始 URL 去查），实际 %d 个: %+v", len(cfgs), cfgs)
 	}
 	// 错误必须上报，否则用户只看到“没检查”却不知道为什么
+	errs := ce.snapshot()
 	if len(errs) == 0 {
 		t.Fatal("应上报预请求失败")
 	}
@@ -94,7 +108,7 @@ func TestPreRequestFailureSkipsPlatform(t *testing.T) {
 	}
 }
 
-// 预请求成功时照常替换 URL 并产生 job
+// 预请求成功时照常替换 URL 并产生可检查的平台配置
 func TestPreRequestSuccessStillChecks(t *testing.T) {
 	home := t.TempDir()
 	writePreRequestRule(t, home, "test.app", "https://example.com/fallback")
@@ -104,23 +118,23 @@ func TestPreRequestSuccessStillChecks(t *testing.T) {
 		return checker.PreRequestResult{URL: "https://example.com/real-page"}, nil
 	}
 
-	var errs []CheckError
-	jobs, _ := s.buildCheckJobs(t.Context(),
-		[]store.TrackerEntry{{AppID: "test.app"}},
-		func(e CheckError) { errs = append(errs, e) })
-
-	if len(jobs) != 1 {
-		t.Fatalf("预请求成功应产生 1 个 job，实际 %d 个（错误：%v）", len(jobs), errs)
+	task, ce := buildPreReqTask(t, s, "test.app")
+	cfgs, err := s.resolveTaskPlatforms(context.Background(), task)
+	if err != nil {
+		t.Fatalf("resolveTaskPlatforms: %v", err)
 	}
-	// 替换后的 URL 必须真的进了 job，替换没生效的话查的还是原始地址
+	if len(cfgs) != 1 {
+		t.Fatalf("预请求成功应产生 1 个平台配置，实际 %d 个（错误：%+v）", len(cfgs), ce.snapshot())
+	}
+	// 替换后的 URL 必须真的进了平台配置，替换没生效的话查的还是原始地址
 	found := false
-	for _, pc := range jobs[0].req.Platforms {
+	for _, pc := range cfgs {
 		if strings.Contains(pc.URL, "/real-page") {
 			found = true
 		}
 	}
 	if !found {
-		t.Errorf("预请求结果应替换 URL: %+v", jobs[0].req.Platforms)
+		t.Errorf("预请求结果应替换 URL: %+v", cfgs)
 	}
 }
 
@@ -136,13 +150,15 @@ func TestPreRequestStepAsBaseURL(t *testing.T) {
 		}, nil
 	}
 
-	jobs, errs := s.buildCheckJobs(t.Context(),
-		[]store.TrackerEntry{{AppID: "test.app"}},
-		func(CheckError) {})
-	if len(jobs) != 1 {
-		t.Fatalf("应产生 1 个 job: %d %v", len(jobs), errs)
+	task, ce := buildPreReqTask(t, s, "test.app")
+	cfgs, err := s.resolveTaskPlatforms(context.Background(), task)
+	if err != nil {
+		t.Fatalf("resolveTaskPlatforms: %v", err)
 	}
-	pc := jobs[0].req.Platforms[0]
+	if len(cfgs) != 1 {
+		t.Fatalf("应产生 1 个平台配置: %d %+v", len(cfgs), ce.snapshot())
+	}
+	pc := cfgs[0]
 	if pc.URL != "https://example.com/release/" || pc.BaseURL != "https://example.com/release/" {
 		t.Errorf("URL=%q BaseURL=%q", pc.URL, pc.BaseURL)
 	}
@@ -154,11 +170,10 @@ func TestPreRequestStepAsBaseURL(t *testing.T) {
 	s.runPreRequests = func(context.Context, []store.PreRequestStep, *http.Client) (checker.PreRequestResult, error) {
 		return checker.PreRequestResult{URL: "https://example.com/final/"}, nil
 	}
-	jobs, _ = s.buildCheckJobs(t.Context(),
-		[]store.TrackerEntry{{AppID: "test.app"}},
-		func(CheckError) {})
-	if len(jobs) != 1 || jobs[0].req.Platforms[0].BaseURL != "https://example.com/final/" {
-		t.Errorf("最终结果 baseurl = %+v", jobs)
+	task, _ = buildPreReqTask(t, s, "test.app")
+	cfgs, _ = s.resolveTaskPlatforms(context.Background(), task)
+	if len(cfgs) != 1 || cfgs[0].BaseURL != "https://example.com/final/" {
+		t.Errorf("最终结果 baseurl = %+v", cfgs)
 	}
 }
 
@@ -174,16 +189,18 @@ func TestPreRequestMissingStepAsBaseURL(t *testing.T) {
 		}, nil
 	}
 
-	var errs []CheckError
-	jobs, _ := s.buildCheckJobs(t.Context(),
-		[]store.TrackerEntry{{AppID: "test.app"}},
-		func(e CheckError) { errs = append(errs, e) })
-	if len(jobs) != 0 || len(errs) == 0 || !strings.Contains(errs[0].Message, "未找到 pre_request.missing") {
-		t.Fatalf("jobs=%d errs=%+v", len(jobs), errs)
+	task, ce := buildPreReqTask(t, s, "test.app")
+	cfgs, err := s.resolveTaskPlatforms(context.Background(), task)
+	if err != nil {
+		t.Fatalf("resolveTaskPlatforms: %v", err)
+	}
+	errs := ce.snapshot()
+	if len(cfgs) != 0 || len(errs) == 0 || !strings.Contains(errs[0].Message, "未找到 pre_request.missing") {
+		t.Fatalf("cfgs=%d errs=%+v", len(cfgs), errs)
 	}
 }
 
-// 取消时直接停止构建，不该继续往下堆任务
+// 取消时直接停止解析，不该继续往下处理
 func TestPreRequestCancelStopsBuilding(t *testing.T) {
 	home := t.TempDir()
 	writePreRequestRule(t, home, "test.app", "https://example.com/fallback")
@@ -193,12 +210,13 @@ func TestPreRequestCancelStopsBuilding(t *testing.T) {
 		return checker.PreRequestResult{}, context.Canceled
 	}
 
-	jobs, _ := s.buildCheckJobs(t.Context(),
-		[]store.TrackerEntry{{AppID: "test.app"}},
-		func(CheckError) {})
-
-	if len(jobs) != 0 {
-		t.Errorf("取消后不应产生 job，实际 %d 个", len(jobs))
+	task, _ := buildPreReqTask(t, s, "test.app")
+	cfgs, err := s.resolveTaskPlatforms(context.Background(), task)
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("应返回 context.Canceled，得到 %v", err)
+	}
+	if len(cfgs) != 0 {
+		t.Errorf("取消后不应产生平台配置，实际 %d 个", len(cfgs))
 	}
 }
 
@@ -229,11 +247,12 @@ position = { selector = "h1" }
 		return checker.PreRequestResult{}, errors.New("不该被调用")
 	}
 
-	jobs, _ := s.buildCheckJobs(t.Context(),
-		[]store.TrackerEntry{{AppID: "plain.app"}},
-		func(CheckError) {})
-
-	if len(jobs) != 1 {
-		t.Errorf("普通规则应正常产生 1 个 job，实际 %d 个", len(jobs))
+	task, _ := buildPreReqTask(t, s, "plain.app")
+	cfgs, err := s.resolveTaskPlatforms(context.Background(), task)
+	if err != nil {
+		t.Fatalf("resolveTaskPlatforms: %v", err)
+	}
+	if len(cfgs) != 1 {
+		t.Errorf("普通规则应正常产生 1 个平台配置，实际 %d 个", len(cfgs))
 	}
 }

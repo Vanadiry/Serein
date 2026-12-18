@@ -29,7 +29,7 @@ func cacheSize(s *Server, tracker string) int {
 func runOne(s *Server, savePartial, replace bool, fn func() []checker.CheckResponse) {
 	s.runCheckAllAsync([]checkAllTracker{{
 		id: "A", name: "A", typ: "app",
-		// runCheckAllAsync 内部自己调 buildCheckJobs/runAppJobs，这里用空 entries
+		// runCheckAllAsync 内部把条目展开成全局任务，这里用空 entries
 		// 走“没有可用结果”分支；需要真实结果时由测试直接调 setCheckResults
 		entries: nil,
 	}}, progress.NewProgress(0), savePartial, replace)
