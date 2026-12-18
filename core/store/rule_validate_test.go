@@ -476,3 +476,40 @@ func TestValidateRejectsBadGitHubSlug(t *testing.T) {
 		}
 	}
 }
+
+func TestValidatePreRequestBaseURL(t *testing.T) {
+	valid := infoHead + `[config]
+type = "html_selector"
+url = "https://x"
+baseurl = "{pre_request.001}"
+[pre_request.001]
+url = "https://x"
+type = "html_selector"
+position = { selector = "a", attr = "href" }
+`
+	if is := parseIssues(t, valid); len(is) != 0 {
+		t.Fatalf("合法 pre_request baseurl 不应报错: %+v", is)
+	}
+
+	missing := infoHead + `[config]
+type = "html_selector"
+url = "https://x"
+baseurl = "{pre_request.404}"
+[pre_request.001]
+url = "https://x"
+type = "html_selector"
+position = { selector = "a", attr = "href" }
+`
+	if is := parseIssues(t, missing); !hasIssue(is, "error", "baseurl 引用了不存在的 pre_request.404") {
+		t.Fatalf("应报不存在的步骤: %+v", is)
+	}
+
+	noPre := infoHead + `[config]
+type = "json"
+url = "https://x"
+baseurl = "{pre_request}"
+`
+	if is := parseIssues(t, noPre); !hasIssue(is, "error", "未配置前置请求") {
+		t.Fatalf("应报未配置前置请求: %+v", is)
+	}
+}

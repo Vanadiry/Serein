@@ -75,7 +75,7 @@ app_id.value_name = "xxx"
 | `url` | 请求地址（前置请求或各平台有 URL 时可省略） |
 | `ua` | 自定义 UA（可选） |
 | `headers` | 自定义请求头内联字典（可选） |
-| `baseurl` | 拼接相对路径（仅 d_position 非直通模式时生效） |
+| `baseurl` | 拼接相对路径（仅 d_position 非直通模式时生效），可使用 `{pre_request}` 或 `{pre_request.<id>}` |
 | `owner` | 仅 `github`：仓库作者 |
 | `repo` | 仅 `github`：仓库名 |
 | `per_page` | 仅 `github`：拉取条数（可选） |
@@ -143,6 +143,15 @@ position = ["data", "download_url"]
 上一步提取的 URL 自动成为下一步的请求地址。`position` 只提取一个链接。
 
 支持分平台：`[pre_request.001.macos]`、`[pre_request.001.windows]`。
+
+前置请求的结果可以作为下载链接拼接基址：
+
+```toml
+[config]
+baseurl = "{pre_request.001}"
+```
+
+`{pre_request.001}` 使用指定步骤的输出，`{pre_request}` 使用最后一步的输出。引用不存在的步骤会在校验时报错。
 
 ## 格式规范
 

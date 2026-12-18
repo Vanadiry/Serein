@@ -9,15 +9,25 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vanadiry/serein/core/checker"
 	"github.com/vanadiry/serein/core/store"
 )
 
 // 写一条带 pre_request 的规则
 func writePreRequestRule(t *testing.T, home, appID, pageURL string) {
 	t.Helper()
+	writePreRequestRuleWithBaseURL(t, home, appID, pageURL, "")
+}
+
+func writePreRequestRuleWithBaseURL(t *testing.T, home, appID, pageURL, baseURL string) {
+	t.Helper()
 	dir := filepath.Join(home, "rules", "test")
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatal(err)
+	}
+	baseLine := ""
+	if baseURL != "" {
+		baseLine = "baseurl = \"" + baseURL + "\"\n"
 	}
 	body := `[info]
 app_id = "` + appID + `"
@@ -27,7 +37,7 @@ platforms = ["windows"]
 [config]
 type = "html_selector"
 url = "` + pageURL + `"
-position = { selector = "h1" }
+` + baseLine + `position = { selector = "h1" }
 
 [pre_request.page]
 url = "https://example.com/redirect"
@@ -56,8 +66,8 @@ func TestPreRequestFailureSkipsPlatform(t *testing.T) {
 	writePreRequestRule(t, home, "test.app", "https://example.com/fallback-not-a-real-page")
 
 	s := newPreReqServer(t, home)
-	s.runPreRequests = func(context.Context, []store.PreRequestStep, *http.Client) (string, error) {
-		return "", errors.New("目标站点 503")
+	s.runPreRequests = func(context.Context, []store.PreRequestStep, *http.Client) (checker.PreRequestResult, error) {
+		return checker.PreRequestResult{}, errors.New("目标站点 503")
 	}
 
 	var errs []CheckError
@@ -90,8 +100,8 @@ func TestPreRequestSuccessStillChecks(t *testing.T) {
 	writePreRequestRule(t, home, "test.app", "https://example.com/fallback")
 
 	s := newPreReqServer(t, home)
-	s.runPreRequests = func(context.Context, []store.PreRequestStep, *http.Client) (string, error) {
-		return "https://example.com/real-page", nil
+	s.runPreRequests = func(context.Context, []store.PreRequestStep, *http.Client) (checker.PreRequestResult, error) {
+		return checker.PreRequestResult{URL: "https://example.com/real-page"}, nil
 	}
 
 	var errs []CheckError
@@ -114,14 +124,73 @@ func TestPreRequestSuccessStillChecks(t *testing.T) {
 	}
 }
 
+func TestPreRequestStepAsBaseURL(t *testing.T) {
+	home := t.TempDir()
+	writePreRequestRuleWithBaseURL(t, home, "test.app", "https://example.com/fallback", "{pre_request.page}")
+
+	s := newPreReqServer(t, home)
+	s.runPreRequests = func(context.Context, []store.PreRequestStep, *http.Client) (checker.PreRequestResult, error) {
+		return checker.PreRequestResult{
+			URL:   "https://example.com/release/",
+			Steps: map[string]string{"page": "https://example.com/release/"},
+		}, nil
+	}
+
+	jobs, errs := s.buildCheckJobs(t.Context(),
+		[]store.TrackerEntry{{AppID: "test.app"}},
+		func(CheckError) {})
+	if len(jobs) != 1 {
+		t.Fatalf("应产生 1 个 job: %d %v", len(jobs), errs)
+	}
+	pc := jobs[0].req.Platforms[0]
+	if pc.URL != "https://example.com/release/" || pc.BaseURL != "https://example.com/release/" {
+		t.Errorf("URL=%q BaseURL=%q", pc.URL, pc.BaseURL)
+	}
+
+	// {pre_request} 使用最终结果
+	home = t.TempDir()
+	writePreRequestRuleWithBaseURL(t, home, "test.app", "https://example.com/fallback", "{pre_request}")
+	s = newPreReqServer(t, home)
+	s.runPreRequests = func(context.Context, []store.PreRequestStep, *http.Client) (checker.PreRequestResult, error) {
+		return checker.PreRequestResult{URL: "https://example.com/final/"}, nil
+	}
+	jobs, _ = s.buildCheckJobs(t.Context(),
+		[]store.TrackerEntry{{AppID: "test.app"}},
+		func(CheckError) {})
+	if len(jobs) != 1 || jobs[0].req.Platforms[0].BaseURL != "https://example.com/final/" {
+		t.Errorf("最终结果 baseurl = %+v", jobs)
+	}
+}
+
+func TestPreRequestMissingStepAsBaseURL(t *testing.T) {
+	home := t.TempDir()
+	writePreRequestRuleWithBaseURL(t, home, "test.app", "https://example.com/fallback", "{pre_request.missing}")
+
+	s := newPreReqServer(t, home)
+	s.runPreRequests = func(context.Context, []store.PreRequestStep, *http.Client) (checker.PreRequestResult, error) {
+		return checker.PreRequestResult{
+			URL:   "https://example.com/release/",
+			Steps: map[string]string{"page": "https://example.com/release/"},
+		}, nil
+	}
+
+	var errs []CheckError
+	jobs, _ := s.buildCheckJobs(t.Context(),
+		[]store.TrackerEntry{{AppID: "test.app"}},
+		func(e CheckError) { errs = append(errs, e) })
+	if len(jobs) != 0 || len(errs) == 0 || !strings.Contains(errs[0].Message, "未找到 pre_request.missing") {
+		t.Fatalf("jobs=%d errs=%+v", len(jobs), errs)
+	}
+}
+
 // 取消时直接停止构建，不该继续往下堆任务
 func TestPreRequestCancelStopsBuilding(t *testing.T) {
 	home := t.TempDir()
 	writePreRequestRule(t, home, "test.app", "https://example.com/fallback")
 
 	s := newPreReqServer(t, home)
-	s.runPreRequests = func(context.Context, []store.PreRequestStep, *http.Client) (string, error) {
-		return "", context.Canceled
+	s.runPreRequests = func(context.Context, []store.PreRequestStep, *http.Client) (checker.PreRequestResult, error) {
+		return checker.PreRequestResult{}, context.Canceled
 	}
 
 	jobs, _ := s.buildCheckJobs(t.Context(),
@@ -155,9 +224,9 @@ position = { selector = "h1" }
 	}
 
 	s := newPreReqServer(t, home)
-	s.runPreRequests = func(context.Context, []store.PreRequestStep, *http.Client) (string, error) {
+	s.runPreRequests = func(context.Context, []store.PreRequestStep, *http.Client) (checker.PreRequestResult, error) {
 		t.Error("没有 pre_request 就不该调用预请求")
-		return "", errors.New("不该被调用")
+		return checker.PreRequestResult{}, errors.New("不该被调用")
 	}
 
 	jobs, _ := s.buildCheckJobs(t.Context(),

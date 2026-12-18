@@ -11,12 +11,19 @@ import (
 	"github.com/vanadiry/serein/core/store"
 )
 
-// RunPreRequests 执行前置请求链，返回最终 URL（作为 config 的请求地址）
-func RunPreRequests(ctx context.Context, steps []store.PreRequestStep, client *http.Client) (string, error) {
+// PreRequestResult 前置请求链的结果
+type PreRequestResult struct {
+	URL   string            // 最后一步输出，作为 config 的请求地址
+	Steps map[string]string // 每一步 ID 到该步输出 URL 的映射
+}
+
+// RunPreRequests 执行前置请求链，返回最终 URL 与各步骤输出
+func RunPreRequests(ctx context.Context, steps []store.PreRequestStep, client *http.Client) (PreRequestResult, error) {
 	if len(steps) == 0 {
-		return "", nil
+		return PreRequestResult{}, nil
 	}
 
+	res := PreRequestResult{Steps: make(map[string]string, len(steps))}
 	var nextURL string
 	for i, step := range steps {
 		url := step.URL
@@ -24,28 +31,32 @@ func RunPreRequests(ctx context.Context, steps []store.PreRequestStep, client *h
 			url = nextURL
 		}
 		if url == "" {
-			return "", fmt.Errorf("pre_request %d: no url", i)
+			return PreRequestResult{}, fmt.Errorf("pre_request %d: no url", i)
 		}
 		switch step.Type {
 		case "json", "xml", "regex", "html_selector":
 		default:
-			return "", fmt.Errorf("pre_request 第 %d 步的 type %q 未知", i, step.Type)
+			return PreRequestResult{}, fmt.Errorf("pre_request 第 %d 步的 type %q 未知", i, step.Type)
 		}
 
 		respBody, err := httpx.Request(ctx, client, url, step.UA, step.Headers)
 		if err != nil {
-			return "", fmt.Errorf("pre_request %d: %w", i, err)
+			return PreRequestResult{}, fmt.Errorf("pre_request %d: %w", i, err)
 		}
 
 		// 复用通用提取（与版本/下载解析器同一套逻辑）
 		v, err := extractValue(respBody, step.Type, step.Position, "", step.BaseURL)
 		if err != nil {
-			return "", fmt.Errorf("pre_request %d: %w", i, err)
+			return PreRequestResult{}, fmt.Errorf("pre_request %d: %w", i, err)
 		}
 		if _, ok := v.([]string); ok {
-			return "", fmt.Errorf("pre_request 第 %d 步不支持 all", i)
+			return PreRequestResult{}, fmt.Errorf("pre_request 第 %d 步不支持 all", i)
 		}
 		nextURL = httpx.JoinURL(step.BaseURL, toString(v))
+		if step.ID != "" {
+			res.Steps[step.ID] = nextURL
+		}
 	}
-	return nextURL, nil
+	res.URL = nextURL
+	return res, nil
 }

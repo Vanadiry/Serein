@@ -314,12 +314,14 @@ func (s *Server) buildCheckJobs(ctx context.Context, entries []store.TrackerEntr
 			platCfg := rule.MergedConfig(os)
 
 			preSteps := rule.PreRequestChain(os)
+			preRes := checker.PreRequestResult{}
 			if len(preSteps) > 0 {
 				runPre := s.runPreRequests
 				if runPre == nil {
 					runPre = checker.RunPreRequests
 				}
-				preURL, err := runPre(ctx, preSteps, httpx.NewClient())
+				var err error
+				preRes, err = runPre(ctx, preSteps, httpx.NewClient())
 				if err != nil {
 					if errors.Is(err, context.Canceled) {
 						return jobs, conc // 用户取消了，别再往下堆任务
@@ -330,9 +332,17 @@ func (s *Server) buildCheckJobs(ctx context.Context, entries []store.TrackerEntr
 					report(CheckError{Name: jobName, Message: fmt.Sprintf("%s 前置请求失败，已跳过 %s: %v", jobName, os, err)})
 					continue
 				}
-				if preURL != "" {
-					platCfg.URL = preURL
+				if preRes.URL != "" {
+					platCfg.URL = preRes.URL
 				}
+			}
+			if id, ok := store.ParsePreRequestBaseURL(platCfg.BaseURL); ok {
+				resolved, err := preRequestBaseURL(id, preRes)
+				if err != nil {
+					report(CheckError{Name: jobName, Message: fmt.Sprintf("%s 前置请求失败，已跳过 %s: %v", jobName, os, err)})
+					continue
+				}
+				platCfg.BaseURL = resolved
 			}
 
 			if platCfg.URL == "" && platCfg.VURL == "" && platCfg.DURL == "" && platCfg.Type != "github" {
@@ -368,6 +378,20 @@ func (s *Server) buildCheckJobs(ctx context.Context, entries []store.TrackerEntr
 }
 
 // selectDirectCheckFn 返回 typ 对应的 direct（vsix）检查函数
+func preRequestBaseURL(id string, res checker.PreRequestResult) (string, error) {
+	if id == "" {
+		if res.URL == "" {
+			return "", fmt.Errorf("未取得前置请求结果")
+		}
+		return res.URL, nil
+	}
+	u, ok := res.Steps[id]
+	if !ok || strings.TrimSpace(u) == "" {
+		return "", fmt.Errorf("未找到 pre_request.%s 的结果", id)
+	}
+	return u, nil
+}
+
 func selectDirectCheckFn(typ string) func(context.Context, string, *http.Client) (checker.PlatformResult, error) {
 	if typ == "openvsx" {
 		return checker.CheckOpenVSX

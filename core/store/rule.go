@@ -88,6 +88,7 @@ type PlatConfig struct {
 
 // PreRequestStep 一个前置请求步骤（TOML 解析与运行时共用）
 type PreRequestStep struct {
+	ID       string            `toml:"-"`
 	URL      string            `toml:"url"`
 	Type     string            `toml:"type"`
 	UA       string            `toml:"ua,omitempty"`
@@ -456,7 +457,25 @@ func (r Rule) Validate() []RuleIssue {
 		if strings.TrimSpace(os) == "" {
 			continue
 		}
-		issues = append(issues, validatePlatConfig("config."+os, r.MergedConfig(os))...)
+		cfg := r.MergedConfig(os)
+		issues = append(issues, validatePlatConfig("config."+os, cfg)...)
+		if id, ok := ParsePreRequestBaseURL(cfg.BaseURL); ok {
+			chain := r.PreRequestChain(os)
+			if len(chain) == 0 {
+				issues = append(issues, RuleIssue{Level: "error", Message: fmt.Sprintf("config.%s: baseurl 使用了 pre_request，但未配置前置请求", os)})
+			} else if id != "" {
+				found := false
+				for _, step := range chain {
+					if step.ID == id {
+						found = true
+						break
+					}
+				}
+				if !found {
+					issues = append(issues, RuleIssue{Level: "error", Message: fmt.Sprintf("config.%s: baseurl 引用了不存在的 pre_request.%s", os, id)})
+				}
+			}
+		}
 	}
 	return issues
 }
@@ -807,6 +826,22 @@ func checkPositionRegex(arr []any, add func(string)) {
 	}
 }
 
+// ParsePreRequestBaseURL 解析 baseurl 中的 pre_request 引用
+// 返回步骤 ID，空串表示最终结果；非预请求引用时 ok 为 false
+func ParsePreRequestBaseURL(baseURL string) (id string, ok bool) {
+	s := strings.TrimSpace(baseURL)
+	if s == "{pre_request}" {
+		return "", true
+	}
+	if strings.HasPrefix(s, "{pre_request.") && strings.HasSuffix(s, "}") {
+		id = strings.TrimSuffix(strings.TrimPrefix(s, "{pre_request."), "}")
+		if id != "" {
+			return id, true
+		}
+	}
+	return "", false
+}
+
 func (r Rule) PreRequestChain(os string) []PreRequestStep {
 	ids := make([]string, 0, len(r.PreRequests))
 	for id := range r.PreRequests {
@@ -818,8 +853,10 @@ func (r Rule) PreRequestChain(os string) []PreRequestStep {
 	for _, id := range ids {
 		steps := r.PreRequests[id]
 		if step, ok := steps[os]; ok {
+			step.ID = id
 			chain = append(chain, step)
 		} else if step, ok := steps[""]; ok {
+			step.ID = id
 			chain = append(chain, step)
 		}
 	}
