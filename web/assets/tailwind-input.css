@@ -258,6 +258,7 @@ html.light .icon-bg img {
         opacity: 1;
     }
 }
+#page-scroll > #view > *:not(.hidden),
 main > div:not(.hidden) {
     animation: fadeIn 0.15s ease;
 }
