@@ -27,7 +27,7 @@
                 }
             }
         }
-        return allPlatforms;
+        return allPlatforms.sort(window.cmpPlatform);
     });
 
     let filteredRules = $derived.by(function () {
@@ -135,7 +135,7 @@
     }
 
     function selectedPlatforms(r) {
-        return (r.platforms || []).filter(function (p) {
+        return orderedPlatforms(r).filter(function (p) {
             return isChecked(r.app_id, p);
         });
     }

@@ -351,7 +351,7 @@
         });
         var platforms =
             entry && entry.current_version
-                ? Object.keys(entry.current_version)
+                ? Object.keys(entry.current_version).sort(window.cmpPlatform)
                 : [];
         var appName = (entry && entry.name) || appId;
         var subtitle =
