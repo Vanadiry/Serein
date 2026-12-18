@@ -80,6 +80,7 @@ app_id.value_name = "xxx"
 | `repo` | 仅 `github`：仓库名 |
 | `per_page` | 仅 `github`：拉取条数（可选） |
 | `allow_prerelease` | 仅 `github`：允许不过滤 prerelease（可选） |
+| `take` | 仅 `github`：release 选择方式，`first / last / max / min`，默认 `first`（可选） |
 | `v_position` | 版本号定位（各解析器格式不同，详见各解析器文档） |
 | `d_position` | 下载链接定位 |
 | `v_join` | 版本号多路径拼接分隔符 |
@@ -95,7 +96,8 @@ app_id.value_name = "xxx"
 
 ### 版本取值
 
-`v_position` 与 `d_position` 的对象写法可增加 `take`，用于从多个匹配结果中取值：
+`v_position` 与 `d_position` 的对象写法和 GitHub 规则，可以使用 `take` 指定数据。
+这用于从多个匹配结果中取值：
 
 | 值 | 行为 |
 | --- | --- |
@@ -109,6 +111,8 @@ app_id.value_name = "xxx"
 文件名或 URL 中的版本会提取数字段最多的片段。
 
 `all` 仅支持 `d_position`，返回字符串数组，每个值都会成为下载链接。
+
+`github` 规则的 `take` 直接写在 `[config]` 或 `[config.<os>]` 中。  
 
 各解析器的 position 写法见对应解析器文档。
 

@@ -13,6 +13,7 @@
 - `html_selector`、`regex`、JSON、XML 的 position 支持 `take` 按版本选值
 - 规则配置新增 `compare_versions`，默认按版本号大小判定更新
 - 检查结果新增 `version_status`，前端据此展示更新、无更新与更旧状态
+- `github` 规则支持 `take` 选择 release，支持 `first`、`last`、`max`、`min`
 
 ## [v3.0.0-dev.1] - 2026-12-18
 

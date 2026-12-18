@@ -53,6 +53,15 @@ d_position = [0, "assets", "name~\\.exe$", "browser_download_url"]
 - `per_page` 可选，拼接为 `/releases?per_page=N`
 - `allow_prerelease` 可选，默认 `false`。Serein 在此 type 下默认过滤预发布版，设为 `true` 则不过滤
 
+## 版本取值
+
+```toml
+[config.macos]
+take = "max"
+```
+
+用法见[规则表](_toml.md#版本取值)。
+
 ### 对于不标准的 Release
 
 有时，一些程序的 Release 将其他东西作为正式 Release 发布。  
