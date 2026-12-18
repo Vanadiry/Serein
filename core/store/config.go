@@ -14,8 +14,8 @@ import (
 )
 
 type SourcesConfig struct {
-	Rules   []string `toml:"rules,omitempty"`
-	Profile string   `toml:"profile,omitempty"`
+	Rules    []string `toml:"rules,omitempty"`
+	Profiles []string `toml:"profiles,omitempty"`
 }
 
 type Config struct {
@@ -110,6 +110,11 @@ func LoadConfig(home string) (Config, error) {
 		for _, key := range []string{"rule_sources", "profile"} {
 			if _, ok := raw[key]; ok {
 				return Config{}, fmt.Errorf("read config: %s 已移除", key)
+			}
+		}
+		if sources, ok := raw["sources"].(map[string]any); ok {
+			if _, ok := sources["profile"]; ok {
+				return Config{}, fmt.Errorf("read config: sources.profile 已移除")
 			}
 		}
 	}

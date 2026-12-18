@@ -21,7 +21,7 @@ func TestDecodeTOMLWithBOM(t *testing.T) {
 	if cfg.Serein.Host != "127.0.0.1" || cfg.Serein.Port != 12510 {
 		t.Fatalf("解析结果异常: %+v", cfg.Serein)
 	}
-	if len(cfg.Sources.Rules) != 1 || cfg.Sources.Profile == "" {
+	if len(cfg.Sources.Rules) != 1 || len(cfg.Sources.Profiles) != 1 {
 		t.Fatalf("默认源配置解析异常: %+v", cfg.Sources)
 	}
 }
@@ -34,6 +34,7 @@ func TestLegacySourceConfigRejected(t *testing.T) {
 	}{
 		{"rule_sources", "[[rule_sources]]\nurl = \"https://example.com/_source.json\"\n", "rule_sources 已移除"},
 		{"profile", "[profile]\nurl = \"https://example.com/profile.json\"\n", "profile 已移除"},
+		{"sources.profile", "[sources]\nprofile = \"https://example.com/profile.json\"\n", "sources.profile 已移除"},
 	}
 	for _, tc := range cases {
 		dir := t.TempDir()
@@ -52,7 +53,7 @@ func TestSourcesConfigParse(t *testing.T) {
 	path := filepath.Join(dir, "config.toml")
 	data := `[sources]
 rules = ["https://example.com/_source.json", "/tmp/private/_source.json"]
-profile = "https://example.com/profile.json"
+profiles = ["https://example.com/profile.json", "/tmp/private/profile.json"]
 `
 	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
 		t.Fatal(err)
@@ -66,8 +67,10 @@ profile = "https://example.com/profile.json"
 		cfg.Sources.Rules[1] != "/tmp/private/_source.json" {
 		t.Errorf("rules = %v", cfg.Sources.Rules)
 	}
-	if cfg.Sources.Profile != "https://example.com/profile.json" {
-		t.Errorf("profile = %q", cfg.Sources.Profile)
+	if len(cfg.Sources.Profiles) != 2 ||
+		cfg.Sources.Profiles[0] != "https://example.com/profile.json" ||
+		cfg.Sources.Profiles[1] != "/tmp/private/profile.json" {
+		t.Errorf("profiles = %v", cfg.Sources.Profiles)
 	}
 }
 

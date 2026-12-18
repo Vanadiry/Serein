@@ -38,8 +38,10 @@ port = 0
 rules = [
     "https://raw.githubusercontent.com/Vanadiry/SereinRulesList/refs/heads/main/_source.json",
 ]
-# 动态配置，用于热更新前端参数
-profile = "https://raw.githubusercontent.com/Vanadiry/SereinRulesList/refs/heads/main/profile.json"
+# 动态配置，用于热更新前端参数与版本处理行为，可填写多个 url 或本地路径
+profiles = [
+    "https://raw.githubusercontent.com/Vanadiry/SereinRulesList/refs/heads/main/profile.json",
+]
 `
 
 const DefaultTrackerTOML = `# Serein Tracker
@@ -56,6 +58,7 @@ display_name = "新建追踪列表" # 可选，仅供前端展示
 `
 
 const DefaultProfileJSON = `{
+    "profile_id": "default",
     "version": 0,
     "known_extensions": [
         "exe",

@@ -21,6 +21,7 @@ func Init(home string) error {
 		filepath.Join(home, "rules"),
 		filepath.Join(home, "tracker"),
 		filepath.Join(home, "user"),
+		filepath.Join(home, "profiles"),
 	}
 	for _, d := range dirs {
 		if err := os.MkdirAll(d, dirPerm); err != nil {
@@ -60,7 +61,7 @@ func initConfigFile(home string) error {
 }
 
 func initProfileFile(home string) error {
-	path := filepath.Join(home, "user", "profile.json")
+	path := filepath.Join(profileDir(home), DefaultProfileID+".json")
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return os.WriteFile(path, []byte(DefaultProfileJSON), 0644)
 	}

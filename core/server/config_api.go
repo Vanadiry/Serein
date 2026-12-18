@@ -71,8 +71,12 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		kv["规则源"] = "未配置"
 	}
 
-	if cfg.Sources.Profile != "" {
-		kv["动态配置"] = formatSourceURL(cfg.Sources.Profile)
+	if len(cfg.Sources.Profiles) > 0 {
+		var labels []string
+		for _, url := range cfg.Sources.Profiles {
+			labels = append(labels, formatSourceURL(url))
+		}
+		kv["动态配置"] = strings.Join(labels, "\n")
 	} else {
 		kv["动态配置"] = "未配置"
 	}

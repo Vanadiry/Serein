@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/vanadiry/serein/core/checker"
+	"github.com/vanadiry/serein/core/events"
 	"github.com/vanadiry/serein/core/log"
 	"github.com/vanadiry/serein/core/progress"
 	"github.com/vanadiry/serein/core/store"
@@ -49,13 +50,17 @@ func (s *Server) syncRules(w http.ResponseWriter) {
 }
 
 func (s *Server) syncProfile(w http.ResponseWriter, r *http.Request) {
-	url := s.config.Sources.Profile
-	if url == "" {
-		writeJSON(w, http.StatusOK, map[string]any{"updated": false, "message": "未配置 profile URL"})
+	sources := s.config.Sources.Profiles
+	if len(sources) == 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"updated": false, "message": "未配置 profile 地址"})
 		return
 	}
 
-	p, updated, err := store.SyncProfile(r.Context(), s.home, url)
+	p, updated, warnings, err := store.SyncProfiles(r.Context(), s.home, sources)
+	for _, warning := range warnings {
+		log.LogfWarn("[profile] %s", warning)
+		events.Emit("warn", "[profile]", warning)
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -67,5 +72,6 @@ func (s *Server) syncProfile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"updated":          updated,
 		"known_extensions": p.KnownExtensions,
+		"warnings":         warnings,
 	})
 }

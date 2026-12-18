@@ -1,35 +1,139 @@
 package store
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 )
 
-func TestLoadProfile(t *testing.T) {
-	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "user"), 0755)
-	p := filepath.Join(home, "user", "profile.json")
+func writeProfileFile(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
 
-	// 正常
-	os.WriteFile(p, []byte(`{"version":1,"known_extensions":["dmg"]}`), 0644)
+func TestLoadProfileMerge(t *testing.T) {
+	home := t.TempDir()
+	dir := profileDir(home)
+	writeProfileFile(t, filepath.Join(dir, "default.json"),
+		`{"profile_id":"default","version":0,"known_extensions":["dmg"],"version_prefixes":["v"],"version_suffixes":["\n"]}`)
+	writeProfileFile(t, filepath.Join(dir, "local.json"),
+		`{"profile_id":"local","version":1,"known_extensions":["exe"],"version_prefixes":["V"],"version_suffixes":[" "]}`)
+	writeProfileFile(t, filepath.Join(dir, "official.json"),
+		`{"profile_id":"official","version":2,"known_extensions":["dmg","zip"],"version_prefixes":["v","ver-"],"version_suffixes":["-win"]}`)
+
 	got, err := LoadProfile(home)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Version != 1 || len(got.KnownExtensions) != 1 {
-		t.Fatalf("profile=%+v", got)
+	if got.Version != 2 {
+		t.Errorf("version = %d, want 2", got.Version)
+	}
+	if want := []string{"dmg", "exe", "zip"}; !reflect.DeepEqual(got.KnownExtensions, want) {
+		t.Errorf("known_extensions = %v, want %v", got.KnownExtensions, want)
+	}
+	if want := []string{"v", "V", "ver-"}; !reflect.DeepEqual(got.VersionPrefixes, want) {
+		t.Errorf("version_prefixes = %v, want %v", got.VersionPrefixes, want)
+	}
+	if want := []string{"\n", " ", "-win"}; !reflect.DeepEqual(got.VersionSuffixes, want) {
+		t.Errorf("version_suffixes = %v, want %v", got.VersionSuffixes, want)
 	}
 
-	// 损坏的 JSON 应返回错误，不再静默吞掉
-	os.WriteFile(p, []byte(`{"version":1,`), 0644)
+	// 损坏文件跳过，不影响其它文件合并
+	writeProfileFile(t, filepath.Join(dir, "broken.json"), `{"profile_id":`)
+	if _, err := LoadProfile(home); err != nil {
+		t.Fatalf("损坏文件应被跳过: %v", err)
+	}
+}
+
+func TestLoadProfileNoFiles(t *testing.T) {
+	home := t.TempDir()
+	if err := os.MkdirAll(profileDir(home), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := LoadProfile(home); err == nil {
-		t.Fatal("损坏的 profile.json 应返回错误")
+		t.Fatal("没有任何 profile 文件时应报错")
+	}
+	if err := os.RemoveAll(profileDir(home)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadProfile(home); err == nil {
+		t.Fatal("profile 目录缺失时应报错")
+	}
+}
+
+func TestSyncProfiles(t *testing.T) {
+	home := t.TempDir()
+	writeProfileFile(t, filepath.Join(profileDir(home), "default.json"),
+		`{"profile_id":"default","version":0,"known_extensions":["dmg"],"version_prefixes":[],"version_suffixes":[]}`)
+
+	srcDir := t.TempDir()
+	official := filepath.Join(srcDir, "official.json")
+	writeProfileFile(t, official,
+		`{"profile_id":"official","version":3,"known_extensions":["zip"],"version_prefixes":["v"],"version_suffixes":["-win"]}`)
+	local := filepath.Join(srcDir, "local.json")
+	writeProfileFile(t, local,
+		`{"profile_id":"local","version":1,"known_extensions":["exe"],"version_prefixes":["ver-"],"version_suffixes":["-canary"]}`)
+
+	p, updated, warnings, err := SyncProfiles(context.Background(), home, []string{official, local})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !updated || len(warnings) != 0 {
+		t.Fatalf("updated=%v warnings=%v", updated, warnings)
+	}
+	if want := []string{"dmg", "exe", "zip"}; !reflect.DeepEqual(p.KnownExtensions, want) {
+		t.Errorf("known_extensions = %v, want %v", p.KnownExtensions, want)
+	}
+	if _, err := os.Stat(filepath.Join(profileDir(home), "official.json")); err != nil {
+		t.Fatal("未写入 official 缓存")
+	}
+	if _, err := os.Stat(filepath.Join(profileDir(home), "local.json")); err != nil {
+		t.Fatal("未写入 local 缓存")
 	}
 
-	// 文件缺失时返回错误
-	os.Remove(p)
-	if _, err := LoadProfile(home); err == nil {
-		t.Fatal("缺失的 profile.json 应返回错误")
+	// 同版本再次同步不应更新
+	_, updated, _, err = SyncProfiles(context.Background(), home, []string{official, local})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated {
+		t.Error("同版本不应再次更新")
+	}
+
+	// 单个源失败时其它源继续
+	missing := filepath.Join(srcDir, "missing.json")
+	_, updated, warnings, err = SyncProfiles(context.Background(), home, []string{missing, official})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated || len(warnings) != 1 || !strings.Contains(warnings[0], "读取") {
+		t.Fatalf("updated=%v warnings=%v", updated, warnings)
+	}
+}
+
+func TestSyncProfilesRejectsInvalidID(t *testing.T) {
+	home := t.TempDir()
+	writeProfileFile(t, filepath.Join(profileDir(home), "default.json"),
+		`{"profile_id":"default","version":0}`)
+	src := filepath.Join(t.TempDir(), "bad.json")
+	writeProfileFile(t, src, `{"profile_id":"../evil","version":1}`)
+
+	_, _, warnings, err := SyncProfiles(context.Background(), home, []string{src})
+	if err == nil || !strings.Contains(err.Error(), "profile_id 不合法") {
+		t.Fatalf("非法 profile_id 应报错: %v", err)
+	}
+	if len(warnings) != 1 {
+		t.Errorf("warnings = %v", warnings)
+	}
+	if _, statErr := os.Stat(filepath.Join(home, "evil.json")); !os.IsNotExist(statErr) {
+		t.Errorf("不应写出目录外的文件: %v", statErr)
 	}
 }
