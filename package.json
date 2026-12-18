@@ -13,10 +13,13 @@
         "build": "pnpm run build:clean && pnpm run build:css && pnpm run build:js && pnpm run build:html"
     },
     "devDependencies": {
+        "@sveltejs/vite-plugin-svelte": "^7.3.3",
         "@swc/html": "^1.16.31",
         "@tailwindcss/cli": "^4.3.5",
         "@tauri-apps/cli": "^2.13.1",
+        "svelte": "^5.61.1",
         "tailwindcss": "^4.3.5",
-        "terser": "^5.51.4"
+        "terser": "^5.51.4",
+        "vite": "^8.4.4"
     }
 }
