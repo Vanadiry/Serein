@@ -33,7 +33,7 @@ function showProgressModal(title, cancel) {
     card.style.opacity = "0";
     card.style.transform = "scale(.95)";
     card.innerHTML =
-        '<h3 id="prog-title" class="text-lg font-bold text-text mb-1">' +
+        '<h3 id="prog-title" class="text-lg font-bold text-text mb-3">' +
         escapeHtml(title) +
         "</h3>" +
         '<p id="prog-status" class="text-xs text-sub mb-3">准备中...</p>' +
@@ -188,15 +188,12 @@ function showProgressModal(title, cancel) {
             }
             listEl.innerHTML = list
                 .map(function (item) {
-                    var text = escapeHtml(item);
                     return (
-                        '<div class="flex items-center gap-2 min-w-0 text-sm text-text">' +
-                        '<span class="prog-active-dot shrink-0"></span>' +
-                        '<span class="truncate" title="' +
+                        '<div class="truncate text-sm text-text" title="' +
                         escapeAttr(item) +
                         '">' +
-                        text +
-                        "</span></div>"
+                        escapeHtml(item) +
+                        "</div>"
                     );
                 })
                 .join("");

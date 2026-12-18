@@ -362,27 +362,3 @@ main > div:not(.hidden) {
     transform-origin: left center;
     transform: scaleX(0);
 }
-
-/* 进度弹窗的活动任务列表 */
-.prog-active-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--c-accent);
-    animation: progActivePulse 1.2s ease-in-out infinite;
-}
-@keyframes progActivePulse {
-    0%,
-    100% {
-        opacity: 0.35;
-    }
-    50% {
-        opacity: 1;
-    }
-}
-@media (prefers-reduced-motion: reduce) {
-    .prog-active-dot {
-        animation: none;
-        opacity: 1;
-    }
-}
