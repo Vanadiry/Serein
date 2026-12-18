@@ -92,9 +92,9 @@ function showModal(html, wide, opts) {
         }
     });
     const size = wide
-        ? "min-w-[560px] max-w-[800px]"
-        : "min-w-[400px] max-w-[520px]";
-    el.innerHTML = `<div class="bg-surface-alt border border-bord rounded-card p-4 ${size} shadow-overlay transition-all duration-200 max-h-[85vh] overflow-y-auto" style="opacity:0;transform:scale(.95)">${html}</div>`;
+        ? "min-w-[500px] max-w-[800px]"
+        : "min-w-[500px] max-w-[520px]";
+    el.innerHTML = `<div class="bg-surface-alt border border-bord rounded-card p-4 min-h-[200px] ${size} shadow-overlay transition-all duration-200 max-h-[85vh] overflow-y-auto" style="opacity:0;transform:scale(.95)">${html}</div>`;
     document.body.appendChild(el);
     lockScroll();
     requestAnimationFrame(function () {

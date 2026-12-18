@@ -496,35 +496,54 @@ function copyCommandText(text) {
 function externalUrlModal(url, opts) {
     opts = opts || {};
     var urlAttr = escapeAttr(url);
-    var cancelBtn =
-        '<button onclick="closeModal(this.closest(\'.fixed\'))" class="flex-1 px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">取消</button>';
+    var cls =
+        "shrink-0 px-2 py-1 rounded-chip border-0 bg-transparent text-xs cursor-pointer hover:bg-active transition-colors";
     var copyBtn =
-        '<button data-url="' +
+        '<button type="button" data-url="' +
         urlAttr +
-        '" onclick="copyButton(this)" class="flex-1 px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">复制链接</button>';
+        '" data-autofocus onclick="copyButton(this)" class="' +
+        cls +
+        ' text-sub hover:text-text">复制</button>';
     var openBtn =
-        '<button data-url="' +
+        '<button type="button" data-url="' +
         urlAttr +
-        '" onclick="openUrl(this.dataset.url);closeModal(this.closest(\'.fixed\'))" class="flex-1 px-4 py-2 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer hover:opacity-90">打开</button>';
+        '" onclick="openUrl(this.dataset.url);closeModal(this.closest(\'.fixed\'))" class="' +
+        cls +
+        ' text-accent">打开</button>';
     var extra = opts.showDownloader
-        ? '<button data-url="' +
+        ? '<div class="flex justify-end mt-3">' +
+          '<button type="button" data-url="' +
           urlAttr +
-          '" onclick="downloadFile(this.dataset.url);closeModal(this.closest(\'.fixed\'))" class="w-full px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">仍然发送到下载器</button>'
+          '" onclick="downloadFile(this.dataset.url);closeModal(this.closest(\'.fixed\'))" class="px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">仍然发送到下载器</button>' +
+          "</div>"
         : "";
+
     showModal(
-        '<div class="text-base font-bold mb-3">外部地址</div>' +
-            '<p class="text-text text-sm mb-3 leading-relaxed">' +
-            opts.text +
-            "</p>" +
-            '<p class="select-text text-text text-xs break-all bg-bg rounded-control px-3 py-2 border border-bord-mid mb-4 leading-relaxed">' +
-            escapeHtml(url) +
-            "</p>" +
-            '<div class="flex gap-2">' +
-            cancelBtn +
+        '<div class="flex flex-col">' +
+            '<div class="flex items-center justify-between gap-4 pl-2 pb-2.5 mb-2.5 border-b border-bord-light shrink-0">' +
+            '<div class="min-w-0">' +
+            '<div class="text-base font-bold">外部地址</div>' +
+            (opts.text
+                ? '<div class="text-xs text-sub mt-0.5 leading-relaxed">' +
+                  opts.text +
+                  "</div>"
+                : "") +
+            "</div>" +
+            '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="w-7 h-7 shrink-0 flex items-center justify-center rounded-control border border-bord-mid bg-transparent text-sub text-lg leading-none cursor-pointer hover:bg-active hover:text-text">&times;</button>' +
+            "</div>" +
+            '<div class="link-row is-expanded flex items-center gap-2 min-w-0 rounded-control px-2 py-1.5 hover:bg-active transition-colors">' +
+            '<span class="link-row-url select-text text-xs text-text" title="' +
+            urlAttr +
+            '">' +
+            highlightLinkText(url, false, true) +
+            "</span>" +
+            '<span class="flex items-center gap-0.5 shrink-0">' +
             copyBtn +
             openBtn +
+            "</span>" +
             "</div>" +
-            extra
+            extra +
+            "</div>"
     );
 }
 
