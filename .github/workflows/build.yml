@@ -18,10 +18,12 @@ jobs:
             target: aarch64-apple-darwin
             goarch: arm64
             label: macos
+            bundles: dmg
           - os: windows-2022
             target: x86_64-pc-windows-msvc
             goarch: amd64
             label: windows
+            bundles: nsis
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,7 +50,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          args: --target ${{ matrix.target }}
+          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
 
       - name: Collect artifacts
         shell: bash
