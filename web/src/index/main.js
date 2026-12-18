@@ -1,2 +1,6 @@
-// index 页面入口（迁移中）
-export {};
+import { mount } from "svelte";
+import IndexPage from "./IndexPage.svelte";
+
+mount(IndexPage, {
+    target: document.getElementById("view")
+});
