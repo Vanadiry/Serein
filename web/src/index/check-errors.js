@@ -126,7 +126,8 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
         tips.push(
             "你似乎在短时间大量请求 GitHub API 导致被暂时封禁。请降低并发，不要频繁操作，稍等片刻再继续尝试。"
         );
-    if (window._hasChallenge) tips.push("似乎触发了人机验证，请尝试手动访问页面。");
+    if (window._hasChallenge)
+        tips.push("似乎触发了人机验证，请尝试手动访问页面。");
     window._hasChallenge = false;
     if (window._hasPrivateBlocked)
         tips.push(
@@ -162,12 +163,6 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
             '<div class="check-error-section">' +
             heading("提示") +
             lines(tips) +
-            "</div>";
-    }
-    if (cancelled) {
-        body +=
-            '<div class="check-error-section">' +
-            lines(["以下是已检查完的部分发现的问题："]) +
             "</div>";
     }
     var groups = [];
