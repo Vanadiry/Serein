@@ -8,13 +8,24 @@ export function formatRelativeTime(ts) {
     return Math.max(1, Math.floor(diff / 60)) + "分钟前";
 }
 
-export function formatUTCTime(ts) {
+export function formatLocalTime(ts) {
     if (!ts) return "";
     var d = new Date(parseInt(ts) * 1000);
+    if (isNaN(d.getTime())) return "";
+    function pad(n) {
+        return n < 10 ? "0" + n : String(n);
+    }
     return (
-        d
-            .toISOString()
-            .replace("T", " ")
-            .replace(/\.\d+Z/, "") + " UTC"
+        d.getFullYear() +
+        "-" +
+        pad(d.getMonth() + 1) +
+        "-" +
+        pad(d.getDate()) +
+        " " +
+        pad(d.getHours()) +
+        ":" +
+        pad(d.getMinutes()) +
+        ":" +
+        pad(d.getSeconds())
     );
 }

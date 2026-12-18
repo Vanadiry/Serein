@@ -1,7 +1,7 @@
 <script>
     import PlatformIcon from "../lib/PlatformIcon.svelte";
     import VersionDisplay from "./VersionDisplay.svelte";
-    import { formatRelativeTime, formatUTCTime } from "./time.js";
+    import { formatRelativeTime, formatLocalTime } from "./time.js";
     import { versionStatusOf } from "./version.js";
 
     let { app, checked, onConfirm, onEdit, onOpenLinks, onRefresh } = $props();
@@ -63,7 +63,7 @@
     }
 
     function confirmedTooltip(ts) {
-        return window.escapeHtml("确认于 " + formatUTCTime(ts));
+        return window.escapeHtml("确认于 " + formatLocalTime(ts));
     }
 </script>
 
