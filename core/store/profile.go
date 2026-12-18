@@ -131,7 +131,7 @@ func SyncProfiles(ctx context.Context, home string, sources []string) (Profile, 
 		}
 		body, err := readURLOrFile(ctx, src, maxFetchBytes)
 		if err != nil {
-			addWarn("读取 %s 失败：%v", src, err)
+			addWarn("读取 %s 失败：%s", src, syncErrorText(err))
 			continue
 		}
 		var remote ProfileSource

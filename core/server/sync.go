@@ -57,13 +57,13 @@ func (s *Server) syncProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p, updated, warnings, err := store.SyncProfiles(r.Context(), s.home, sources)
-	for _, warning := range warnings {
-		log.LogfWarn("[profile] %s", warning)
-		events.Emit("warn", "[profile]", warning)
-	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	for _, warning := range warnings {
+		log.LogfWarn("[profile] %s", warning)
+		events.Emit("warn", "[profile]", warning)
 	}
 	// 同步后更新内存中的合并结果与前后缀，设置页和检查逻辑立即使用新配置
 	s.setProfile(p)
