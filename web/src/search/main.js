@@ -1,2 +1,6 @@
-// search 页面入口（迁移中）
-export {};
+import { mount } from "svelte";
+import SearchPage from "./SearchPage.svelte";
+
+mount(SearchPage, {
+    target: document.getElementById("view")
+});
