@@ -5,9 +5,15 @@ var DOWNLOAD_EXTS = /(?!)/;
 const API = window.location.origin;
 
 // 平台展示顺序+比较器
-var PLATFORM_ORDER = ["macos", "windows", "linux", "ios", "android"];
+var PLATFORM_ORDER = ["windows", "macos", "linux", "ios", "android", "font"];
+function platformRank(os) {
+    var i = PLATFORM_ORDER.indexOf(os);
+    return i < 0 ? PLATFORM_ORDER.length : i;
+}
 function cmpPlatform(a, b) {
-    return PLATFORM_ORDER.indexOf(a) - PLATFORM_ORDER.indexOf(b);
+    var d = platformRank(a) - platformRank(b);
+    if (d !== 0) return d;
+    return a < b ? -1 : a > b ? 1 : 0;
 }
 
 // 由动态配置的 known_extensions 构建下载链接白名单正则

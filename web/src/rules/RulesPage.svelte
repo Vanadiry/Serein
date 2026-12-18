@@ -105,17 +105,8 @@
             : "px-2 py-0.5 rounded-chip text-xs border border-bord bg-transparent text-sub hover:text-text cursor-pointer transition-colors";
     }
 
-    var PLATFORM_ORDER = ["windows", "linux", "macos", "android", "ios"];
-
     function orderedPlatforms(r) {
-        var plats = (r.platforms || []).slice();
-        var rank = function (p) {
-            var i = PLATFORM_ORDER.indexOf(p);
-            return i < 0 ? PLATFORM_ORDER.length : i;
-        };
-        return plats.sort(function (a, b) {
-            return rank(a) - rank(b);
-        });
+        return (r.platforms || []).slice().sort(window.cmpPlatform);
     }
 
     function toggleFilter(os) {
