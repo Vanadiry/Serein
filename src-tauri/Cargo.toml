@@ -1,6 +1,6 @@
 [package]
 name = "Serein"
-version = "3.0.0-dev.1"
+version = "3.0.0-dev.2"
 description = "软件更新追踪器"
 authors = ["Vanadiry"]
 edition = "2024"
