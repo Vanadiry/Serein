@@ -144,12 +144,12 @@ func TestAllowPrivate(t *testing.T) {
 
 // 放行正常目标：守卫不能误伤
 func TestGuardAllowsPublicTargets(t *testing.T) {
-	// 用一个“解析到公网地址”的方式避免测试依赖外网
-	// 直接验证 BlockPrivate 的判定，不真的发请求
+	// 用公网 IP 直接验证 BlockPrivate 的判定，避免测试依赖外部 DNS
+	// 不真的发请求
 	for _, u := range []string{
-		"https://raw.githubusercontent.com/a/b",
-		"https://api.github.com/repos/o/r/releases",
-		"http://example.com/x",
+		"https://1.1.1.1/a/b",
+		"https://8.8.8.8/repos/o/r/releases",
+		"http://1.0.0.1/x",
 	} {
 		if err := BlockPrivate(u); err != nil {
 			t.Errorf("%s 不应被拦: %v", u, err)
