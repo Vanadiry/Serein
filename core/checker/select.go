@@ -8,12 +8,12 @@ import (
 	"github.com/vanadiry/serein/core/version"
 )
 
-// pickIndex 按 first/last/max/min 选出候选下标，空值按 first 处理
-func pickIndex(values []string, pick string) (int, bool) {
+// selectIndex 按 first/last/max/min 选出候选下标，空值按 first 处理
+func selectIndex(values []string, take string) (int, bool) {
 	if len(values) == 0 {
 		return -1, false
 	}
-	switch pick {
+	switch take {
 	case "", "first":
 		return 0, true
 	case "last":
@@ -48,7 +48,7 @@ func selectTake(values []string, take string) (any, error) {
 	if take == "all" {
 		return values, nil
 	}
-	idx, ok := pickIndex(values, take)
+	idx, ok := selectIndex(values, take)
 	if !ok {
 		return nil, fmt.Errorf("take 值 %q 不合法", take)
 	}

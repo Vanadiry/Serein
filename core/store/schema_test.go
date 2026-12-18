@@ -63,14 +63,14 @@ download_method = "downlaoder"
 		t.Fatalf("应报非法取值: %+v", is)
 	}
 
-	// pick 枚举非法
+	// take 枚举非法
 	if is := parseIssues(t, infoHead+`[config]
 type = "github"
 owner = "o"
 repo = "r"
-pick = "all"
-`); !hasIssue(is, "warn", "pick") {
-		t.Fatalf("应报非法 pick: %+v", is)
+take = "all"
+`); !hasIssue(is, "warn", "take") {
+		t.Fatalf("应报非法 take: %+v", is)
 	}
 
 	// 必填缺失

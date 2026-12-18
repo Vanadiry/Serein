@@ -137,9 +137,9 @@ func TestNewPlatformCheckConfig(t *testing.T) {
 	if !got.AllowPrerelease || !got.DownloadViaProxy || got.DownloadName != "a-{version}.zip" {
 		t.Fatalf("透传字段: %+v", got)
 	}
-	pc.Pick = "max"
-	if got := NewPlatformCheckConfig("macos", "App", "0.9", pc); got.Pick != "max" {
-		t.Fatalf("pick 未透传: %+v", got)
+	pc.Take = "max"
+	if got := NewPlatformCheckConfig("macos", "App", "0.9", pc); got.Take != "max" {
+		t.Fatalf("take 未透传: %+v", got)
 	}
 }
 

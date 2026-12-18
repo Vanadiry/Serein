@@ -28,7 +28,7 @@ type GitHubConfig struct {
 	Headers         map[string]string
 	DPosition       any
 	AllowPrerelease bool   // true 时不过滤 prerelease，直接取最新一条
-	Pick            string // first（默认）/ max，max 按版本号取最大
+	Take            string // first（默认）/ last / max / min
 	Label           string // 事件标题里的标识，为空时回退 owner/repo
 }
 
@@ -110,9 +110,9 @@ func pickLatestRelease(root any, arr []any, cfg GitHubConfig, perPage int) (Plat
 		return latest, fmt.Errorf("未找到可用的 release：%s", reason)
 	}
 
-	idx, ok := pickIndex(versions, cfg.Pick)
+	idx, ok := selectIndex(versions, cfg.Take)
 	if !ok {
-		return PlatformResult{Warnings: warns}, fmt.Errorf("github: pick 值 %q 不合法，应当为 first、last、max、min", cfg.Pick)
+		return PlatformResult{Warnings: warns}, fmt.Errorf("github: take 值 %q 不合法，应当为 first、last、max、min", cfg.Take)
 	}
 	selected := indexes[idx]
 	latest := PlatformResult{LatestVersion: versions[idx]}

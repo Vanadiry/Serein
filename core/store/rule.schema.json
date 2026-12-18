@@ -34,7 +34,7 @@
         "repo": { "type": "string" },
         "per_page": { "type": "integer", "minimum": 1, "maximum": 100 },
         "allow_prerelease": { "type": "boolean" },
-        "pick": { "enum": ["first", "last", "max", "min"] },
+        "take": { "enum": ["first", "last", "max", "min"] },
         "v_url": { "type": "string" },
         "v_type": { "type": "string" },
         "d_url": { "type": "string" },

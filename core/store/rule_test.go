@@ -96,7 +96,7 @@ compare_versions = false
 	}
 }
 
-func TestGitHubPickPlatformOverride(t *testing.T) {
+func TestGitHubTakePlatformOverride(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "g.toml")
 	body := `[info]
@@ -110,7 +110,7 @@ owner = "o"
 repo = "r"
 
 [config.macos]
-pick = "max"
+take = "max"
 d_position = "dmg"
 `
 	if err := os.WriteFile(p, []byte(body), 0644); err != nil {
@@ -123,11 +123,11 @@ d_position = "dmg"
 	if len(issues) != 0 {
 		t.Fatalf("不应有校验问题: %+v", issues)
 	}
-	if got := rule.MergedConfig("windows").Pick; got != "" {
-		t.Fatalf("windows 未覆盖 pick: %q", got)
+	if got := rule.MergedConfig("windows").Take; got != "" {
+		t.Fatalf("windows 未覆盖 take: %q", got)
 	}
-	if got := rule.MergedConfig("macos").Pick; got != "max" {
-		t.Fatalf("macos 应覆盖 pick: %q", got)
+	if got := rule.MergedConfig("macos").Take; got != "max" {
+		t.Fatalf("macos 应覆盖 take: %q", got)
 	}
 }
 
