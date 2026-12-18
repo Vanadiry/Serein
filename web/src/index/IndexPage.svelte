@@ -364,17 +364,29 @@
                         entry.current_version[os]) ||
                     "";
                 return (
-                    '<div class="flex items-center gap-3">' +
-                    '<span class="shrink-0 w-16 text-xs text-sub">' +
+                    '<div class="flex items-center gap-2 rounded-control px-2 py-1.5 hover:bg-active transition-colors">' +
+                    '<span class="shrink-0 w-[96px] flex items-center gap-2 min-w-0">' +
+                    window.platformIcon(os, "w-4 h-4") +
+                    '<span class="text-sm text-text truncate">' +
                     window.escapeHtml(window.platformLabel(os)) +
-                    "</span>" +
-                    '<input class="input flex-1" value="' +
+                    "</span></span>" +
+                    '<span class="flex flex-1 items-center gap-2 min-w-0">' +
+                    '<span class="shrink-0 w-28 truncate text-right text-[13px] ' +
+                    (cur ? "text-sub" : "italic text-sub") +
+                    '" title="' +
                     window.escapeAttr(cur) +
-                    '" data-os="' +
+                    '">' +
+                    window.escapeHtml(cur || "未记录") +
+                    "</span>" +
+                    '<span class="shrink-0 text-sub text-sm font-[system-ui]">→</span>' +
+                    '<input class="input input-compact flex-1 min-w-0" value="' +
+                    window.escapeAttr(cur) +
+                    '" placeholder="输入版本" data-os="' +
                     window.escapeAttr(os) +
                     '"' +
                     (i === 0 ? " data-autofocus" : "") +
                     ">" +
+                    "</span>" +
                     "</div>"
                 );
             })
@@ -385,7 +397,7 @@
         }
         var modal = window.showModal(
             '<div class="flex flex-col max-h-[72vh]">' +
-                '<div class="flex items-center justify-between gap-4 pl-2 pb-2.5 mb-2.5 border-b border-bord-light shrink-0">' +
+                '<div class="flex items-center justify-between gap-4 pl-2 pb-2 mb-2 border-b border-bord-light shrink-0">' +
                 '<div class="min-w-0">' +
                 '<div class="text-base font-bold">编辑版本</div>' +
                 '<div class="text-xs text-sub truncate mt-0.5">' +
@@ -394,12 +406,11 @@
                 "</div>" +
                 '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="w-7 h-7 shrink-0 flex items-center justify-center rounded-control border border-bord-mid bg-transparent text-sub text-lg leading-none cursor-pointer hover:bg-active hover:text-text">&times;</button>' +
                 "</div>" +
-                '<div id="edit-platforms" class="flex flex-col gap-2 overflow-y-auto min-h-0 px-2">' +
+                '<div id="edit-platforms" class="flex flex-col gap-1 overflow-y-auto min-h-0 px-1">' +
                 rows +
                 "</div>" +
-                '<div class="flex justify-end gap-2 px-2 pt-3 mt-3 border-t border-bord-light shrink-0">' +
-                '<button onclick="closeModal(this.closest(\'.fixed\'))" class="px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">取消</button>' +
-                '<button id="btn-save-version" class="px-4 py-2 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">保存</button>' +
+                '<div class="px-2 pt-3 shrink-0">' +
+                '<button id="btn-save-version" class="w-full px-4 py-2 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">确认</button>' +
                 "</div>" +
                 "</div>"
         );
@@ -421,7 +432,7 @@
                 });
             var label = saveBtn.textContent;
             saveBtn.disabled = true;
-            saveBtn.textContent = "保存中…";
+            saveBtn.textContent = "确认中…";
             var res;
             try {
                 res = await window.apiPost("/api/check/confirm", body);

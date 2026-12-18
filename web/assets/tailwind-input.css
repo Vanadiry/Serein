@@ -183,6 +183,10 @@ textarea,
 .input::placeholder {
     color: var(--c-sub);
 }
+.input.input-compact {
+    padding: 0.35rem 0.6rem;
+    font-size: 0.8125rem;
+}
 .text-err {
     color: var(--c-err);
 }
