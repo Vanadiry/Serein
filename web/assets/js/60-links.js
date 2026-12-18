@@ -511,7 +511,7 @@ function externalUrlModal(url, opts) {
         cls +
         ' text-accent">打开</button>';
     var extra = opts.showDownloader
-        ? '<div class="flex justify-end mt-3 px-2">' +
+        ? '<div class="flex justify-end mt-3">' +
           '<button type="button" data-url="' +
           urlAttr +
           '" onclick="downloadFile(this.dataset.url);closeModal(this.closest(\'.fixed\'))" class="px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">仍然发送到下载器</button>' +

@@ -301,7 +301,7 @@
 
     function showNewTrackerModal() {
         var modal = window.showModal(`
-      <div class="px-2">
+      <div>
         <div class="text-base font-bold mb-4">新建 Tracker</div>
         <input id="new-tracker-name" class="input w-full mb-3" placeholder="Tracker 名称">
         <div class="flex gap-2">
@@ -406,10 +406,10 @@
                 "</div>" +
                 '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="w-7 h-7 shrink-0 flex items-center justify-center rounded-control border border-bord-mid bg-transparent text-sub text-lg leading-none cursor-pointer hover:bg-active hover:text-text">&times;</button>' +
                 "</div>" +
-                '<div id="edit-platforms" class="flex flex-col gap-1 overflow-y-auto min-h-0 px-1">' +
+                '<div id="edit-platforms" class="flex flex-col gap-1 overflow-y-auto min-h-0">' +
                 rows +
                 "</div>" +
-                '<div class="px-2 pt-3 shrink-0">' +
+                '<div class="pt-3 shrink-0">' +
                 '<button id="btn-save-version" class="w-full px-4 py-2 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">确认</button>' +
                 "</div>" +
                 "</div>"

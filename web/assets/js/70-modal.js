@@ -12,7 +12,7 @@ function confirmDialog(msg, cb, opts) {
         ? "bg-err hover:opacity-90"
         : "bg-accent hover:opacity-90";
     var el = showModal(
-        '<div class="px-2">' +
+        "<div>" +
             title +
             '<p class="text-sm mb-4 leading-relaxed">' +
             escapeHtml(msg) +
