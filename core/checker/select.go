@@ -9,9 +9,10 @@ import (
 )
 
 // selectTake 从候选值中按 take 方式选出最终值
-func selectTake(values []string, take string) (string, error) {
+// take = "all" 返回 []string，其余返回 string
+func selectTake(values []string, take string) (any, error) {
 	if len(values) == 0 {
-		return "", fmt.Errorf("没有可选值")
+		return nil, fmt.Errorf("没有可选值")
 	}
 	switch take {
 	case "", "first":
@@ -34,13 +35,15 @@ func selectTake(values []string, take string) (string, error) {
 			}
 		}
 		return best, nil
+	case "all":
+		return values, nil
 	default:
-		return "", fmt.Errorf("take 值 %q 不合法", take)
+		return nil, fmt.Errorf("take 值 %q 不合法", take)
 	}
 }
 
 // selectTakeFromValue 将步进结果转为候选列表并应用 take
-func selectTakeFromValue(v any, take string) (string, error) {
+func selectTakeFromValue(v any, take string) (any, error) {
 	var values []string
 	switch x := v.(type) {
 	case []any:
@@ -58,7 +61,7 @@ func selectTakeFromValue(v any, take string) (string, error) {
 	default:
 		s, ok := candidateString(x)
 		if !ok {
-			return "", fmt.Errorf("值类型 %T 不合法，无法按版本选择", x)
+			return nil, fmt.Errorf("值类型 %T 不合法，无法按版本选择", x)
 		}
 		if strings.TrimSpace(s) != "" {
 			values = append(values, s)

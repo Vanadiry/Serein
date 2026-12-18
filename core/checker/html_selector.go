@@ -22,11 +22,7 @@ func extractSelectorValue(body []byte, pos any, baseURL string) (any, []string, 
 	selector, _ := posMap["selector"].(string)
 	attr, _ := posMap["attr"].(string)
 	regexPat, _ := posMap["regex"].(string)
-	all, _ := posMap["all"].(bool)
 	take, _ := posMap["take"].(string)
-	if all && take != "" {
-		return nil, nil, fmt.Errorf("html_selector 的 all 与 take 不能同时使用")
-	}
 
 	els := doc.Find(selector)
 	if els.Length() == 0 {
@@ -57,7 +53,7 @@ func extractSelectorValue(body []byte, pos any, baseURL string) (any, []string, 
 		return val, nil
 	}
 
-	if !all && (take == "" || take == "first") {
+	if take == "" || take == "first" {
 		val, err := extract(els.First())
 		if err != nil {
 			return nil, nil, err
@@ -82,16 +78,16 @@ func extractSelectorValue(body []byte, pos any, baseURL string) (any, []string, 
 	if len(failures) > 0 {
 		warns = append(warns, fmt.Sprintf("html_selector 有 %d 个匹配元素未能提取：%s", len(failures), strings.Join(failures, "；")))
 	}
-	if all {
-		joined := make([]string, 0, len(values))
-		for _, val := range values {
-			joined = append(joined, httpx.JoinURL(baseURL, val))
-		}
-		return joined, warns, nil
-	}
 	selected, err := selectTake(values, take)
 	if err != nil {
 		return nil, nil, err
 	}
-	return httpx.JoinURL(baseURL, selected), warns, nil
+	if list, ok := selected.([]string); ok {
+		joined := make([]string, 0, len(list))
+		for _, val := range list {
+			joined = append(joined, httpx.JoinURL(baseURL, val))
+		}
+		return joined, warns, nil
+	}
+	return httpx.JoinURL(baseURL, selected.(string)), warns, nil
 }

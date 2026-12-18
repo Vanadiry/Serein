@@ -33,6 +33,12 @@ func TestExtractJSONXMLTake(t *testing.T) {
 	if v, err := extractValue(body, "json", pos, "", ""); err != nil || v != "1.2.9" {
 		t.Fatalf("json take first: %v %v", v, err)
 	}
+	pos["take"] = "all"
+	if v, err := extractValue(body, "json", pos, "", ""); err != nil {
+		t.Fatalf("json take all: %v", err)
+	} else if list, ok := v.([]string); !ok || len(list) != 3 || list[1] != "1.2.10" {
+		t.Fatalf("json take all 结果 = %#v", v)
+	}
 	if v, err := extractValue(body, "json", []any{"versions", 1}, "", ""); err != nil || v != "1.2.10" {
 		t.Fatalf("json array path: %v %v", v, err)
 	}
@@ -44,6 +50,12 @@ func TestExtractJSONXMLTake(t *testing.T) {
 	xmlPos := map[string]any{"path": []any{"root", "v"}, "take": "max"}
 	if v, err := extractValue(xmlBody, "xml", xmlPos, "", ""); err != nil || v != "1.2.10" {
 		t.Fatalf("xml take max: %v %v", v, err)
+	}
+	xmlPos["take"] = "all"
+	if v, err := extractValue(xmlBody, "xml", xmlPos, "", ""); err != nil {
+		t.Fatalf("xml take all: %v", err)
+	} else if list, ok := v.([]string); !ok || len(list) != 3 || list[0] != "1.2.9" || list[2] != "1.2.3" {
+		t.Fatalf("xml take all 结果 = %#v", v)
 	}
 }
 

@@ -174,7 +174,7 @@ func RunPlatformCheck(ctx context.Context, cfg PlatformCheckConfig, client *http
 			vr.Warn(w)
 		}
 		if _, ok := ver.([]string); ok {
-			return vr, fmt.Errorf("v_position 不支持 all")
+			return vr, fmt.Errorf("v_position 不支持 take = \"all\"")
 		}
 		vr.LatestVersion = stripVersionAffixes(toString(ver))
 	}
@@ -254,7 +254,7 @@ func extractValue(body []byte, typ string, pos any, join, baseURL string) (any, 
 }
 
 // extractValueWithWarnings 与 extractValue 相同，额外返回非致命告警
-// html_selector 的 all 模式允许部分匹配项失败，成功项继续展示
+// html_selector 的 take = "all" 允许部分匹配项失败，成功项继续展示
 func extractValueWithWarnings(body []byte, typ string, pos any, join, baseURL string) (any, []string, error) {
 	switch typ {
 	case "json":

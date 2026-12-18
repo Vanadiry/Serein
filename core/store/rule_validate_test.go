@@ -95,25 +95,20 @@ func TestValidateAcceptsAllParserTypes(t *testing.T) {
 	}
 }
 
-// html_selector 的 all 仅允许在 d_position，且必须为布尔值
+// html_selector 的 take = "all" 仅允许在 d_position
 func TestValidateHTMLSelectorAll(t *testing.T) {
 	cfg := PlatConfig{
 		Type:      "html_selector",
-		DPosition: map[string]any{"selector": ".d", "attr": "href", "all": true},
+		DPosition: map[string]any{"selector": ".d", "attr": "href", "take": "all"},
 	}
-	if issues := validatePlatConfig("config", cfg); hasIssue(issues, "warn", "all") {
-		t.Errorf("d_position 的 all 不应报错: %+v", issues)
-	}
-
-	cfg.DPosition = map[string]any{"selector": ".d", "attr": "href", "all": "true"}
-	if issues := validatePlatConfig("config", cfg); !hasIssue(issues, "warn", "all 应为布尔值") {
-		t.Errorf("非布尔 all 应报 warn: %+v", issues)
+	if issues := validatePlatConfig("config", cfg); len(issues) != 0 {
+		t.Errorf("d_position 的 take = all 不应报错: %+v", issues)
 	}
 
-	cfg.VPosition = map[string]any{"selector": ".v", "all": true}
-	cfg.DPosition = map[string]any{"selector": ".d", "attr": "href", "all": true}
-	if issues := validatePlatConfig("config", cfg); !hasIssue(issues, "warn", "all 仅支持 d_position") {
-		t.Errorf("v_position 的 all 应报 warn: %+v", issues)
+	cfg.VPosition = map[string]any{"selector": ".v", "take": "all"}
+	cfg.DPosition = map[string]any{"selector": ".d", "attr": "href", "take": "all"}
+	if issues := validatePlatConfig("config", cfg); !hasIssue(issues, "warn", `take = "all" 仅支持 d_position`) {
+		t.Errorf("v_position 的 take = all 应报 warn: %+v", issues)
 	}
 }
 
@@ -494,6 +489,14 @@ func TestValidateJSONXMLTake(t *testing.T) {
 		if issues := validatePlatConfig("config", badPath); !hasIssue(issues, "warn", "path 应为数组") {
 			t.Errorf("%s 非法 path 应报 warn: %+v", typ, issues)
 		}
+		allOnVersion := PlatConfig{Type: typ, VPosition: map[string]any{"path": []any{"v"}, "take": "all"}}
+		if issues := validatePlatConfig("config", allOnVersion); !hasIssue(issues, "warn", `take = "all" 仅支持 d_position`) {
+			t.Errorf("%s v_position 的 take = all 应报 warn: %+v", typ, issues)
+		}
+		allOnDownload := PlatConfig{Type: typ, DPosition: map[string]any{"path": []any{"d"}, "take": "all"}}
+		if issues := validatePlatConfig("config", allOnDownload); len(issues) != 0 {
+			t.Errorf("%s d_position 的 take = all 不应报错: %+v", typ, issues)
+		}
 	}
 }
 
@@ -536,12 +539,12 @@ func TestValidateHTMLSelectorTake(t *testing.T) {
 	if issues := validatePlatConfig("config", bad); !hasIssue(issues, "warn", "take 值") {
 		t.Fatalf("非法 take 应报 warn: %+v", issues)
 	}
-	both := PlatConfig{
+	allOnVersion := PlatConfig{
 		Type:      "html_selector",
-		DPosition: map[string]any{"selector": ".d", "all": true, "take": "max"},
+		VPosition: map[string]any{"selector": ".v", "take": "all"},
 	}
-	if issues := validatePlatConfig("config", both); !hasIssue(issues, "warn", "all 与 take 不能同时使用") {
-		t.Fatalf("all 与 take 互斥应报 warn: %+v", issues)
+	if issues := validatePlatConfig("config", allOnVersion); !hasIssue(issues, "warn", `take = "all" 仅支持 d_position`) {
+		t.Fatalf("v_position 的 take = all 应报 warn: %+v", issues)
 	}
 }
 

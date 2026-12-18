@@ -776,7 +776,7 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 			}
 			checkPositionRegex(path, add)
 			if rawTake, ok := p["take"]; ok {
-				validateTake(rawTake, add)
+				validateTake(rawTake, field, add)
 			}
 		default:
 			add("应为数组或含 path 的表")
@@ -795,7 +795,7 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 				add("正则无法编译：" + err.Error())
 			}
 			if rawTake, ok := p["take"]; ok {
-				validateTake(rawTake, add)
+				validateTake(rawTake, field, add)
 			}
 		default:
 			add("应为正则字符串或含 regex 的表")
@@ -814,24 +814,8 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 				add("regex 无法编译：" + err.Error())
 			}
 		}
-		all := false
-		if rawAll, ok := m["all"]; ok {
-			v, ok := rawAll.(bool)
-			if !ok {
-				add("all 应为布尔值")
-			} else {
-				all = v
-				if all && field != "d_position" {
-					add("all 仅支持 d_position")
-				}
-			}
-		}
-		take := ""
 		if rawTake, ok := m["take"]; ok {
-			take = validateTake(rawTake, add)
-		}
-		if all && take != "" {
-			add("all 与 take 不能同时使用")
+			validateTake(rawTake, field, add)
 		}
 	case "github":
 		s, ok := pos.(string)
@@ -846,7 +830,7 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 	return issues
 }
 
-func validateTake(raw any, add func(string)) string {
+func validateTake(raw any, field string, add func(string)) string {
 	v, ok := raw.(string)
 	if !ok {
 		add("take 应为字符串")
@@ -855,8 +839,13 @@ func validateTake(raw any, add func(string)) string {
 	switch v {
 	case "", "first", "last", "max", "min":
 		return v
+	case "all":
+		if field != "d_position" {
+			add(`take = "all" 仅支持 d_position`)
+		}
+		return v
 	default:
-		add(fmt.Sprintf("take 值 %q 不合法，应当为 first、last、max 或 min", v))
+		add(fmt.Sprintf("take 值 %q 不合法，应当为 first、last、max、min 或 all", v))
 		return ""
 	}
 }

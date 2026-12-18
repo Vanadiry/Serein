@@ -17,7 +17,7 @@ func TestExtractSelectorAll(t *testing.T) {
 	pos := map[string]any{
 		"selector": `a[href$='-rapt.zip'], a[href$='-renios.zip']`,
 		"attr":     "href",
-		"all":      true,
+		"take":     "all",
 	}
 	v, warns, err := extractValueWithWarnings(body, "html_selector", pos, "", "https://example.com")
 	if err != nil {
@@ -52,7 +52,7 @@ func TestExtractSelectorAllPartialFailure(t *testing.T) {
 		"selector": "a.dl",
 		"attr":     "href",
 		"regex":    `(/files/[ab]-\d+\.zip)`,
-		"all":      true,
+		"take":     "all",
 	}
 	v, warns, err := extractValueWithWarnings(body, "html_selector", pos, "", "https://h")
 	if err != nil {
@@ -134,15 +134,23 @@ func TestExtractSelectorTakePartialFailure(t *testing.T) {
 		t.Fatalf("v=%v warns=%v err=%v", v, warns, err)
 	}
 
-	pos["all"] = true
-	if _, _, err := extractValueWithWarnings(body, "html_selector", pos, "", ""); err == nil {
-		t.Fatal("all 与 take 同时使用应报错")
+	pos = map[string]any{
+		"selector": "a.pkg",
+		"attr":     "href",
+		"regex":    `blender-(\d+(?:\.\d+)*)-macos\.dmg`,
+		"take":     "all",
 	}
+	v, warns, err = extractValueWithWarnings(body, "html_selector", pos, "", "")
+	list, ok := v.([]string)
+	if err != nil || !ok || len(list) != 1 || list[0] != "4.5.9" || len(warns) != 1 {
+		t.Fatalf("take all: v=%#v warns=%v err=%v", v, warns, err)
+	}
+
 }
 
 func TestExtractSelectorAllNoMatch(t *testing.T) {
 	_, _, err := extractValueWithWarnings([]byte(`<html><body></body></html>`), "html_selector",
-		map[string]any{"selector": ".none", "attr": "href", "all": true}, "", "")
+		map[string]any{"selector": ".none", "attr": "href", "take": "all"}, "", "")
 	if err == nil || !strings.Contains(err.Error(), "未找到选择器") {
 		t.Fatalf("无匹配应报错: %v", err)
 	}
@@ -166,7 +174,7 @@ func TestHTMLSelectorAllEndToEnd(t *testing.T) {
 		VURL:      "1.0",
 		DType:     "html_selector",
 		BaseURL:   "https://cdn.example.com/downloads",
-		DPosition: map[string]any{"selector": "a.pkg", "attr": "href", "regex": `(/renpy-[a-z]+\.zip)`, "all": true},
+		DPosition: map[string]any{"selector": "a.pkg", "attr": "href", "regex": `(/renpy-[a-z]+\.zip)`, "take": "all"},
 	}
 	pr, err := RunPlatformCheck(context.Background(), cfg, srv.Client())
 	if err != nil {
@@ -204,10 +212,10 @@ func TestHTMLSelectorAllRejectedOnVersion(t *testing.T) {
 		OS:        "windows",
 		Type:      "html_selector",
 		URL:       srv.URL,
-		VPosition: map[string]any{"selector": ".v", "all": true},
+		VPosition: map[string]any{"selector": ".v", "take": "all"},
 	}
 	if _, err := RunPlatformCheck(context.Background(), cfg, srv.Client()); err == nil ||
-		!strings.Contains(err.Error(), "v_position 不支持 all") {
+		!strings.Contains(err.Error(), "v_position 不支持 take = \"all\"") {
 		t.Fatalf("版本号使用 all 应报错: %v", err)
 	}
 }

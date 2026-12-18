@@ -99,6 +99,12 @@ func TestExtractRegexTake(t *testing.T) {
 	if v, err := extractValue(body, "regex", pos, "", ""); err != nil || v != "1.2.3" {
 		t.Fatalf("regex take last: %v %v", v, err)
 	}
+	pos["take"] = "all"
+	if v, err := extractValue(body, "regex", pos, "", ""); err != nil {
+		t.Fatalf("regex take all: %v", err)
+	} else if list, ok := v.([]string); !ok || len(list) != 3 || list[0] != "1.2.9" || list[1] != "1.2.10" || list[2] != "1.2.3" {
+		t.Fatalf("regex take all 结果 = %#v", v)
+	}
 	if v, err := extractValue(body, "regex", `ver=(\d+(?:\.\d+)*)`, "", ""); err != nil || v != "1.2.9" {
 		t.Fatalf("regex string: %v %v", v, err)
 	}

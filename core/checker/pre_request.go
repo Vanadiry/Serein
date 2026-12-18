@@ -50,7 +50,7 @@ func RunPreRequests(ctx context.Context, steps []store.PreRequestStep, client *h
 			return PreRequestResult{}, fmt.Errorf("pre_request %d: %w", i, err)
 		}
 		if _, ok := v.([]string); ok {
-			return PreRequestResult{}, fmt.Errorf("pre_request 第 %d 步不支持 all", i)
+			return PreRequestResult{}, fmt.Errorf("pre_request 第 %d 步不支持 take = \"all\"", i)
 		}
 		nextURL = httpx.JoinURL(step.BaseURL, toString(v))
 		if step.ID != "" {
