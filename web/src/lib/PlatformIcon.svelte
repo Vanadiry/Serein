@@ -6,7 +6,15 @@
         windows: "windows",
         linux: "linux",
         ios: "ios",
-        android: "android"
+        android: "android",
+        extra: "extra",
+        firmware: "firmware",
+        font: "font",
+        key: "key",
+        code: "code",
+        release: "release",
+        msvsix: "plugin",
+        openvsx: "plugin"
     };
 
     let icon = $derived(ICON_MAP[os]);
@@ -21,7 +29,7 @@
 <span class="icon-bg inline-flex">
     {#if icon}
         <img
-            src={"/assets/" + icon + ".svg"}
+            src={"/assets/svg/" + icon + ".svg"}
             class="{cls} inline-block"
             alt={label}
             draggable="false"

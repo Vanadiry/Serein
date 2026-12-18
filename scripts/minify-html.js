@@ -26,12 +26,19 @@ async function processFile(file) {
 }
 
 function copyStatic() {
-    const srcDir = path.join(SRC_DIR, "assets");
-    const destDir = path.join(DEST_DIR, "assets");
+    const srcDir = path.join(SRC_DIR, "assets", "svg");
+    const destDir = path.join(DEST_DIR, "assets", "svg");
+    fs.rmSync(destDir, { recursive: true, force: true });
     fs.mkdirSync(destDir, { recursive: true });
     for (const file of fs.readdirSync(srcDir)) {
         if (file.endsWith(".svg")) {
             fs.copyFileSync(path.join(srcDir, file), path.join(destDir, file));
+        }
+    }
+    const oldAssets = path.join(DEST_DIR, "assets");
+    for (const file of fs.readdirSync(oldAssets)) {
+        if (file.endsWith(".svg")) {
+            fs.rmSync(path.join(oldAssets, file));
         }
     }
 }

@@ -156,7 +156,7 @@
             onmouseenter={(e) => window.showTooltip(e, "官网/下载地址")}
             onmouseleave={() => window.hideTooltip()}
         >
-            {@html window.iconImg("earth", "官网/下载地址", "w-5 h-5")}
+            {@html window.iconImg("link", "官网/下载地址", "w-5 h-5")}
         </button>
         <button
             type="button"

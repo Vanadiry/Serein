@@ -5,7 +5,15 @@ function platformLabel(os) {
         windows: "Windows",
         linux: "Linux",
         android: "Android",
-        ios: "iOS"
+        ios: "iOS",
+        extra: "额外",
+        firmware: "固件",
+        font: "字体",
+        key: "密钥",
+        code: "代码",
+        release: "发布",
+        msvsix: "VSIX",
+        openvsx: "Open VSX"
     };
     return labels[os] || os;
 }
@@ -16,7 +24,15 @@ function platformIcon(os, cls) {
         windows: "windows",
         linux: "linux",
         ios: "ios",
-        android: "android"
+        android: "android",
+        extra: "extra",
+        firmware: "firmware",
+        font: "font",
+        key: "key",
+        code: "code",
+        release: "release",
+        msvsix: "plugin",
+        openvsx: "plugin"
     };
     const name = map[os];
     const label = platformLabel(os);
@@ -41,7 +57,7 @@ function iconYes(alt, cls) {
 // iconImgRaw alt 走属性上下文：alt 可能是未转义的规则数据（如 platformLabel
 // 对未知平台直接返回 os 本身），一个双引号就能 breakout 属性
 function iconImgRaw(file, alt, sz) {
-    return `<img src="/assets/${file}.svg" class="${sz} inline-block" alt="${escapeAttr(
+    return `<img src="/assets/svg/${file}.svg" class="${sz} inline-block" alt="${escapeAttr(
         alt
     )}" draggable="false">`;
 }
