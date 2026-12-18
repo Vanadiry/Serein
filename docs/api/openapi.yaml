@@ -250,7 +250,7 @@ paths:
                 properties:
                   config:
                     type: object
-                    description: 面向展示的键值对，含监听地址、下载器顺序与详细配置、并发数、平台、规则源。
+                    description: 面向展示的键值对，含监听地址、下载器顺序与详细配置、并发数、平台、规则源、动态配置。
                   profile:
                     type: object
                     description: 动态配置，读取失败时为空对象。
@@ -275,7 +275,7 @@ paths:
       summary: 拉取规则或动态配置
       description: |
         type 为 rules 时返回 task_id，进度见 /api/progress/{task_id}。
-        type 为 profile 时直接返回结果。
+        type 为 profile 时合并所有配置的 profile 源并直接返回结果。
       requestBody:
         required: true
         content:
@@ -478,6 +478,9 @@ components:
       properties:
         updated: { type: boolean }
         known_extensions:
+          type: array
+          items: { type: string }
+        warnings:
           type: array
           items: { type: string }
     TrackerInfo:

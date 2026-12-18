@@ -44,8 +44,10 @@ port = 0
 rules = [
     "https://raw.githubusercontent.com/Vanadiry/SereinRulesList/refs/heads/main/_source.json",
 ]
-# 动态配置，用于热更新前端参数
-profile = "https://raw.githubusercontent.com/Vanadiry/SereinRulesList/refs/heads/main/profile.json"
+# 动态配置，用于热更新前端参数与版本处理行为，可填写多个 url 或本地路径
+profiles = [
+    "https://raw.githubusercontent.com/Vanadiry/SereinRulesList/refs/heads/main/profile.json",
+]
 ```
 
 ## GitHub 令牌
@@ -66,8 +68,8 @@ Serein 不会收集你的 Token，请勿将 Token 外泄。
 
 ## 动态配置
 
-`profile.json` 的地址在 `[sources].profile` 中配置。  
-Serein 从远端或本地拉取 `profile.json` 来自动更新前端行为，例如何种链接被下载器捕获、版本前后缀去除。  
+`profile.json` 的地址在 `[sources].profiles` 中配置，可以填写多个远端地址或本地路径。  
+Serein 从远端或本地拉取 `profile.json` 来自动更新前端参数与版本处理行为，例如何种链接被下载器捕获、版本前后缀去除。  
 你可以在规则页面右上角拉取动态配置。
 
 ## 规则变量

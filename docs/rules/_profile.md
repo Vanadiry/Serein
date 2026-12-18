@@ -1,25 +1,24 @@
 # 动态配置
 
-`profile.json` 用于在不更新 Serein 自身的情况下，热更新前端行为和后端处理逻辑。
+`profile.json` 用于在不更新 Serein 自身的情况下，热更新前端行为和后端处理逻辑。  
+Serein 内置了一组简单的动态配置。
 
-配置文件的地址在 `config.toml` 的 `[sources].profile` 指定。推荐和规则源放在同一个仓库中，只需不将 `profile.json` 列入 `_source.json` 的 `files` 列表，它就不会被作为规则拉取。
+配置文件的地址在 `config.toml` 的 `[sources].profiles` 中指定，可以填写多个远端地址或本地路径。推荐和规则源放在同一个仓库中，只需不将 `profile.json` 列入 `_source.json` 的 `files` 列表，它就不会被作为规则拉取。
 
 ## 格式
 
 ```json
 {
-  "version": 1,
+  "profile_id": "official",
   "known_extensions": ["exe", "zip", "dmg"],
   "version_prefixes": ["v", "V", "Version "],
   "version_suffixes": ["\n"]
 }
 ```
 
-Serein 内置了一组简单的动态配置，在首次启动时会写入。  
+### profile_id
 
-### version
-
-整数，远端版本号大于本地时才会更新。内置的动态配置，`version` 为 0。
+字符串，标识这个动态配置文件，仅允许字母、数字、下划线和连字符。  
 
 ### known_extensions
 
@@ -40,5 +39,5 @@ Serein 内置了一组简单的动态配置，在首次启动时会写入。
 
 这会改变 Serein 的行为，因此请谨慎修改。
 
-若要自定义，只需要修改 `SEREIN_HOME/user/profile.json` 即可。  
-若要分发，你需要自行上传这个文件，然后修改 `config.toml` 的 `[sources].profile` 指向它。
+若要自定义，只需要修改 `SEREIN_HOME/profiles/` 下对应文件即可。  
+若要分发，你需要自行上传带 `profile_id` 的 JSON 文件，然后修改 `config.toml` 的 `[sources].profiles` 指向它。

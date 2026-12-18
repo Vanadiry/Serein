@@ -55,7 +55,14 @@ url = "https://example.com/profile.json"
 # 新配置
 [sources]
 rules = ["https://example.com/_source.json"]
-profile = "https://example.com/profile.json"
+profiles = ["https://example.com/profile.json"]
 ```
 
-`rules` 按顺序加载，多个规则源 `source_id` 相同时取靠前的源。
+旧的 `user/profile.json` 不再读取，你可以删除这个文件，然后在 Serein 中重新拉取配置。
+
+### 规则源编写
+
+仅在你自己编写规则表或动态配置，才阅读此段。
+
+对于动态配置，新增 `profile_id` 字段，移除 `version` 字段。  
+程序会在拉取配置时，比对两个文件的数据，来判断是否需要更新。
