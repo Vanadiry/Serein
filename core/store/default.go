@@ -59,7 +59,6 @@ display_name = "新建追踪列表" # 可选，仅供前端展示
 
 const DefaultProfileJSON = `{
     "profile_id": "official",
-    "version": 0,
     "known_extensions": [
         "exe",
         "zip",

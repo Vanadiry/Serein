@@ -65,8 +65,8 @@ func (s *Server) syncProfile(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	// 同步后立刻应用新的前后缀：否则设置页显示的是新列表，实际检查仍用旧列表
-	// （handleConfig 每次请求都重读 profile 文件，所以那个不一致是可见的。）
+	// 同步后更新内存中的合并结果与前后缀，设置页和检查逻辑立即使用新配置
+	s.setProfile(p)
 	checker.SetVersionPrefixes(p.VersionPrefixes)
 	checker.SetVersionSuffixes(p.VersionSuffixes)
 	writeJSON(w, http.StatusOK, map[string]any{

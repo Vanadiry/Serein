@@ -22,27 +22,22 @@ func writeProfileFile(t *testing.T, path, body string) {
 func TestLoadProfileMerge(t *testing.T) {
 	home := t.TempDir()
 	dir := profileDir(home)
-	writeProfileFile(t, filepath.Join(dir, "default.json"),
-		`{"profile_id":"default","version":0,"known_extensions":["dmg"],"version_prefixes":["v"],"version_suffixes":["\n"]}`)
 	writeProfileFile(t, filepath.Join(dir, "local.json"),
-		`{"profile_id":"local","version":1,"known_extensions":["exe"],"version_prefixes":["V"],"version_suffixes":[" "]}`)
+		`{"profile_id":"local","known_extensions":["exe"],"version_prefixes":["V"],"version_suffixes":[" "]}`)
 	writeProfileFile(t, filepath.Join(dir, "official.json"),
-		`{"profile_id":"official","version":2,"known_extensions":["dmg","zip"],"version_prefixes":["v","ver-"],"version_suffixes":["-win"]}`)
+		`{"profile_id":"official","known_extensions":["dmg","zip"],"version_prefixes":["v","ver-"],"version_suffixes":["-win"]}`)
 
 	got, err := LoadProfile(home)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Version != 2 {
-		t.Errorf("version = %d, want 2", got.Version)
-	}
-	if want := []string{"dmg", "exe", "zip"}; !reflect.DeepEqual(got.KnownExtensions, want) {
+	if want := []string{"exe", "dmg", "zip"}; !reflect.DeepEqual(got.KnownExtensions, want) {
 		t.Errorf("known_extensions = %v, want %v", got.KnownExtensions, want)
 	}
-	if want := []string{"v", "V", "ver-"}; !reflect.DeepEqual(got.VersionPrefixes, want) {
+	if want := []string{"V", "v", "ver-"}; !reflect.DeepEqual(got.VersionPrefixes, want) {
 		t.Errorf("version_prefixes = %v, want %v", got.VersionPrefixes, want)
 	}
-	if want := []string{"\n", " ", "-win"}; !reflect.DeepEqual(got.VersionSuffixes, want) {
+	if want := []string{" ", "-win"}; !reflect.DeepEqual(got.VersionSuffixes, want) {
 		t.Errorf("version_suffixes = %v, want %v", got.VersionSuffixes, want)
 	}
 
@@ -73,15 +68,15 @@ func TestSyncProfiles(t *testing.T) {
 	home := t.TempDir()
 	// 内置配置也是 official，可被官方源覆盖
 	writeProfileFile(t, filepath.Join(profileDir(home), "official.json"),
-		`{"profile_id":"official","version":0,"known_extensions":["dmg"],"version_prefixes":[],"version_suffixes":[]}`)
+		`{"profile_id":"official","known_extensions":["dmg"],"version_prefixes":[],"version_suffixes":[]}`)
 
 	srcDir := t.TempDir()
 	official := filepath.Join(srcDir, "official.json")
 	writeProfileFile(t, official,
-		`{"profile_id":"official","version":3,"known_extensions":["zip"],"version_prefixes":["v"],"version_suffixes":["-win"]}`)
+		`{"profile_id":"official","known_extensions":["zip"],"version_prefixes":["v"],"version_suffixes":["-win"]}`)
 	local := filepath.Join(srcDir, "local.json")
 	writeProfileFile(t, local,
-		`{"profile_id":"local","version":1,"known_extensions":["exe"],"version_prefixes":["ver-"],"version_suffixes":["-canary"]}`)
+		`{"profile_id":"local","known_extensions":["exe"],"version_prefixes":["ver-"],"version_suffixes":["-canary"]}`)
 
 	p, updated, warnings, err := SyncProfiles(context.Background(), home, []string{official, local})
 	if err != nil {
@@ -100,13 +95,24 @@ func TestSyncProfiles(t *testing.T) {
 		t.Fatal("未写入 local 缓存")
 	}
 
-	// 同版本再次同步不应更新
+	// 内容未变化时再次同步不应更新
 	_, updated, _, err = SyncProfiles(context.Background(), home, []string{official, local})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if updated {
-		t.Error("同版本不应再次更新")
+		t.Error("内容未变化不应再次更新")
+	}
+
+	// 内容变化时即使没有 version 也要更新
+	writeProfileFile(t, local,
+		`{"profile_id":"local","known_extensions":["exe","7z"],"version_prefixes":["ver-"],"version_suffixes":["-canary"]}`)
+	p, updated, _, err = SyncProfiles(context.Background(), home, []string{official, local})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !updated || !reflect.DeepEqual(p.KnownExtensions, []string{"exe", "7z", "zip"}) {
+		t.Errorf("updated=%v known_extensions=%v", updated, p.KnownExtensions)
 	}
 
 	// 单个源失败时其它源继续
@@ -123,9 +129,9 @@ func TestSyncProfiles(t *testing.T) {
 func TestSyncProfilesRejectsInvalidID(t *testing.T) {
 	home := t.TempDir()
 	writeProfileFile(t, filepath.Join(profileDir(home), "official.json"),
-		`{"profile_id":"official","version":0}`)
+		`{"profile_id":"official"}`)
 	src := filepath.Join(t.TempDir(), "bad.json")
-	writeProfileFile(t, src, `{"profile_id":"../evil","version":1}`)
+	writeProfileFile(t, src, `{"profile_id":"../evil"}`)
 
 	_, _, warnings, err := SyncProfiles(context.Background(), home, []string{src})
 	if err == nil || !strings.Contains(err.Error(), "profile_id 不合法") {

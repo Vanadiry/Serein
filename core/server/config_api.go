@@ -6,8 +6,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-
-	"github.com/vanadiry/serein/core/store"
 )
 
 var (
@@ -87,9 +85,8 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		kv["代理"] = "未配置"
 	}
 
-	p, err := store.LoadProfile(s.home)
 	profileData := map[string]any{}
-	if err == nil {
+	if p, ok := s.getProfile(); ok {
 		profileData["known_extensions"] = p.KnownExtensions
 		profileData["version_prefixes"] = p.VersionPrefixes
 		profileData["version_suffixes"] = p.VersionSuffixes

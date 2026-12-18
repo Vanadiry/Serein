@@ -62,6 +62,21 @@ type Server struct {
 
 	// 下载代理签名密钥；进程级随机，重启即失效
 	proxySecret []byte
+
+	// 运行时合并后的 profile，启动与同步后更新
+	profile atomic.Pointer[store.Profile]
+}
+
+func (s *Server) setProfile(p store.Profile) {
+	s.profile.Store(&p)
+}
+
+func (s *Server) getProfile() (store.Profile, bool) {
+	p := s.profile.Load()
+	if p == nil {
+		return store.Profile{}, false
+	}
+	return *p, true
 }
 
 // goSafe 启动后台任务并兜住 panic
@@ -255,13 +270,17 @@ func New(home string, webFS fs.FS) (*Server, error) {
 		authTargets = append(authTargets, httpx.AuthTarget{Host: "api.github.com", Token: cfg.Access.GithubToken})
 	}
 	httpx.SetAuthTargets(authTargets)
-	if p, err := store.LoadProfile(home); err == nil {
-		checker.SetVersionPrefixes(p.VersionPrefixes)
-		checker.SetVersionSuffixes(p.VersionSuffixes)
+	profile, profileErr := store.LoadProfile(home)
+	if profileErr == nil {
+		checker.SetVersionPrefixes(profile.VersionPrefixes)
+		checker.SetVersionSuffixes(profile.VersionSuffixes)
 	} else {
-		log.LogfWarn("[profile] %v", err)
+		log.LogfWarn("[profile] %v", profileErr)
 	}
 	s := &Server{home: home, config: cfg, mux: http.NewServeMux(), webFS: webFS, rules: make(map[string]store.Rule), results: make(map[string]map[string]checker.CheckResponse)}
+	if profileErr == nil {
+		s.setProfile(profile)
+	}
 	secret, err := newProxySecret()
 	if err != nil {
 		return nil, err
