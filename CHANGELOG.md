@@ -1,5 +1,21 @@
 # Changelog
 
+## [v3.0.0-dev.4] - 2026-12-18
+
+### Changed
+
+- 前端迁移至 Svelte 5 + Vite 多页面构建
+- 统一 HTML 压缩配置
+- 开发模式支持 Vite 与 Tailwind 监听
+- 补充 README 贡献与许可说明
+
+### Fixed
+
+- 修复首页按钮显示与切换列表渐变
+- 对齐软件列表右侧操作按钮
+- 多选检查结束后自动跳转到首个有更新的 Tracker
+- SSRF 守卫测试不再依赖真实 DNS
+
 ## [v3.0.0-dev.3] - 2026-12-18
 
 ### Added
