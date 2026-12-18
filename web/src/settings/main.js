@@ -1,2 +1,6 @@
-// settings 页面入口（迁移中）
-export {};
+import { mount } from "svelte";
+import SettingsPage from "./SettingsPage.svelte";
+
+mount(SettingsPage, {
+    target: document.getElementById("view")
+});
