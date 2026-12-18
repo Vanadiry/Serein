@@ -200,7 +200,7 @@ function _makeToast(title, body, titleBg, bodyBg, autoCloseSec) {
     _ensureToastRegion();
     var el = document.createElement("div");
     el.className =
-        "shrink-0 max-w-full rounded-control shadow-overlay text-sm transition-all duration-300";
+        "shrink-0 max-w-full rounded-control overflow-hidden shadow-overlay text-sm transition-all duration-300";
     el.style.opacity = "0";
     el.style.transform = "translateY(8px)";
     el.innerHTML =
