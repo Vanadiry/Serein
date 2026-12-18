@@ -96,7 +96,22 @@ html.light {
 
 body {
     font-family:
-        ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas,
+        "Cascadia Mono", "Liberation Mono", "PingFang SC", "Hiragino Sans GB",
+        "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", monospace;
+}
+
+/* 系统 UI 字体栈：箭头、符号等需要稳定系统字形的场景 */
+.font-ui {
+    font-family:
+        system-ui,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        "Segoe UI Symbol",
+        "Apple Symbols",
+        "Noto Sans Symbols 2",
+        sans-serif;
 }
 
 /* 页面滚动限制在顶栏下方，顶栏不占滚动条宽度 */

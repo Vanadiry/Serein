@@ -81,11 +81,11 @@
                 <span class="text-sub">{g.current || "-"}</span>
             {:else if g.status === "update"}
                 <span class="text-warn">{g.current || "-"}</span>
-                <span class="text-sub font-[system-ui]">→</span>
+                <span class="text-sub font-ui">→</span>
                 <span class="text-ok">{g.latest}</span>
             {:else if g.status === "older"}
                 <span class="text-ok">{g.current || "-"}</span>
-                <span class="text-sub font-[system-ui]">→</span>
+                <span class="text-sub font-ui">→</span>
                 <span class="text-err">{g.latest}</span>
             {:else if g.status === "same"}
                 <span class="text-ok">{g.current || g.latest}</span>

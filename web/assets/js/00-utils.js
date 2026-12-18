@@ -41,10 +41,7 @@ window.escapeAttr = escapeAttr;
 
 // 文本转义后，将箭头包装为系统字体以统一字形
 function formatArrowHtml(s) {
-    return escapeHtml(s).replace(
-        /→/g,
-        '<span class="font-[system-ui]">→</span>'
-    );
+    return escapeHtml(s).replace(/→/g, '<span class="font-ui">→</span>');
 }
 window.formatArrowHtml = formatArrowHtml;
 

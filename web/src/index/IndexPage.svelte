@@ -378,7 +378,7 @@
                     '">' +
                     window.escapeHtml(cur || "未记录") +
                     "</span>" +
-                    '<span class="shrink-0 text-sub text-sm font-[system-ui]">→</span>' +
+                    '<span class="shrink-0 text-sub text-sm font-ui">→</span>' +
                     '<input class="input input-compact flex-1 min-w-0" value="' +
                     window.escapeAttr(cur) +
                     '" placeholder="输入版本" data-os="' +
