@@ -20,7 +20,7 @@ func TestSearchHandler(t *testing.T) {
 		[]byte("[info]\napp_id = \"Firefox\"\nname = \"Firefox\"\ndescription = \"浏览器\"\nplatforms = [\"macos\"]\n"), 0644)
 
 	s := &Server{home: home, config: store.Config{}}
-	s.config.Tracker.Platforms = []string{"macos"}
+	s.config.Serein.Platforms = []string{"macos"}
 
 	search := func(q string) ([]map[string]any, []map[string]any) {
 		rec := httptest.NewRecorder()

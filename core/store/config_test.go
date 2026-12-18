@@ -39,6 +39,7 @@ func TestLegacySourceConfigRejected(t *testing.T) {
 		{"sources.rule_source_dev", "[sources]\nrule_source_dev = \"/tmp/source.json\"\n", "sources.rule_source_dev 已移除"},
 		{"sources.rules_dev", "[sources]\nrules_dev = [\"/tmp/source\"]\n", "sources.rules_dev 已移除"},
 		{"download.concurrency", "[download]\nconcurrency = 8\n", "download.concurrency 已移除"},
+		{"tracker.platforms", "[tracker]\nplatforms = [\"macos\"]\n", "tracker.platforms 已移除"},
 	}
 	for _, tc := range cases {
 		dir := t.TempDir()

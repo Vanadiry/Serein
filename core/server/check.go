@@ -307,7 +307,7 @@ func (s *Server) buildCheckJobs(ctx context.Context, entries []store.TrackerEntr
 			continue
 		}
 		jobName := rule.Info.Name
-		platforms := store.PlatformsFor(entry, s.config.Tracker.Platforms)
+		platforms := store.PlatformsFor(entry, s.config.Serein.Platforms)
 
 		var platCfgs []checker.PlatformCheckConfig
 		for _, os := range platforms {

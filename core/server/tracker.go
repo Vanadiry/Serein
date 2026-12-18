@@ -115,7 +115,7 @@ func (s *Server) handleTrackerListByID(w http.ResponseWriter, r *http.Request) {
 			if isVsixType {
 				platforms = []string{trackerType}
 			} else {
-				platforms = s.config.Tracker.Platforms
+				platforms = s.config.Serein.Platforms
 			}
 		}
 		ud := userData[entry.AppID]

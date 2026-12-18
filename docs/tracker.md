@@ -20,7 +20,7 @@ platforms = ["windows", "linux"]
 
 Tracker 中的 `platforms` 优先级高于配置文件中的 `platforms`。  
 当在配置文件中设置了追踪 A 和 B 平台，但 Tracker 中仅设置了 A，则最终只会检查 A 平台的更新。  
-不写此字段，将继承 `[tracker]` 节中的 `platforms` 设置。
+不写此字段，将继承 `[serein]` 节中的 `platforms` 设置。
 
 在规则页选中规则源后，可为规则勾选平台：  
 点“追踪”把它加入默认 Tracker，或点“复制”复制一段 `[[tracker]]` 片段，自行粘贴到你的 Tracker 文件。  

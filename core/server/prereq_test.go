@@ -42,7 +42,7 @@ position = { selector = "a", attr = "href" }
 func newPreReqServer(t *testing.T, home string) *Server {
 	t.Helper()
 	s := newTestServer(home)
-	s.config.Tracker.Platforms = []string{"windows"}
+	s.config.Serein.Platforms = []string{"windows"}
 	return s
 }
 

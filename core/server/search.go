@@ -55,7 +55,7 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			cv := map[string]string{}
-			for _, p := range store.PlatformsFor(e, s.config.Tracker.Platforms) {
+			for _, p := range store.PlatformsFor(e, s.config.Serein.Platforms) {
 				if v := userData[e.AppID][p]; v != "" {
 					cv[p] = v
 				}

@@ -21,7 +21,6 @@ type SourcesConfig struct {
 
 type Config struct {
 	Serein     SereinConfig                 `toml:"serein"`
-	Tracker    TrackerConfig                `toml:"tracker"`
 	Download   DownloadConfig               `toml:"download"`
 	Access     AccessConfig                 `toml:"access"`
 	Proxy      ProxyConfig                  `toml:"proxy"`
@@ -47,13 +46,10 @@ func (c Config) ProxyURL() *url.URL {
 }
 
 type SereinConfig struct {
-	Host             string `toml:"host"`
-	Port             int    `toml:"port"`
-	FetchConcurrency int    `toml:"fetch_concurrency"`
-}
-
-type TrackerConfig struct {
-	Platforms []string `toml:"platforms"`
+	Host             string   `toml:"host"`
+	Port             int      `toml:"port"`
+	FetchConcurrency int      `toml:"fetch_concurrency"`
+	Platforms        []string `toml:"platforms,omitempty"`
 }
 
 // DownloaderList 下载器名称列表，TOML 中只接受字符串数组
@@ -132,6 +128,11 @@ func LoadConfig(home string) (Config, error) {
 		if download, ok := raw["download"].(map[string]any); ok {
 			if _, ok := download["concurrency"]; ok {
 				return Config{}, fmt.Errorf("read config: download.concurrency 已移除")
+			}
+		}
+		if tracker, ok := raw["tracker"].(map[string]any); ok {
+			if _, ok := tracker["platforms"]; ok {
+				return Config{}, fmt.Errorf("read config: tracker.platforms 已移除")
 			}
 		}
 	}
