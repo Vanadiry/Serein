@@ -767,13 +767,23 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 		}
 		checkPositionRegex(arr, add)
 	case "regex":
-		s, ok := pos.(string)
-		if !ok {
-			add("应为正则字符串")
-			return issues
-		}
-		if _, err := regexp.Compile(s); err != nil {
-			add("正则无法编译：" + err.Error())
+		switch p := pos.(type) {
+		case string:
+			if _, err := regexp.Compile(p); err != nil {
+				add("正则无法编译：" + err.Error())
+			}
+		case map[string]any:
+			pat, _ := p["regex"].(string)
+			if pat == "" {
+				add("缺少 regex")
+			} else if _, err := regexp.Compile(pat); err != nil {
+				add("正则无法编译：" + err.Error())
+			}
+			if rawTake, ok := p["take"]; ok {
+				validateTake(rawTake, add)
+			}
+		default:
+			add("应为正则字符串或含 regex 的表")
 		}
 	case "html_selector":
 		m, ok := pos.(map[string]any)
@@ -803,17 +813,7 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 		}
 		take := ""
 		if rawTake, ok := m["take"]; ok {
-			v, ok := rawTake.(string)
-			if !ok {
-				add("take 应为字符串")
-			} else {
-				switch v {
-				case "", "first", "last", "max", "min":
-					take = v
-				default:
-					add(fmt.Sprintf("take 值 %q 不合法，应当为 first、last、max 或 min", v))
-				}
-			}
+			take = validateTake(rawTake, add)
 		}
 		if all && take != "" {
 			add("all 与 take 不能同时使用")
@@ -829,6 +829,21 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 		}
 	}
 	return issues
+}
+
+func validateTake(raw any, add func(string)) string {
+	v, ok := raw.(string)
+	if !ok {
+		add("take 应为字符串")
+		return ""
+	}
+	switch v {
+	case "", "first", "last", "max", "min":
+		return v
+	default:
+		add(fmt.Sprintf("take 值 %q 不合法，应当为 first、last、max 或 min", v))
+		return ""
+	}
 }
 
 // checkPositionRegex 校验 json/xml 数组 position 中 name~正则 段的正则

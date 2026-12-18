@@ -29,12 +29,12 @@ repo = "r"
 		t.Fatalf("应报 github 缺少 owner: %+v", is)
 	}
 
-	// regex 类型但 position 非字符串
+	// regex 类型但 position 对象缺少 regex
 	if is := parseIssues(t, infoHead+`[config]
 type = "regex"
 url = "https://x"
 v_position = { selector = "a" }
-`); !hasIssue(is, "warn", "应为正则字符串") {
+`); !hasIssue(is, "warn", "缺少 regex") {
 		t.Fatalf("应报 position 形态错误: %+v", is)
 	}
 
@@ -474,6 +474,30 @@ func TestValidateRejectsBadGitHubSlug(t *testing.T) {
 				t.Errorf("owner/repo = %q 被误判: %s", s, is.Message)
 			}
 		}
+	}
+}
+
+func TestValidateRegexTake(t *testing.T) {
+	valid := PlatConfig{
+		Type:      "regex",
+		VPosition: map[string]any{"regex": `v(\d+)`, "take": "max"},
+	}
+	if issues := validatePlatConfig("config", valid); len(issues) != 0 {
+		t.Fatalf("合法 regex take 不应报错: %+v", issues)
+	}
+	missing := PlatConfig{
+		Type:      "regex",
+		VPosition: map[string]any{"take": "max"},
+	}
+	if issues := validatePlatConfig("config", missing); !hasIssue(issues, "warn", "缺少 regex") {
+		t.Fatalf("缺少 regex 应报 warn: %+v", issues)
+	}
+	bad := PlatConfig{
+		Type:      "regex",
+		VPosition: map[string]any{"regex": `v(\d+)`, "take": true},
+	}
+	if issues := validatePlatConfig("config", bad); !hasIssue(issues, "warn", "take 应为字符串") {
+		t.Fatalf("take 类型错误应报 warn: %+v", issues)
 	}
 }
 

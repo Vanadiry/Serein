@@ -1,12 +1,37 @@
 // 正则解析器：对 HTTP 响应全文跑正则，捕获组取值
 package checker
 
-import "fmt"
+import (
+	"fmt"
+	"regexp"
+)
 
 func extractRegexValue(body []byte, pos any) (any, error) {
-	pattern, ok := pos.(string)
-	if !ok {
-		return nil, fmt.Errorf("regex 的 position 值为 %T，不合法，应当为字符串", pos)
+	var pattern, take string
+	switch p := pos.(type) {
+	case string:
+		pattern = p
+	case map[string]any:
+		pattern, _ = p["regex"].(string)
+		take, _ = p["take"].(string)
+		if pattern == "" {
+			return nil, fmt.Errorf("regex 的 position 缺少 regex")
+		}
+	default:
+		return nil, fmt.Errorf("regex 的 position 值为 %T，不合法，应当为字符串或含 regex 的表", pos)
 	}
-	return matchRegex(string(body), pattern)
+
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return nil, fmt.Errorf("regex: %w", err)
+	}
+	matches := re.FindAllStringSubmatch(string(body), -1)
+	if len(matches) == 0 || len(matches[0]) < 2 {
+		return nil, fmt.Errorf("regex %q no match", pattern)
+	}
+	values := make([]string, len(matches))
+	for i, m := range matches {
+		values[i] = m[1]
+	}
+	return selectTake(values, take)
 }

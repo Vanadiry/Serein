@@ -85,6 +85,31 @@ func TestExtractValue(t *testing.T) {
 	}
 }
 
+func TestExtractRegexTake(t *testing.T) {
+	body := []byte("ver=1.2.9 ver=1.2.10 ver=1.2.3")
+	pos := map[string]any{"regex": `ver=(\d+(?:\.\d+)*)`, "take": "max"}
+	if v, err := extractValue(body, "regex", pos, "", ""); err != nil || v != "1.2.10" {
+		t.Fatalf("regex take max: %v %v", v, err)
+	}
+	pos["take"] = "min"
+	if v, err := extractValue(body, "regex", pos, "", ""); err != nil || v != "1.2.3" {
+		t.Fatalf("regex take min: %v %v", v, err)
+	}
+	pos["take"] = "last"
+	if v, err := extractValue(body, "regex", pos, "", ""); err != nil || v != "1.2.3" {
+		t.Fatalf("regex take last: %v %v", v, err)
+	}
+	if v, err := extractValue(body, "regex", `ver=(\d+(?:\.\d+)*)`, "", ""); err != nil || v != "1.2.9" {
+		t.Fatalf("regex string: %v %v", v, err)
+	}
+	if _, err := extractValue(body, "regex", map[string]any{"take": "max"}, "", ""); err == nil {
+		t.Fatal("缺少 regex 应报错")
+	}
+	if _, err := extractValue([]byte("none"), "regex", pos, "", ""); err == nil {
+		t.Fatal("无匹配应报错")
+	}
+}
+
 func TestMatchRegexErrors(t *testing.T) {
 	if _, err := matchRegex("abc", "a(b"); err == nil {
 		t.Fatal("非法正则应报错")
