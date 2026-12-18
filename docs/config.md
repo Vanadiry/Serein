@@ -42,7 +42,7 @@ rules = [
     "https://raw.githubusercontent.com/Vanadiry/SereinRulesList/refs/heads/main/_source.json",
 ]
 # 可选：本地开发规则源，规则页提供校验。若你不是开发者，无须配置此项。
-# rule_source_dev = "~/Project/SereinRulesList/_source.json"
+# rules_dev = "~/Project/SereinRulesList/_source.json"
 # 动态配置，用于热更新前端参数与版本处理行为，可填写多个 url 或本地路径
 profiles = [
     "https://raw.githubusercontent.com/Vanadiry/SereinRulesList/refs/heads/main/profile.json",

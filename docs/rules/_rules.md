@@ -42,7 +42,7 @@
 
 ```toml
 [sources]
-rule_source_dev = "~/Project/SereinRulesList/_source.json"
+rules_dev = "~/Project/SereinRulesList/_source.json"
 # 路径支持 ~ 展开，仅支持本地路径
 ```
 

@@ -36,6 +36,7 @@ func TestLegacySourceConfigRejected(t *testing.T) {
 		{"profile", "[profile]\nurl = \"https://example.com/profile.json\"\n", "profile 已移除"},
 		{"sources.profile", "[sources]\nprofile = \"https://example.com/profile.json\"\n", "sources.profile 已移除"},
 		{"serein.rule_source_dev", "[serein]\nrule_source_dev = \"/tmp/source.json\"\n", "serein.rule_source_dev 已移除"},
+		{"sources.rule_source_dev", "[sources]\nrule_source_dev = \"/tmp/source.json\"\n", "sources.rule_source_dev 已移除"},
 	}
 	for _, tc := range cases {
 		dir := t.TempDir()
