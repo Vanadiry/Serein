@@ -85,11 +85,11 @@
             renderTopbar("规则");
             loadSources();
             api("/api/config").then(function (d) {
-                if (d && Array.isArray(d.rules_dev) && d.rules_dev.length) {
+                if (d && Array.isArray(d.source_dev) && d.source_dev.length) {
                     var b = document.getElementById("btn-rule-check-dev");
                     if (b) {
                         b.style.display = "";
-                        b.title = d.rules_dev.join("\n");
+                        b.title = d.source_dev.join("\n");
                     }
                 }
             });

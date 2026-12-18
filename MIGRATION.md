@@ -67,4 +67,4 @@ profiles = ["https://example.com/profile.json"]
 对于动态配置，新增 `profile_id` 字段，移除 `version` 字段。  
 程序会在拉取配置时，比对两个文件的数据，来判断是否需要更新。
 
-旧配置中的 `serein.rule_source_dev` 移至 `[sources].rules_dev` 数组。
+旧配置中的 `serein.rule_source_dev` 改为 `[sources].source_dev` 目录数组，值从 `_source.json` 文件路径改为目录路径。

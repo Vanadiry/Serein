@@ -35,8 +35,8 @@ port = 0
 rules = [
     "https://raw.githubusercontent.com/Vanadiry/SereinRulesList/refs/heads/main/_source.json",
 ]
-# 可选：本地开发规则源，规则页提供校验，可填写多个。若你不是开发者，无须配置此项。
-# rules_dev = ["~/Project/SereinRulesList/_source.json"]
+# 可选：本地开发目录，用于校验数据。若你不是开发者，无须配置此项。
+# source_dev = ["~/Project/SereinRulesList"]
 # 动态配置，用于热更新前端参数与版本处理行为，可填写多个 url 或本地路径
 profiles = [
     "https://raw.githubusercontent.com/Vanadiry/SereinRulesList/refs/heads/main/profile.json",

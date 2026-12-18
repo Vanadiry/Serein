@@ -17,6 +17,16 @@ const DefaultProfileID = "official"
 
 var profileIDRe = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 
+func profileIDProblem(id string) string {
+	if id == "" {
+		return "缺少 profile_id"
+	}
+	if !profileIDRe.MatchString(id) {
+		return "profile_id 不合法"
+	}
+	return ""
+}
+
 type Profile struct {
 	KnownExtensions []string `json:"known_extensions"`
 	VersionPrefixes []string `json:"version_prefixes"`
@@ -129,8 +139,8 @@ func SyncProfiles(ctx context.Context, home string, sources []string) (Profile, 
 			addWarn("解析 %s 失败：%v", src, err)
 			continue
 		}
-		if !profileIDRe.MatchString(remote.ProfileID) {
-			addWarn("%s 的 profile_id 不合法", src)
+		if problem := profileIDProblem(remote.ProfileID); problem != "" {
+			addWarn("%s: %s", src, problem)
 			continue
 		}
 		if claimed[remote.ProfileID] {

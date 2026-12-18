@@ -37,6 +37,7 @@ func TestLegacySourceConfigRejected(t *testing.T) {
 		{"sources.profile", "[sources]\nprofile = \"https://example.com/profile.json\"\n", "sources.profile 已移除"},
 		{"serein.rule_source_dev", "[serein]\nrule_source_dev = \"/tmp/source.json\"\n", "serein.rule_source_dev 已移除"},
 		{"sources.rule_source_dev", "[sources]\nrule_source_dev = \"/tmp/source.json\"\n", "sources.rule_source_dev 已移除"},
+		{"sources.rules_dev", "[sources]\nrules_dev = [\"/tmp/source\"]\n", "sources.rules_dev 已移除"},
 	}
 	for _, tc := range cases {
 		dir := t.TempDir()
@@ -56,7 +57,7 @@ func TestSourcesConfigParse(t *testing.T) {
 	data := `[sources]
 rules = ["https://example.com/_source.json", "/tmp/private/_source.json"]
 profiles = ["https://example.com/profile.json", "/tmp/private/profile.json"]
-rules_dev = ["/tmp/a/_source.json", "/tmp/b/_source.json"]
+source_dev = ["/tmp/a", "/tmp/b"]
 `
 	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
 		t.Fatal(err)
@@ -75,10 +76,10 @@ rules_dev = ["/tmp/a/_source.json", "/tmp/b/_source.json"]
 		cfg.Sources.Profiles[1] != "/tmp/private/profile.json" {
 		t.Errorf("profiles = %v", cfg.Sources.Profiles)
 	}
-	if len(cfg.Sources.RulesDev) != 2 ||
-		cfg.Sources.RulesDev[0] != "/tmp/a/_source.json" ||
-		cfg.Sources.RulesDev[1] != "/tmp/b/_source.json" {
-		t.Errorf("rules_dev = %v", cfg.Sources.RulesDev)
+	if len(cfg.Sources.SourceDev) != 2 ||
+		cfg.Sources.SourceDev[0] != "/tmp/a" ||
+		cfg.Sources.SourceDev[1] != "/tmp/b" {
+		t.Errorf("source_dev = %v", cfg.Sources.SourceDev)
 	}
 }
 

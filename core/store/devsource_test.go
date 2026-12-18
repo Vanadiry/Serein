@@ -54,7 +54,36 @@ url = "https://x"
 	}
 }
 
-// rules_dev 只支持本地路径：远端地址会因规则子源 URL 拼接方式而静默失效，因此直接拒绝
+func TestValidateDevDir(t *testing.T) {
+	if _, err := ValidateDevDir(t.TempDir(), nil); err == nil || !strings.Contains(err.Error(), "未找到") {
+		t.Fatalf("空目录应报错: %v", err)
+	}
+
+	root := t.TempDir()
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("_source.json", `{"source_id":"Dev","files":{}}`)
+	write("profile.json", `{"profile_id":"bad id","known_extensions":[]}`)
+	issues, err := ValidateDevDir(root, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 1 || issues[0].Level != "error" || !strings.Contains(issues[0].Message, "profile_id 不合法") {
+		t.Fatalf("profile 校验问题 = %+v", issues)
+	}
+
+	write("profile.json", `{"profile_id":"official","known_extensions":["zip"]}`)
+	issues, err = ValidateDevDir(root, nil)
+	if err != nil || len(issues) != 0 {
+		t.Fatalf("合法目录不应有问题: issues=%+v err=%v", issues, err)
+	}
+}
+
+// 只支持本地路径：远端地址会因规则子源 URL 拼接方式而静默失效，因此直接拒绝
 func TestValidateDevSourceRejectsRemote(t *testing.T) {
 	for _, p := range []string{
 		"http://example.com/_source.json",

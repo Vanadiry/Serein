@@ -14,9 +14,9 @@ import (
 )
 
 type SourcesConfig struct {
-	Rules    []string `toml:"rules,omitempty"`
-	Profiles []string `toml:"profiles,omitempty"`
-	RulesDev []string `toml:"rules_dev,omitempty"` // 可选：本地开发规则源（_source.json 路径）
+	Rules     []string `toml:"rules,omitempty"`
+	Profiles  []string `toml:"profiles,omitempty"`
+	SourceDev []string `toml:"source_dev,omitempty"` // 可选：本地开发目录（含 _source.json 或 profile.json）
 }
 
 type Config struct {
@@ -123,8 +123,10 @@ func LoadConfig(home string) (Config, error) {
 			}
 		}
 		if sources, ok := raw["sources"].(map[string]any); ok {
-			if _, ok := sources["rule_source_dev"]; ok {
-				return Config{}, fmt.Errorf("read config: sources.rule_source_dev 已移除")
+			for _, key := range []string{"rule_source_dev", "rules_dev"} {
+				if _, ok := sources[key]; ok {
+					return Config{}, fmt.Errorf("read config: sources.%s 已移除", key)
+				}
 			}
 		}
 	}

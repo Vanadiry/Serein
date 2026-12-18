@@ -8,12 +8,70 @@ import (
 	"strings"
 )
 
+// ValidateDevDir 校验本地开发目录下的 _source.json 与 profile.json
+func ValidateDevDir(dir string, ruleValues map[string]map[string]string) ([]RuleIssue, error) {
+	if l := strings.ToLower(dir); strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://") {
+		return nil, fmt.Errorf("source_dev 只支持本地目录，不支持远端地址：%s", dir)
+	}
+	root, err := expandHome(dir)
+	if err != nil {
+		return nil, err
+	}
+	fi, err := os.Stat(root)
+	if err != nil {
+		return nil, fmt.Errorf("读取 %s 失败：%w", dir, err)
+	}
+	if !fi.IsDir() {
+		return nil, fmt.Errorf("%s 不是目录", dir)
+	}
+	issues := []RuleIssue{}
+	found := false
+	sourcePath := filepath.Join(root, sourceFileName)
+	if fileExists(sourcePath) {
+		found = true
+		got, err := ValidateDevSource(sourcePath, ruleValues)
+		if err != nil {
+			issues = append(issues, RuleIssue{Level: "error", Message: sourcePath + ": " + err.Error()})
+		} else {
+			for _, is := range got {
+				is.Message = sourcePath + ": " + is.Message
+				issues = append(issues, is)
+			}
+		}
+	}
+	profilePath := filepath.Join(root, "profile.json")
+	if fileExists(profilePath) {
+		found = true
+		got, err := validateDevProfile(profilePath)
+		if err != nil {
+			issues = append(issues, RuleIssue{Level: "error", Message: profilePath + ": " + err.Error()})
+		} else {
+			issues = append(issues, got...)
+		}
+	}
+	if !found {
+		return nil, fmt.Errorf("%s 下未找到 %s 或 profile.json", dir, sourceFileName)
+	}
+	return issues, nil
+}
+
+func validateDevProfile(path string) ([]RuleIssue, error) {
+	p, err := loadProfileFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if problem := profileIDProblem(p.ProfileID); problem != "" {
+		return []RuleIssue{{Level: "error", Message: path + ": " + problem}}, nil
+	}
+	return nil, nil
+}
+
 // ValidateDevSource 校验本地开发规则源
 func ValidateDevSource(path string, ruleValues map[string]map[string]string) ([]RuleIssue, error) {
 	// 只支持本地路径。远端 dev 源不会工作：规则子源地址用 filepath.Join 拼接
 	// 会把 "http://" 压成 "http:/"，请求发不出去。远端地址在这里直接拒绝，避免事后出现难懂的报错
 	if l := strings.ToLower(path); strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://") {
-		return nil, fmt.Errorf("rules_dev 只支持本地路径，不支持远端地址：%s", path)
+		return nil, fmt.Errorf("只支持本地路径，不支持远端地址：%s", path)
 	}
 	p, err := expandHome(path)
 	if err != nil {
