@@ -760,12 +760,27 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 	}
 	switch typ {
 	case "json", "xml":
-		arr, ok := pos.([]any)
-		if !ok {
-			add("应为数组")
-			return issues
+		switch p := pos.(type) {
+		case []any:
+			checkPositionRegex(p, add)
+		case map[string]any:
+			rawPath, ok := p["path"]
+			if !ok {
+				add("缺少 path")
+				return issues
+			}
+			path, ok := rawPath.([]any)
+			if !ok {
+				add("path 应为数组")
+				return issues
+			}
+			checkPositionRegex(path, add)
+			if rawTake, ok := p["take"]; ok {
+				validateTake(rawTake, add)
+			}
+		default:
+			add("应为数组或含 path 的表")
 		}
-		checkPositionRegex(arr, add)
 	case "regex":
 		switch p := pos.(type) {
 		case string:

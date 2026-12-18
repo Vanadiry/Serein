@@ -477,6 +477,26 @@ func TestValidateRejectsBadGitHubSlug(t *testing.T) {
 	}
 }
 
+func TestValidateJSONXMLTake(t *testing.T) {
+	for _, typ := range []string{"json", "xml"} {
+		valid := PlatConfig{
+			Type:      typ,
+			VPosition: map[string]any{"path": []any{"versions"}, "take": "max"},
+		}
+		if issues := validatePlatConfig("config", valid); len(issues) != 0 {
+			t.Errorf("%s 合法 path+take 不应报错: %+v", typ, issues)
+		}
+		missing := PlatConfig{Type: typ, VPosition: map[string]any{"take": "max"}}
+		if issues := validatePlatConfig("config", missing); !hasIssue(issues, "warn", "缺少 path") {
+			t.Errorf("%s 缺少 path 应报 warn: %+v", typ, issues)
+		}
+		badPath := PlatConfig{Type: typ, VPosition: map[string]any{"path": "versions"}}
+		if issues := validatePlatConfig("config", badPath); !hasIssue(issues, "warn", "path 应为数组") {
+			t.Errorf("%s 非法 path 应报 warn: %+v", typ, issues)
+		}
+	}
+}
+
 func TestValidateRegexTake(t *testing.T) {
 	valid := PlatConfig{
 		Type:      "regex",
