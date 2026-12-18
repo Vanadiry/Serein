@@ -107,7 +107,9 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
             .showLoading(title, "")
             .done(
                 cancelled ? "已终止，未发现问题" : "检查完成",
-                cancelled ? "warn" : "ok"
+                "ok",
+                undefined,
+                title
             );
         return;
     }

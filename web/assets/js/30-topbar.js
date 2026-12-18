@@ -132,7 +132,12 @@ async function checkRuleErrors(dev) {
                 );
             })
             .join("<br>");
-        ld.done(html, "err", 0, errs + " 个错误 / " + warns + " 个警告");
+        ld.done(
+            html,
+            errs > 0 ? "err" : "warn",
+            0,
+            errs + " 个错误 / " + warns + " 个警告"
+        );
     } catch (e) {
         ld.done(e.message || "请求失败", "err");
     }
