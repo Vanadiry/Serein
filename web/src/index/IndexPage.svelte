@@ -21,10 +21,12 @@
     });
 
     $effect(function () {
+        var isMulti = multiSelect;
+        var n = selectedTrackers.length;
+        var cur = currentTracker;
         var btn = document.getElementById("btn-tracker-check");
         if (!btn) return;
-        if (multiSelect) {
-            var n = selectedTrackers.length;
+        if (isMulti) {
             btn.style.display = "";
             btn.textContent = "检查已选定 (" + n + ")";
             btn.disabled = n === 0;
@@ -33,7 +35,7 @@
             btn.textContent = "检查当前 Tracker";
             btn.disabled = false;
             btn.classList.remove("opacity-50");
-            btn.style.display = currentTracker ? "" : "none";
+            btn.style.display = cur ? "" : "none";
         }
     });
 
@@ -489,19 +491,21 @@
                 </div>
             </div>
         {:else if currentTracker && detailLoaded && softwareList.length > 0}
-            <div id="software-list" class="flex flex-col gap-0">
-                {#each softwareList as d (d.app_id)}
-                    <SoftwareRow
-                        app={d}
-                        checked={checkResults[d.app_id]}
-                        onConfirm={confirmUpdate}
-                        onEdit={editVersion}
-                        onOpenLinks={(id, site) =>
-                            window.openLinksModal(id, site)}
-                        onRefresh={refreshApp}
-                    />
-                {/each}
-            </div>
+            {#key currentTracker}
+                <div id="software-list" class="flex flex-col gap-0">
+                    {#each softwareList as d (d.app_id)}
+                        <SoftwareRow
+                            app={d}
+                            checked={checkResults[d.app_id]}
+                            onConfirm={confirmUpdate}
+                            onEdit={editVersion}
+                            onOpenLinks={(id, site) =>
+                                window.openLinksModal(id, site)}
+                            onRefresh={refreshApp}
+                        />
+                    {/each}
+                </div>
+            {/key}
         {:else if currentTracker && detailLoaded && softwareList.length === 0}
             <div
                 id="placeholder"
