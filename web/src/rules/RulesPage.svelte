@@ -277,27 +277,29 @@
 
     <main class="flex-1 min-w-0">
         {#if !currentSource}
-            <div
-                id="welcome-view"
-                class="text-sub text-sm max-w-[600px] pt-[25vh] pl-2"
-            >
-                <h2 class="text-lg font-semibold text-text mb-3">规则</h2>
-                <p class="mb-2">在左侧选择一个规则源，查看其中的规则。</p>
-                <p class="mb-8">
-                    若是你第一次启动，请点击右上角的“拉取规则”来拉取内置的规则表。
-                </p>
-                <h2 class="text-lg font-semibold text-text mb-3">
-                    修改 Tracker
-                </h2>
-                <p class="mb-2">
-                    每条规则可勾选平台后，点“追踪”来加入默认 Tracker；<br
-                    />或点“复制”来复制一段 [[tracker]] 片段，自行粘贴到 Tracker
-                    文件。
-                </p>
-                <p>
-                    更推荐按 Tracker
-                    格式手动编写与管理，这样便于管理，也拥有更高的自定义程度。
-                </p>
+            <div class="flex min-h-[calc(100vh-97px)] items-center">
+                <div
+                    id="welcome-view"
+                    class="text-sub text-sm max-w-[600px] w-full pl-2"
+                >
+                    <h2 class="text-lg font-semibold text-text mb-3">规则</h2>
+                    <p class="mb-2">在左侧选择一个规则源，查看其中的规则。</p>
+                    <p class="mb-8">
+                        若是你第一次启动，请点击右上角的“拉取规则”来拉取内置的规则表。
+                    </p>
+                    <h2 class="text-lg font-semibold text-text mb-3">
+                        修改 Tracker
+                    </h2>
+                    <p class="mb-2">
+                        每条规则可勾选平台后，点“追踪”来加入默认 Tracker；<br
+                        />或点“复制”来复制一段 [[tracker]] 片段，自行粘贴到
+                        Tracker 文件。
+                    </p>
+                    <p>
+                        更推荐按 Tracker
+                        格式手动编写与管理，这样便于管理，也拥有更高的自定义程度。
+                    </p>
+                </div>
             </div>
         {:else}
             <div id="card-view">

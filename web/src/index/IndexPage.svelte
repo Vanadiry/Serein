@@ -474,25 +474,32 @@
 
     <main class="flex-1 min-w-0">
         {#if multiSelect}
-            <div
-                id="multi-view"
-                class="text-sub text-sm max-w-[600px] pt-[25vh] pl-2"
-            >
-                <h2 class="text-lg font-semibold text-text mb-3">多选模式</h2>
-                <p class="mb-4">
-                    点击左侧 Tracker
-                    进行选择，再点取消；顶栏“检查已选定”执行检查。
-                </p>
-                <div id="multi-list" class="flex flex-col gap-1 max-w-[320px]">
-                    {#if selectedTrackers.length === 0}
-                        <div class="text-sub">尚未选择任何 Tracker</div>
-                    {:else}
-                        <ul class="list-disc pl-5 space-y-0.5">
-                            {#each selectedTrackers as id (id)}
-                                <li>{trackerName(id)}</li>
-                            {/each}
-                        </ul>
-                    {/if}
+            <div class="flex min-h-[calc(100vh-97px)] items-center">
+                <div
+                    id="multi-view"
+                    class="text-sub text-sm max-w-[600px] w-full pl-2"
+                >
+                    <h2 class="text-lg font-semibold text-text mb-3">
+                        多选模式
+                    </h2>
+                    <p class="mb-4">
+                        点击左侧 Tracker
+                        进行选择，再点取消；顶栏“检查已选定”执行检查。
+                    </p>
+                    <div
+                        id="multi-list"
+                        class="flex flex-col gap-1 max-w-[320px]"
+                    >
+                        {#if selectedTrackers.length === 0}
+                            <div class="text-sub">尚未选择任何 Tracker</div>
+                        {:else}
+                            <ul class="list-disc pl-5 space-y-0.5">
+                                {#each selectedTrackers as id (id)}
+                                    <li>{trackerName(id)}</li>
+                                {/each}
+                            </ul>
+                        {/if}
+                    </div>
                 </div>
             </div>
         {:else if currentTracker && detailLoaded && softwareList.length > 0}
@@ -512,79 +519,86 @@
                 </div>
             {/key}
         {:else if currentTracker && detailLoaded && softwareList.length === 0}
-            <div
-                id="placeholder"
-                class="text-sub text-sm max-w-[600px] pt-[25vh] pl-2"
-            >
-                <h2 class="text-lg font-semibold text-text mb-3">
-                    空的 Tracker
-                </h2>
-                <p class="mb-2">
-                    这个 Tracker 尚未添加任何软件。前往<a
-                        href="/rules"
-                        class="text-accent hover:underline"
-                    >
-                        规则页
-                    </a>搜索并添加软件。
-                </p>
+            <div class="flex min-h-[calc(100vh-97px)] items-center">
+                <div
+                    id="placeholder"
+                    class="text-sub text-sm max-w-[600px] w-full pl-2"
+                >
+                    <h2 class="text-lg font-semibold text-text mb-3">
+                        空的 Tracker
+                    </h2>
+                    <p class="mb-2">
+                        这个 Tracker 尚未添加任何软件。前往<a
+                            href="/rules"
+                            class="text-accent hover:underline"
+                        >
+                            规则页
+                        </a>搜索并添加软件。
+                    </p>
+                </div>
             </div>
         {:else}
-            <div
-                id="placeholder"
-                class="text-sub text-sm max-w-[600px] pt-[25vh] pl-2"
-            >
-                <h2 class="text-lg font-semibold text-text mb-3">
-                    欢迎使用 Serein
-                </h2>
-                <p class="mb-2">
-                    在左侧栏选择一个 Tracker 来查看对应列表中追踪的软件。
-                </p>
-                <p class="mb-2">按 / 或顶栏“搜索”，可全局搜索应用与规则。</p>
-                <p class="mb-8">
-                    若是你第一次启动，请前往<a
-                        href="/rules"
-                        class="text-accent hover:underline"
-                    >
-                        规则页
-                    </a>，点击右上角的“拉取规则”来拉取内置的规则表。
-                </p>
-                <h2 class="text-lg font-semibold text-text mb-3">下载器</h2>
-                <p id="downloader-info" class="mb-8 text-sub text-sm">
-                    当前使用：{typeof window.SEREIN_DOWNLOADER !== "undefined"
-                        ? window.SEREIN_DOWNLOADER
-                        : "无"}
-                </p>
-                <h2 class="text-lg font-semibold text-text mb-3">关于</h2>
-                <p class="mb-2">
-                    Serein 在{" "}
-                    <a
-                        href="https://github.com/Vanadiry/Serein/"
-                        onclick={(e) => {
-                            e.preventDefault();
-                            window.openExternalUrl(
-                                "https://github.com/Vanadiry/Serein/"
-                            );
-                        }}
-                        class="text-accent hover:underline"
-                    >
-                        GitHub
-                    </a>{" "}
-                    开源。前后端分离，你可以在 GitHub 项目中查看 API 文档。
-                </p>
-                <p>
-                    规则表也依赖社区贡献，内置的规则源项目：<a
-                        href="https://github.com/Vanadiry/SereinRulesList/"
-                        onclick={(e) => {
-                            e.preventDefault();
-                            window.openExternalUrl(
-                                "https://github.com/Vanadiry/SereinRulesList/"
-                            );
-                        }}
-                        class="text-accent hover:underline"
-                    >
-                        SereinRulesList
-                    </a>。
-                </p>
+            <div class="flex min-h-[calc(100vh-97px)] items-center">
+                <div
+                    id="placeholder"
+                    class="text-sub text-sm max-w-[600px] w-full pl-2"
+                >
+                    <h2 class="text-lg font-semibold text-text mb-3">
+                        欢迎使用 Serein
+                    </h2>
+                    <p class="mb-2">
+                        在左侧栏选择一个 Tracker 来查看对应列表中追踪的软件。
+                    </p>
+                    <p class="mb-2">
+                        按 / 或顶栏“搜索”，可全局搜索应用与规则。
+                    </p>
+                    <p class="mb-8">
+                        若是你第一次启动，请前往<a
+                            href="/rules"
+                            class="text-accent hover:underline"
+                        >
+                            规则页
+                        </a>，点击右上角的“拉取规则”来拉取内置的规则表。
+                    </p>
+                    <h2 class="text-lg font-semibold text-text mb-3">下载器</h2>
+                    <p id="downloader-info" class="mb-8 text-sub text-sm">
+                        当前使用：{typeof window.SEREIN_DOWNLOADER !==
+                        "undefined"
+                            ? window.SEREIN_DOWNLOADER
+                            : "无"}
+                    </p>
+                    <h2 class="text-lg font-semibold text-text mb-3">关于</h2>
+                    <p class="mb-2">
+                        Serein 在{" "}
+                        <a
+                            href="https://github.com/Vanadiry/Serein/"
+                            onclick={(e) => {
+                                e.preventDefault();
+                                window.openExternalUrl(
+                                    "https://github.com/Vanadiry/Serein/"
+                                );
+                            }}
+                            class="text-accent hover:underline"
+                        >
+                            GitHub
+                        </a>{" "}
+                        开源。前后端分离，你可以在 GitHub 项目中查看 API 文档。
+                    </p>
+                    <p>
+                        规则表也依赖社区贡献，内置的规则源项目：<a
+                            href="https://github.com/Vanadiry/SereinRulesList/"
+                            onclick={(e) => {
+                                e.preventDefault();
+                                window.openExternalUrl(
+                                    "https://github.com/Vanadiry/SereinRulesList/"
+                                );
+                            }}
+                            class="text-accent hover:underline"
+                        >
+                            SereinRulesList
+                        </a>。
+                    </p>
+                </div>
             </div>
         {/if}
     </main>
