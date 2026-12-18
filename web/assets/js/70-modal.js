@@ -93,10 +93,15 @@ function showModal(html, wide, opts) {
             first.focus();
         }
     });
-    const size = wide
-        ? "min-w-[500px] max-w-[800px]"
-        : "min-w-[500px] max-w-[520px]";
-    el.innerHTML = `<div class="bg-surface-alt border border-bord rounded-card p-4 ${size} shadow-overlay transition-all duration-200 max-h-[85vh] overflow-y-auto" style="opacity:0;transform:scale(.95)">${html}</div>`;
+    const size = opts.fill
+        ? "w-[800px] max-w-[calc(100vw-32px)] h-[85vh]"
+        : wide
+          ? "min-w-[500px] max-w-[800px]"
+          : "min-w-[500px] max-w-[520px]";
+    const cardCls = opts.fill
+        ? "flex flex-col overflow-hidden"
+        : "max-h-[85vh] overflow-y-auto";
+    el.innerHTML = `<div class="bg-surface-alt border border-bord rounded-card p-4 ${size} ${cardCls} shadow-overlay transition-all duration-200" style="opacity:0;transform:scale(.95)">${html}</div>`;
     document.body.appendChild(el);
     lockScroll();
     requestAnimationFrame(function () {
