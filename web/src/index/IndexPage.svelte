@@ -460,7 +460,9 @@
     });
 </script>
 
-<div class="max-w-[1200px] mx-auto p-6 flex gap-6 min-h-[calc(100vh-49px)]">
+<div
+    class="max-w-[1200px] mx-auto px-6 pt-6 flex gap-6 min-h-[calc(100vh-49px)]"
+>
     <TrackerSidebar
         {trackers}
         {currentTracker}
@@ -472,7 +474,7 @@
         onNewTracker={showNewTrackerModal}
     />
 
-    <main class="flex-1 min-w-0">
+    <main class="flex-1 min-w-0 pb-6">
         {#if multiSelect}
             <div class="flex min-h-[calc(100vh-97px)] items-center">
                 <div

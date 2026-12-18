@@ -245,15 +245,17 @@
     });
 </script>
 
-<div class="max-w-[1200px] mx-auto p-6 flex gap-6 min-h-[calc(100vh-49px)]">
+<div
+    class="max-w-[1200px] mx-auto px-6 pt-6 flex gap-6 min-h-[calc(100vh-49px)]"
+>
     <aside class="w-[200px] shrink-0 pr-4 border-r border-bord-mid">
-        <div class="sticky top-[72px] flex flex-col max-h-[calc(100vh-96px)]">
+        <div class="sticky top-[73px] flex flex-col max-h-[calc(100vh-73px)]">
             <div
                 class="shrink-0 text-sm text-sub font-semibold pb-2 mb-2 border-b border-bord-mid"
             >
                 规则源
             </div>
-            <div class="flex-1 min-h-0 overflow-y-auto scrollbar-hidden">
+            <div class="flex-1 min-h-0 overflow-y-auto scrollbar-hidden pb-6">
                 <nav id="source-nav" class="flex flex-col gap-0.5">
                     {#each sources as s (s.source_id)}
                         <button
@@ -275,7 +277,7 @@
         </div>
     </aside>
 
-    <main class="flex-1 min-w-0">
+    <main class="flex-1 min-w-0 pb-6">
         {#if !currentSource}
             <div class="flex min-h-[calc(100vh-97px)] items-center">
                 <div

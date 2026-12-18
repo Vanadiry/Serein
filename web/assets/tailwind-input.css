@@ -277,7 +277,7 @@ main > div:not(.hidden) {
 .toast-region {
     position: fixed;
     right: calc(16px + var(--safe-right, 0px));
-    bottom: calc(16px + var(--safe-bottom, 0px));
+    bottom: var(--safe-bottom, 0px);
     z-index: 200;
     display: flex;
     flex-direction: column;
@@ -287,11 +287,11 @@ main > div:not(.hidden) {
         100vw - 32px - var(--safe-left, 0px) - var(--safe-right, 0px)
     );
     max-height: calc(
-        100vh - 16px - var(--topbar-h, 49px) - var(--safe-top, 0px) -
+        100vh - var(--topbar-h, 49px) - var(--safe-top, 0px) -
             var(--safe-bottom, 0px)
     );
     max-height: calc(
-        100dvh - 16px - var(--topbar-h, 49px) - var(--safe-top, 0px) -
+        100dvh - var(--topbar-h, 49px) - var(--safe-top, 0px) -
             var(--safe-bottom, 0px)
     );
     overflow-y: auto;
@@ -313,6 +313,7 @@ main > div:not(.hidden) {
     align-items: flex-end;
     gap: 12px;
     max-width: 100%;
+    padding-bottom: 16px;
     flex-shrink: 0;
 }
 .toast-stack > * {

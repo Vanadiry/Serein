@@ -78,10 +78,11 @@ function _refreshToastLayout(toastEl) {
         if (toastEl && region.scrollHeight > region.clientHeight + 1) {
             var top = stack.offsetTop + toastEl.offsetTop;
             var bottom = top + toastEl.offsetHeight;
+            var pad = parseFloat(getComputedStyle(stack).paddingBottom) || 0;
             var viewTop = region.scrollTop;
             var viewBottom = viewTop + region.clientHeight;
-            if (bottom > viewBottom) {
-                region.scrollTop = bottom - region.clientHeight;
+            if (bottom + pad > viewBottom) {
+                region.scrollTop = bottom + pad - region.clientHeight;
             } else if (top < viewTop) {
                 region.scrollTop = top;
             }

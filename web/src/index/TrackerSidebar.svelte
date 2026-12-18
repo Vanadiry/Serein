@@ -25,7 +25,7 @@
 </script>
 
 <aside class="w-[200px] shrink-0 pr-4 border-r border-bord-mid">
-    <div class="sticky top-[72px] flex flex-col max-h-[calc(100vh-96px)]">
+    <div class="sticky top-[73px] flex flex-col max-h-[calc(100vh-73px)]">
         <div
             class="shrink-0 flex items-center justify-between gap-2 pb-2 mb-2 border-b border-bord-mid"
         >
@@ -41,7 +41,7 @@
                 多选
             </button>
         </div>
-        <div class="flex-1 min-h-0 overflow-y-auto scrollbar-hidden">
+        <div class="flex-1 min-h-0 overflow-y-auto scrollbar-hidden pb-6">
             <nav id="tracker-nav" class="flex flex-col gap-0.5">
                 {#each trackers as t (t.id)}
                     <div
