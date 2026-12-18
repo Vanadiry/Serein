@@ -12,7 +12,8 @@ function confirmDialog(msg, cb, opts) {
         ? "bg-err hover:opacity-90"
         : "bg-accent hover:opacity-90";
     var el = showModal(
-        title +
+        '<div class="px-2">' +
+            title +
             '<p class="text-sm mb-4 leading-relaxed">' +
             escapeHtml(msg) +
             "</p>" +
@@ -23,6 +24,7 @@ function confirmDialog(msg, cb, opts) {
             '">' +
             escapeHtml(okText) +
             "</button>" +
+            "</div>" +
             "</div>"
     );
     var confirmBtn = el.querySelector("#btn-confirm-exec");

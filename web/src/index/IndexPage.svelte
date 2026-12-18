@@ -301,11 +301,13 @@
 
     function showNewTrackerModal() {
         var modal = window.showModal(`
-      <div class="text-base font-bold mb-4">新建 Tracker</div>
-      <input id="new-tracker-name" class="input w-full mb-3" placeholder="Tracker 名称">
-      <div class="flex gap-2">
-        <button onclick="closeModal(this.closest('.fixed'))" class="flex-1 px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">取消</button>
-        <button id="btn-create-tracker" class="flex-1 px-4 py-2 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default">创建</button>
+      <div class="px-2">
+        <div class="text-base font-bold mb-4">新建 Tracker</div>
+        <input id="new-tracker-name" class="input w-full mb-3" placeholder="Tracker 名称">
+        <div class="flex gap-2">
+          <button onclick="closeModal(this.closest('.fixed'))" class="flex-1 px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">取消</button>
+          <button id="btn-create-tracker" class="flex-1 px-4 py-2 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default">创建</button>
+        </div>
       </div>`);
         var createBtn = modal.querySelector("#btn-create-tracker");
         createBtn.onclick = async function () {
@@ -383,7 +385,7 @@
         }
         var modal = window.showModal(
             '<div class="flex flex-col max-h-[72vh]">' +
-                '<div class="flex items-center justify-between gap-4 pb-2.5 mb-2.5 border-b border-bord-light shrink-0">' +
+                '<div class="flex items-center justify-between gap-4 pl-2 pb-2.5 mb-2.5 border-b border-bord-light shrink-0">' +
                 '<div class="min-w-0">' +
                 '<div class="text-base font-bold">编辑版本</div>' +
                 '<div class="text-xs text-sub truncate mt-0.5">' +
@@ -392,10 +394,10 @@
                 "</div>" +
                 '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="w-7 h-7 shrink-0 flex items-center justify-center rounded-control border border-bord-mid bg-transparent text-sub text-lg leading-none cursor-pointer hover:bg-active hover:text-text">&times;</button>' +
                 "</div>" +
-                '<div id="edit-platforms" class="flex flex-col gap-2 overflow-y-auto min-h-0 -mr-2 pr-2">' +
+                '<div id="edit-platforms" class="flex flex-col gap-2 overflow-y-auto min-h-0 px-2">' +
                 rows +
                 "</div>" +
-                '<div class="flex justify-end gap-2 pt-3 mt-3 border-t border-bord-light shrink-0">' +
+                '<div class="flex justify-end gap-2 px-2 pt-3 mt-3 border-t border-bord-light shrink-0">' +
                 '<button onclick="closeModal(this.closest(\'.fixed\'))" class="px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">取消</button>' +
                 '<button id="btn-save-version" class="px-4 py-2 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">保存</button>' +
                 "</div>" +
