@@ -17,6 +17,14 @@ function unlockScroll() {
 
 // 进度弹窗（全屏遮罩，不可关闭）
 
+function formatElapsed(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    if (sec < 60) return sec + "s";
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
+}
+
 function showProgressModal(title, cancel) {
     var prevFocus = document.activeElement;
     var overlay = document.createElement("div");
@@ -42,8 +50,8 @@ function showProgressModal(title, cancel) {
         "</div>" +
         '<div id="prog-active-wrap" class="hidden w-full mt-4">' +
         '<div class="flex items-center justify-between text-xs text-sub mb-2">' +
-        "<span>正在执行</span>" +
         '<span id="prog-active-count"></span>' +
+        '<span id="prog-elapsed"></span>' +
         "</div>" +
         '<div id="prog-active" class="flex flex-col gap-1.5 max-h-[38vh] overflow-y-auto text-left"></div>' +
         "</div>" +
@@ -135,6 +143,18 @@ function showProgressModal(title, cancel) {
     }
 
     var closed = false;
+    var activeItems = [];
+    function applyActiveTimes(times) {
+        var listEl = card.querySelector("#prog-active");
+        if (!listEl) return;
+        var rows = listEl.children;
+        for (var i = 0; i < rows.length && i < activeItems.length; i++) {
+            var el = rows[i].querySelector("[data-prog-time]");
+            if (!el) continue;
+            var sec = times ? times[activeItems[i]] : undefined;
+            el.textContent = sec === undefined || sec === null ? "" : sec + "s";
+        }
+    }
     function close() {
         if (closed) return;
         closed = true;
@@ -170,9 +190,10 @@ function showProgressModal(title, cancel) {
             if (cancelling || closed) return;
             card.querySelector("#prog-status").textContent = text || "";
         },
-        setActive: function (items) {
+        setActive: function (items, times) {
             if (cancelling || closed) return;
             var list = Array.isArray(items) ? items : [];
+            activeItems = list;
             var wrap = card.querySelector("#prog-active-wrap");
             var count = card.querySelector("#prog-active-count");
             var listEl = card.querySelector("#prog-active");
@@ -180,7 +201,7 @@ function showProgressModal(title, cancel) {
             if (!wrap || !listEl || !count || !statusEl) return;
             statusEl.classList.add("hidden");
             wrap.classList.remove("hidden");
-            count.textContent = list.length ? list.length + " 个" : "";
+            count.textContent = "正在执行 " + list.length + " 个任务";
             if (!list.length) {
                 listEl.innerHTML =
                     '<div class="text-xs text-sub">正在收尾...</div>';
@@ -189,14 +210,27 @@ function showProgressModal(title, cancel) {
             listEl.innerHTML = list
                 .map(function (item) {
                     return (
-                        '<div class="truncate text-sm text-text" title="' +
+                        '<div class="flex items-center justify-between gap-3 min-w-0 text-sm text-text">' +
+                        '<span class="truncate" title="' +
                         escapeAttr(item) +
                         '">' +
                         escapeHtml(item) +
+                        "</span>" +
+                        '<span class="shrink-0 text-xs text-sub" data-prog-time></span>' +
                         "</div>"
                     );
                 })
                 .join("");
+            applyActiveTimes(times);
+        },
+        setActiveTimes: function (times) {
+            if (cancelling || closed) return;
+            applyActiveTimes(times);
+        },
+        setElapsed: function (seconds) {
+            if (cancelling || closed) return;
+            var el = card.querySelector("#prog-elapsed");
+            if (el) el.textContent = "已用 " + formatElapsed(seconds);
         },
         close: close
     };
@@ -227,19 +261,46 @@ async function asyncCheck(apiPath, body, onDone) {
     );
     var settled = false;
     var reconnects = 0;
+    var startedAt = Date.now();
+    var activeStarted = new Map();
+    var lastActive = [];
     var pendingActive = [];
     var activeRaf = 0;
+    var elapsedTimer = setInterval(function () {
+        if (settled) return;
+        var now = Date.now();
+        pm.setElapsed(Math.floor((now - startedAt) / 1000));
+        if (lastActive.length) {
+            pm.setActiveTimes(buildActiveTimes(now));
+        }
+    }, 1000);
     var evt = new EventSource(API + "/api/progress/" + taskId);
+
+    function buildActiveTimes(now) {
+        var times = {};
+        for (var i = 0; i < lastActive.length; i++) {
+            var item = lastActive[i];
+            var st = activeStarted.has(item) ? activeStarted.get(item) : now;
+            times[item] = Math.floor((now - st) / 1000);
+        }
+        return times;
+    }
+
+    pm.setElapsed(0);
 
     function flushActive() {
         activeRaf = 0;
         if (settled) return;
-        pm.setActive(pendingActive);
+        pm.setActive(pendingActive, buildActiveTimes(Date.now()));
     }
 
     function finish(d, lost) {
         if (settled) return;
         settled = true;
+        if (elapsedTimer) {
+            clearInterval(elapsedTimer);
+            elapsedTimer = null;
+        }
         if (activeRaf) {
             cancelAnimationFrame(activeRaf);
             activeRaf = 0;
@@ -264,7 +325,19 @@ async function asyncCheck(apiPath, body, onDone) {
             return;
         }
         if (d.step === "active") {
-            pendingActive = Array.isArray(d.items) ? d.items : [];
+            var items = Array.isArray(d.items) ? d.items : [];
+            var now = Date.now();
+            var nextStart = new Map();
+            for (var i = 0; i < items.length; i++) {
+                var item = items[i];
+                nextStart.set(
+                    item,
+                    activeStarted.has(item) ? activeStarted.get(item) : now
+                );
+            }
+            activeStarted = nextStart;
+            lastActive = items;
+            pendingActive = items;
             if (!activeRaf) activeRaf = requestAnimationFrame(flushActive);
             return;
         }
