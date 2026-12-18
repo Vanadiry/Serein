@@ -112,13 +112,45 @@ def cmd_dev():
 
 
 def cmd_sdev():
-    """Build frontend + Server binary, then run"""
+    """Build frontend + Server binary, watch frontend, then run"""
     build_frontend()
     go_out = ROOT / "build" / "serein_dev"
     go_out.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["go", "build", "-o", str(go_out), "."], cwd=ROOT, check=True)
     print(f"OK. {go_out}")
-    subprocess.run([str(go_out)], cwd=ROOT)
+
+    watchers = [
+        subprocess.Popen(["pnpm", "vite", "build", "--watch"], cwd=ROOT),
+        subprocess.Popen(
+            [
+                "pnpm",
+                "tailwindcss",
+                "-i",
+                "assets/tailwind-input.css",
+                "-o",
+                "../web-dist/assets/style.css",
+                "--cwd",
+                "web",
+                "--watch",
+            ],
+            cwd=ROOT,
+        ),
+    ]
+    print("WATCH. Vite 和 Tailwind 已启动，修改前端后刷新页面")
+
+    env = {**os.environ, "SEREIN_DEV": "1"}
+    try:
+        subprocess.run([str(go_out)], cwd=ROOT, env=env)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for watcher in watchers:
+            watcher.terminate()
+        for watcher in watchers:
+            try:
+                watcher.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                watcher.kill()
 
 
 COMMANDS = {

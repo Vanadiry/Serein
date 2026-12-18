@@ -35,10 +35,17 @@ func sereinHome() string {
 }
 
 func startServer(home string, openBrowser bool) {
-	webFS, err := fs.Sub(webFiles, "web-dist")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Serein: %v\n", err)
-		os.Exit(1)
+	var webFS fs.FS
+	if os.Getenv("SEREIN_DEV") == "1" {
+		// 开发模式从 web-dist 目录读取前端，避免每次修改都重新编译 Go
+		webFS = os.DirFS("web-dist")
+	} else {
+		sub, err := fs.Sub(webFiles, "web-dist")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Serein: %v\n", err)
+			os.Exit(1)
+		}
+		webFS = sub
 	}
 	s, err := server.New(home, webFS)
 	if err != nil {
