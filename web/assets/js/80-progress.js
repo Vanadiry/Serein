@@ -40,6 +40,13 @@ function showProgressModal(title, cancel) {
         '<div class="w-full bg-[rgba(128,128,128,.2)] rounded-pill h-2 overflow-hidden">' +
         '<div id="prog-bar" class="bg-accent h-full rounded-pill transition-all duration-300" style="width:0%"></div>' +
         "</div>" +
+        '<div id="prog-active-wrap" class="hidden w-full mt-4">' +
+        '<div class="flex items-center justify-between text-xs text-sub mb-2">' +
+        "<span>正在执行</span>" +
+        '<span id="prog-active-count"></span>' +
+        "</div>" +
+        '<div id="prog-active" class="flex flex-col gap-1.5 max-h-[38vh] overflow-y-auto text-left"></div>' +
+        "</div>" +
         '<button id="prog-cancel" class="mt-5 h-10 px-5 rounded-control border border-[rgba(220,38,38,.45)] bg-transparent text-[#dc2626] text-sm cursor-pointer hover:bg-[rgba(220,38,38,.1)]">终止</button>';
     overlay.appendChild(card);
     document.body.appendChild(overlay);
@@ -100,6 +107,8 @@ function showProgressModal(title, cancel) {
             card.querySelector("#prog-title").textContent =
                 title + " - 正在终止...";
             card.querySelector("#prog-status").textContent = "";
+            var activeWrap = card.querySelector("#prog-active-wrap");
+            if (activeWrap) activeWrap.classList.add("hidden");
             card.querySelector("#prog-cancel").remove();
             // 被移除的按钮会把焦点丢到 body，拉回卡片，Tab 循环才不会断
             card.focus({ preventScroll: true });
@@ -110,6 +119,8 @@ function showProgressModal(title, cancel) {
                 var status = card.querySelector("#prog-status");
                 if (status)
                     status.textContent = "终止请求无响应，任务可能仍在后台运行";
+                var activeWrap = card.querySelector("#prog-active-wrap");
+                if (activeWrap) activeWrap.classList.add("hidden");
                 var actions = document.createElement("div");
                 actions.className = "mt-3 flex justify-center";
                 var btn = document.createElement("button");
@@ -156,8 +167,39 @@ function showProgressModal(title, cancel) {
             card.querySelector("#prog-bar").style.width = pct + "%";
         },
         setStatus: function (text) {
-            if (cancelling) return;
+            if (cancelling || closed) return;
             card.querySelector("#prog-status").textContent = text || "";
+        },
+        setActive: function (items) {
+            if (cancelling || closed) return;
+            var list = Array.isArray(items) ? items : [];
+            var wrap = card.querySelector("#prog-active-wrap");
+            var count = card.querySelector("#prog-active-count");
+            var listEl = card.querySelector("#prog-active");
+            var statusEl = card.querySelector("#prog-status");
+            if (!wrap || !listEl || !count || !statusEl) return;
+            statusEl.classList.add("hidden");
+            wrap.classList.remove("hidden");
+            count.textContent = list.length ? list.length + " 个" : "";
+            if (!list.length) {
+                listEl.innerHTML =
+                    '<div class="text-xs text-sub">正在收尾...</div>';
+                return;
+            }
+            listEl.innerHTML = list
+                .map(function (item) {
+                    var text = escapeHtml(item);
+                    return (
+                        '<div class="flex items-center gap-2 min-w-0 text-sm text-text">' +
+                        '<span class="prog-active-dot shrink-0"></span>' +
+                        '<span class="truncate" title="' +
+                        escapeAttr(item) +
+                        '">' +
+                        text +
+                        "</span></div>"
+                    );
+                })
+                .join("");
         },
         close: close
     };
@@ -188,11 +230,23 @@ async function asyncCheck(apiPath, body, onDone) {
     );
     var settled = false;
     var reconnects = 0;
+    var pendingActive = [];
+    var activeRaf = 0;
     var evt = new EventSource(API + "/api/progress/" + taskId);
+
+    function flushActive() {
+        activeRaf = 0;
+        if (settled) return;
+        pm.setActive(pendingActive);
+    }
 
     function finish(d, lost) {
         if (settled) return;
         settled = true;
+        if (activeRaf) {
+            cancelAnimationFrame(activeRaf);
+            activeRaf = 0;
+        }
         evt.close();
         pm.close();
         // 终止提示统一由 showCheckDone 展示，这里不再额外弹一个
@@ -210,6 +264,11 @@ async function asyncCheck(apiPath, body, onDone) {
         }
         if (d.step === "done") {
             finish(d);
+            return;
+        }
+        if (d.step === "active") {
+            pendingActive = Array.isArray(d.items) ? d.items : [];
+            if (!activeRaf) activeRaf = requestAnimationFrame(flushActive);
             return;
         }
         if (d.step === "app") {
