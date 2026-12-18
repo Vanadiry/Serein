@@ -215,7 +215,7 @@
                         if (t.count > 0) {
                             badge =
                                 t.checked && t.updated > 0
-                                    ? `<span onclick="event.stopPropagation(); jumpToTrackerUpdate(this.dataset.id)" data-id="${escapeAttr(t.id)}" class="shrink-0 text-xs text-warn cursor-pointer hover:underline" ${tipAttr("查看第一个未确认更新")}>(${t.updated}/${t.count})</span>`
+                                    ? `<span onclick="event.stopPropagation(); jumpToTrackerUpdate(this.dataset.id)" data-id="${escapeAttr(t.id)}" class="shrink-0 text-xs text-warn cursor-pointer hover:underline">(${t.updated}/${t.count})</span>`
                                     : `<span class="shrink-0 text-xs text-sub">(${t.count})</span>`;
                         }
                         return `<button onclick="selectTracker(this.dataset.id)" data-id="${escapeAttr(t.id)}" class="text-left flex items-center justify-between gap-2 px-3 py-2 text-sm rounded-r-chip transition-colors ${active}"><span class="flex-1 min-w-0 truncate">${escapeHtml(t.display_name || t.id)}</span>${badge}</button>`;
