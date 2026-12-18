@@ -20,10 +20,6 @@
 Serein 提供 Desktop 和 Server 两种运行方式。  
 二者功能和行为完全一样。Desktop 版本可以作为桌面应用，Server 使用浏览器展示前端。
 
-> [!IMPORTANT]
-> 目前还有一些增强功能没有完成，但临近期末，我没有太多时间维护。  
-> Serein 现有功能已较为完善，除非出现严重 Bug，否则将于 2027 年 1 月中旬恢复维护。
-
 ### Serein Desktop
 
 只需要下载对应平台的安装包，安装后即可运行。
@@ -34,7 +30,7 @@ Serein 提供 Desktop 和 Server 两种运行方式。
 对于 Windows，首次打开安装程序或 Server 程序时会弹出 Defender 蓝窗口，这是因为我也没钱买微软的证书...  
 只需要点击“更多信息”，然后点击“仍要运行”即可。
 
-Linux 请使用 Server~~，因为我懒了QvQ，对不起呜呜。~~
+Linux 请使用 Server 或自行编译，因为发行版和包管理器过多，我未能逐一测试。
 
 ### Serein Server
 
