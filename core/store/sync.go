@@ -532,22 +532,25 @@ func syncLeaves(ctx context.Context, rulesDir, home string, root *sourceNode, le
 		return false
 	}
 	defer lock.Release()
-	updated, commitFailures := commitLeaves(rulesDir, leaves, contents, leafFailed)
+	updated, removedFiles, commitFailures := commitLeaves(rulesDir, leaves, contents, leafFailed)
 	st.updated += updated
 	st.failures = append(st.failures, commitFailures...)
 	st.failed += len(commitFailures)
 	// 不变量 C 加门禁 1：本轮有任何规则子源没抓成功，就无法区分“上游删掉了它”与“这次没抓到”
 	// 此时一律不动目录，误删的代价远大于留下一个陈旧目录
 	if walkFailed {
+		emitRemovalSummary(removedFiles, nil)
 		if root != nil {
 			log.LogfWarn("[sync] %s 有规则子源未抓取成功，跳过孤立规则子源清理", root.destRel)
 		}
 		return updated > 0
 	}
 	p.SendMap(map[string]any{"step": "write", "name": fmt.Sprintf("正在写入 %d 个源", len(leaves))})
+	var removedDirs []string
 	if root != nil {
-		pruneOrphanSubSources(rulesDir, root)
+		removedDirs = pruneOrphanSubSources(rulesDir, root)
 	}
+	emitRemovalSummary(removedFiles, removedDirs)
 	return updated > 0
 }
 
@@ -676,8 +679,9 @@ func downloadLeaves(ctx context.Context, rulesDir string, leaves []leafSrc, conc
 // 下次同步据此跳过，该规则文件永久缺失。放在两步之后则退化成“标记未推进”，可自愈
 // 任一文件写失败即放弃本源剩余步骤：目标目录可能已写入部分新内容，但标记不推进
 // 下次同步会重做本源。不返回“整树换入”那种“旧内容原样保留”的更强保证。原地写拿不到那个保证，代价是崩溃后需要一次重拉而非零成本回滚
-func commitLeaves(rulesDir string, leaves []leafSrc, contents []map[string][]byte, leafFailed []bool) (int, []syncFailure) {
+func commitLeaves(rulesDir string, leaves []leafSrc, contents []map[string][]byte, leafFailed []bool) (int, []string, []syncFailure) {
 	updated := 0
+	var removed []string
 	var failures []syncFailure
 	for i := range leaves {
 		if leafFailed[i] {
@@ -685,32 +689,40 @@ func commitLeaves(rulesDir string, leaves []leafSrc, contents []map[string][]byt
 		}
 		l := leaves[i]
 		dest := filepath.Join(rulesDir, l.destDir)
-		if err := commitLeafInPlace(dest, contents[i], l.files, l.rawBody); err != nil {
+		leafRemoved, err := commitLeafInPlaceTracked(dest, contents[i], l.files, l.rawBody)
+		if err != nil {
 			events.Emit("error", "[sync]", fmt.Sprintf("提交 %s 失败：%v", l.id, err))
 			log.LogfWarn("[sync] 提交 %s 失败: %v", l.id, err)
 			failures = append(failures, syncFailure{Source: l.id, Error: err.Error()})
 			continue
 		}
 		updated++
+		removed = append(removed, leafRemoved...)
 	}
-	return updated, failures
+	return updated, removed, failures
 }
 
 func commitLeafInPlace(dest string, files map[string][]byte, manifest map[string]string, rawBody []byte) error {
+	_, err := commitLeafInPlaceTracked(dest, files, manifest, rawBody)
+	return err
+}
+
+func commitLeafInPlaceTracked(dest string, files map[string][]byte, manifest map[string]string, rawBody []byte) ([]string, error) {
 	if err := os.MkdirAll(dest, 0755); err != nil {
-		return fmt.Errorf("创建目录 %s: %w", dest, err)
+		return nil, fmt.Errorf("创建目录 %s: %w", dest, err)
 	}
 	// 1. 规则文件
 	for name, body := range files {
 		if err := writeFileSync(filepath.Join(dest, name), body, 0644); err != nil {
-			return fmt.Errorf("写入 %s: %w", name, err)
+			return nil, fmt.Errorf("写入 %s: %w", name, err)
 		}
 	}
 	// 2. 删除 manifest 未列出的规则文件（只删文件，不碰子目录，子目录归不变量 C 管）
 	entries, err := os.ReadDir(dest)
 	if err != nil {
-		return fmt.Errorf("读取目录 %s: %w", dest, err)
+		return nil, fmt.Errorf("读取目录 %s: %w", dest, err)
 	}
+	var removed []string
 	for _, e := range entries {
 		if e.IsDir() || filepath.Ext(e.Name()) != ".toml" {
 			continue
@@ -719,16 +731,16 @@ func commitLeafInPlace(dest string, files map[string][]byte, manifest map[string
 			continue
 		}
 		if err := os.Remove(filepath.Join(dest, e.Name())); err != nil {
-			return fmt.Errorf("删除未列出的 %s: %w", e.Name(), err)
+			return nil, fmt.Errorf("删除未列出的 %s: %w", e.Name(), err)
 		}
 		log.Logf("[sync] 删除 %s/%s，因为上游已不再列出", l2a(dest), e.Name())
-		events.Emit("warn", "[sync]", fmt.Sprintf("已删除 %s，因为上游 manifest 不再列出", e.Name()))
+		removed = append(removed, e.Name())
 	}
 	// 3. 版本标记最后写
 	if err := writeFileSync(filepath.Join(dest, sourceFileName), rawBody, 0644); err != nil {
-		return fmt.Errorf("写入 %s: %w", sourceFileName, err)
+		return nil, fmt.Errorf("写入 %s: %w", sourceFileName, err)
 	}
-	return nil
+	return removed, nil
 }
 
 // l2a 把目录绝对路径缩成便于日志阅读的形式
@@ -763,7 +775,6 @@ func pruneOrphanSubSources(rulesDir string, n *sourceNode) []string {
 					continue
 				}
 				log.Logf("[sync] 删除孤立规则子源 %s，因为上游已不再列出", l2a(child))
-				events.Emit("warn", "[sync]", fmt.Sprintf("已删除孤立规则子源 %s，因为上游已不再列出", e.Name()))
 				removed = append(removed, e.Name())
 			}
 		}
@@ -772,6 +783,51 @@ func pruneOrphanSubSources(rulesDir string, n *sourceNode) []string {
 		removed = append(removed, pruneOrphanSubSources(rulesDir, c)...)
 	}
 	return removed
+}
+
+// emitRemovalSummary 将本轮因上游移除的文件与孤儿子源合并为一条警告
+func emitRemovalSummary(files, dirs []string) {
+	files = dedupePreserveOrder(files)
+	dirs = dedupePreserveOrder(dirs)
+	if len(files) == 0 && len(dirs) == 0 {
+		return
+	}
+	if len(dirs) == 0 {
+		if len(files) == 1 {
+			events.Emit("warn", "[sync]", fmt.Sprintf("已删除 %s，因为上游 manifest 不再列出", files[0]))
+			return
+		}
+		events.Emit("warn", "[sync]", fmt.Sprintf("已删除 %d 个规则文件，因为上游 manifest 不再列出：\n%s", len(files), strings.Join(files, "、")))
+		return
+	}
+	if len(files) == 0 {
+		if len(dirs) == 1 {
+			events.Emit("warn", "[sync]", fmt.Sprintf("已删除孤立规则子源 %s，因为上游已不再列出", dirs[0]))
+			return
+		}
+		events.Emit("warn", "[sync]", fmt.Sprintf("已删除 %d 个孤立规则子源，因为上游已不再列出：\n%s", len(dirs), strings.Join(dirs, "、")))
+		return
+	}
+	events.Emit("warn", "[sync]", fmt.Sprintf(
+		"已从上游移除 %d 项：\n规则文件：%s\n规则子源：%s",
+		len(files)+len(dirs), strings.Join(files, "、"), strings.Join(dirs, "、"),
+	))
+}
+
+func dedupePreserveOrder(items []string) []string {
+	if len(items) < 2 {
+		return items
+	}
+	seen := make(map[string]bool, len(items))
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		if seen[it] {
+			continue
+		}
+		seen[it] = true
+		out = append(out, it)
+	}
+	return out
 }
 
 // hasValidMarker 报告目录是否含可解析的 _source.json

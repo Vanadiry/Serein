@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/vanadiry/serein/core/events"
 	"github.com/vanadiry/serein/core/progress"
 )
 
@@ -210,6 +212,57 @@ func TestCommitLeafInPlaceKeepsMarkerOnWriteFailure(t *testing.T) {
 	}
 }
 
+// 多个文件因上游 manifest 移除时应合并为一条警告，而不是每个文件弹一条 toast
+func TestCommitLeavesMergesRemovalWarnings(t *testing.T) {
+	home := t.TempDir()
+	rulesDir := filepath.Join(home, "rules")
+	for _, src := range []string{"a", "b"} {
+		seedLeaf(t, rulesDir, src, nil, map[string]string{"old-" + src + ".toml": "OLD", "keep.toml": "KEEP"})
+	}
+	leaves := []leafSrc{
+		{id: "a", destDir: "a", files: map[string]string{"keep.toml": "2"},
+			rawBody: []byte(`{"source_id":"a","files":{"keep.toml":"2"}}`)},
+		{id: "b", destDir: "b", files: map[string]string{"keep.toml": "2"},
+			rawBody: []byte(`{"source_id":"b","files":{"keep.toml":"2"}}`)},
+	}
+	contents := []map[string][]byte{
+		{"keep.toml": []byte("KEEP2")},
+		{"keep.toml": []byte("KEEP2")},
+	}
+
+	ch := events.Subscribe()
+	defer events.Unsubscribe(ch)
+	drainEvents(ch)
+
+	updated, removed, failures := commitLeaves(rulesDir, leaves, contents, []bool{false, false})
+	if updated != 2 || len(failures) != 0 || len(removed) != 2 {
+		t.Fatalf("updated=%d removed=%v failures=%+v", updated, removed, failures)
+	}
+	emitRemovalSummary(removed, nil)
+	select {
+	case data := <-ch:
+		var evt events.Event
+		if err := json.Unmarshal(data, &evt); err != nil {
+			t.Fatal(err)
+		}
+		if evt.Level != "warn" || evt.Context != "[sync]" {
+			t.Fatalf("事件类型错误: %+v", evt)
+		}
+		if !strings.Contains(evt.Message, "已删除 2 个规则文件") ||
+			!strings.Contains(evt.Message, "old-a.toml") ||
+			!strings.Contains(evt.Message, "old-b.toml") {
+			t.Errorf("合并提示内容异常: %s", evt.Message)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("没有收到移除警告")
+	}
+	select {
+	case data := <-ch:
+		t.Errorf("不应产生第二条警告: %s", data)
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
 // #2：单个源提交失败要如实计入 sources_failed，另一个源照常提交
 func TestCommitLeavesReportsFailure(t *testing.T) {
 	home := t.TempDir()
@@ -227,7 +280,7 @@ func TestCommitLeavesReportsFailure(t *testing.T) {
 	}
 	leafFailed := []bool{false, false}
 
-	updated, failures := commitLeaves(rulesDir, leaves, contents, leafFailed)
+	updated, _, failures := commitLeaves(rulesDir, leaves, contents, leafFailed)
 	if updated != 1 {
 		t.Errorf("updated = %d, want 1（bad 应失败）", updated)
 	}
