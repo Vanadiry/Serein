@@ -12,7 +12,7 @@ async function processFile(file) {
     const destPath = path.join(DEST_DIR, file);
     const content = fs.readFileSync(srcPath, "utf-8");
     const { code } = await minify(content, {
-        collapseWhitespaces: "smart",
+        collapseWhitespaces: "all",
         removeComments: true,
         minifyJs: true,
         minifyCss: true,
@@ -37,9 +37,7 @@ function copyStatic() {
 }
 
 async function main() {
-    for (const file of FILES) {
-        await processFile(file);
-    }
+    await Promise.all(FILES.map(processFile));
     copyStatic();
 }
 
