@@ -39,6 +39,15 @@ function escapeAttr(s) {
 window.escapeHtml = escapeHtml;
 window.escapeAttr = escapeAttr;
 
+// 文本转义后，将箭头包装为系统字体以统一字形
+function formatArrowHtml(s) {
+    return escapeHtml(s).replace(
+        /→/g,
+        '<span class="font-[system-ui]">→</span>'
+    );
+}
+window.formatArrowHtml = formatArrowHtml;
+
 // 桌面壳（Tauri）由初始化脚本注入；浏览器访问则无
 function isDesktop() {
     return (

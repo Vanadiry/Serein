@@ -599,10 +599,9 @@
                     </p>
                     <h2 class="text-lg font-semibold text-text mb-3">下载器</h2>
                     <p id="downloader-info" class="mb-8 text-sub text-sm">
-                        当前使用：{typeof window.SEREIN_DOWNLOADER !==
-                        "undefined"
-                            ? window.SEREIN_DOWNLOADER
-                            : "无"}
+                        当前使用：{#if typeof window.SEREIN_DOWNLOADER !== "undefined"}{@html window.formatArrowHtml(
+                                window.SEREIN_DOWNLOADER
+                            )}{:else}无{/if}
                     </p>
                     <h2 class="text-lg font-semibold text-text mb-3">关于</h2>
                     <p class="mb-2">

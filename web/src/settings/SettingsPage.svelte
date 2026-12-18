@@ -200,7 +200,9 @@
                                                 {#if i > 0}<br />{/if}{line}
                                             {/each}
                                         {:else}
-                                            {config[k]}
+                                            {@html window.formatArrowHtml(
+                                                config[k]
+                                            )}
                                         {/if}
                                     {:else}
                                         <span class="italic text-sub">
