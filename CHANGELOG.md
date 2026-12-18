@@ -6,6 +6,7 @@
 
 - 新增 `/api/settings` 偏好读写接口
 - 点击侧栏更新计数可定位首个未确认更新
+- 未确认更新与更旧版本在列表中高亮显示，可通过 `highlight_updates` 关闭
 
 ### Changed
 

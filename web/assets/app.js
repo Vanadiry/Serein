@@ -155,6 +155,13 @@ function emptyState(title, descHtml, align) {
     window.getThemePreference = getThemePreference;
 })();
 
+function highlightUpdatesEnabled() {
+    return (
+        !window.SEREIN_PREFS ||
+        window.SEREIN_PREFS.highlight_updates !== "false"
+    );
+}
+
 fetch(API + "/api/config")
     .then(function (r) {
         return r.json();

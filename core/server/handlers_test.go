@@ -394,7 +394,7 @@ func TestServeAppJS(t *testing.T) {
 	if !strings.Contains(body, `"Neat Download Manager"`) || !strings.Contains(body, `"downloader"`) {
 		t.Fatalf("注入结果 = %q", body)
 	}
-	if !strings.HasPrefix(body, `window.SEREIN_PREFS={"theme":"auto"};`) {
+	if !strings.HasPrefix(body, `window.SEREIN_PREFS={"highlight_updates":"true","theme":"auto"};`) {
 		t.Fatalf("应注入默认偏好: %q", body)
 	}
 	if _, _, err := store.ApplyPreferenceOverrides(home, map[string]any{"theme": "light"}); err != nil {
@@ -402,7 +402,7 @@ func TestServeAppJS(t *testing.T) {
 	}
 	rec = httptest.NewRecorder()
 	s.serveAppJS(rec, "/assets/app.min.js")
-	if !strings.Contains(rec.Body.String(), `window.SEREIN_PREFS={"theme":"light"};`) {
+	if !strings.Contains(rec.Body.String(), `window.SEREIN_PREFS={"highlight_updates":"true","theme":"light"};`) {
 		t.Fatalf("应注入已保存偏好: %q", rec.Body.String())
 	}
 

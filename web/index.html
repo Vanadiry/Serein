@@ -213,9 +213,12 @@
                             : "text-sub hover:text-text border-l-[2px] border-l-transparent hover:bg-surface hover:border-l-bord";
                         var badge = "";
                         if (t.count > 0) {
+                            var updatedCls = highlightUpdatesEnabled()
+                                ? "text-warn"
+                                : "text-sub";
                             badge =
                                 t.checked && t.updated > 0
-                                    ? `<span onclick="event.stopPropagation(); jumpToTrackerUpdate(this.dataset.id)" data-id="${escapeAttr(t.id)}" class="shrink-0 text-xs text-warn cursor-pointer hover:underline">(${t.updated}/${t.count})</span>`
+                                    ? `<span onclick="event.stopPropagation(); jumpToTrackerUpdate(this.dataset.id)" data-id="${escapeAttr(t.id)}" class="shrink-0 text-xs ${updatedCls} cursor-pointer hover:underline">(${t.updated}/${t.count})</span>`
                                     : `<span class="shrink-0 text-xs text-sub">(${t.count})</span>`;
                         }
                         return `<button onclick="selectTracker(this.dataset.id)" data-id="${escapeAttr(t.id)}" class="text-left flex items-center justify-between gap-2 px-3 py-2 text-sm rounded-r-chip transition-colors ${active}"><span class="flex-1 min-w-0 truncate">${escapeHtml(t.display_name || t.id)}</span>${badge}</button>`;
@@ -630,12 +633,14 @@
                 const versionStatus = appVersionStatus(d.app_id);
                 const hasUpdate = versionStatus === "update";
                 var highlightStyle = "";
-                if (versionStatus === "update") {
-                    highlightStyle =
-                        ' style="border-color:var(--c-warn);background:color-mix(in srgb,var(--c-warn) 10%,var(--c-surface-alt))"';
-                } else if (versionStatus === "older") {
-                    highlightStyle =
-                        ' style="border-color:var(--c-err);background:color-mix(in srgb,var(--c-err) 10%,var(--c-surface-alt))"';
+                if (highlightUpdatesEnabled()) {
+                    if (versionStatus === "update") {
+                        highlightStyle =
+                            ' style="border-color:var(--c-warn);background:color-mix(in srgb,var(--c-warn) 10%,var(--c-surface-alt))"';
+                    } else if (versionStatus === "older") {
+                        highlightStyle =
+                            ' style="border-color:var(--c-err);background:color-mix(in srgb,var(--c-err) 10%,var(--c-surface-alt))"';
+                    }
                 }
                 const checkedAny =
                     checked &&

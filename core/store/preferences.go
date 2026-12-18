@@ -9,14 +9,16 @@ import (
 
 // Preferences 运行时前端偏好
 type Preferences struct {
-	Theme string
+	Theme            string
+	HighlightUpdates string
 }
 
 var preferenceDefaults = map[string]string{
-	"theme": "auto",
+	"theme":             "auto",
+	"highlight_updates": "true",
 }
 
-var DefaultPreferences = Preferences{Theme: "auto"}
+var DefaultPreferences = Preferences{Theme: "auto", HighlightUpdates: "true"}
 
 // PreferencePath 返回偏好覆盖文件路径
 func PreferencePath(home string) string {
@@ -68,7 +70,10 @@ func LoadPreferences(home string) (*Preferences, error) {
 			values[k] = v
 		}
 	}
-	return &Preferences{Theme: values["theme"]}, nil
+	return &Preferences{
+		Theme:            values["theme"],
+		HighlightUpdates: values["highlight_updates"],
+	}, nil
 }
 
 // BuildPreferencesKV 返回偏好纯 KV，未设置或空值使用默认值

@@ -34,6 +34,15 @@
                         { k: "dark", l: "深色" },
                         { k: "light", l: "浅色" }
                     ]
+                },
+                {
+                    key: "highlight_updates",
+                    label: "高亮未确认更新",
+                    section: "外观",
+                    choices: [
+                        { k: "true", l: "开启" },
+                        { k: "false", l: "关闭" }
+                    ]
                 }
             ];
 
@@ -57,7 +66,7 @@
                 );
             }
 
-            var _prefs = { theme: "auto" };
+            var _prefs = { theme: "auto", highlight_updates: "true" };
 
             function renderLeft() {
                 var prefs = {};
