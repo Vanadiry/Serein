@@ -96,6 +96,41 @@ compare_versions = false
 	}
 }
 
+func TestGitHubPickPlatformOverride(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "g.toml")
+	body := `[info]
+app_id = "g"
+name = "G"
+platforms = ["windows", "macos"]
+
+[config]
+type = "github"
+owner = "o"
+repo = "r"
+
+[config.macos]
+pick = "max"
+d_position = "dmg"
+`
+	if err := os.WriteFile(p, []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+	rule, issues, err := ParseRuleFile(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 0 {
+		t.Fatalf("不应有校验问题: %+v", issues)
+	}
+	if got := rule.MergedConfig("windows").Pick; got != "" {
+		t.Fatalf("windows 未覆盖 pick: %q", got)
+	}
+	if got := rule.MergedConfig("macos").Pick; got != "max" {
+		t.Fatalf("macos 应覆盖 pick: %q", got)
+	}
+}
+
 func TestParseRuleStatus(t *testing.T) {
 	if st, bad := ParseRuleStatus(nil); st.Message != "" || st.Level != "" || bad {
 		t.Fatalf("空: %+v %v", st, bad)

@@ -48,6 +48,7 @@ type PlatformCheckConfig struct {
 	DownloadViaProxy bool
 	DownloadName     string
 	AllowPrerelease  bool
+	Pick             string
 	CompareVersions  *bool
 	Label            string // 事件标题里的标识
 }
@@ -163,6 +164,7 @@ func NewPlatformCheckConfig(os, label, currentVer string, pc store.PlatConfig) P
 		DownloadViaProxy: pc.DownloadViaProxy,
 		DownloadName:     pc.DownloadName,
 		AllowPrerelease:  pc.AllowPrerelease,
+		Pick:             pc.Pick,
 		CompareVersions:  pc.CompareVersions,
 		Label:            label,
 	}
@@ -184,6 +186,7 @@ func runGitHubCheck(ctx context.Context, req CheckRequest, client *http.Client) 
 			UA:              pc.UA,
 			Headers:         pc.Headers,
 			AllowPrerelease: pc.AllowPrerelease,
+			Pick:            pc.Pick,
 			Label:           req.Name,
 		}
 		if pc.DType == "direct" {

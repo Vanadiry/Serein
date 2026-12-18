@@ -73,6 +73,7 @@ type PlatConfig struct {
 	Repo             string            `toml:"repo,omitempty"`
 	PerPage          int               `toml:"per_page,omitempty"`
 	AllowPrerelease  bool              `toml:"allow_prerelease,omitempty"`
+	Pick             string            `toml:"pick,omitempty"`
 	VURL             string            `toml:"v_url,omitempty"`
 	VType            string            `toml:"v_type,omitempty"`
 	DURL             string            `toml:"d_url,omitempty"`
@@ -648,7 +649,7 @@ func configuredFields(c PlatConfig) map[string]bool {
 		"d_url": c.DURL, "d_type": c.DType,
 		"v_join": c.VJoin, "d_join": c.DJoin,
 		"baseurl": c.BaseURL, "ua": c.UA,
-		"owner": c.Owner, "repo": c.Repo,
+		"owner": c.Owner, "repo": c.Repo, "pick": c.Pick,
 	} {
 		if strings.TrimSpace(v) != "" {
 			m[f] = true
@@ -701,7 +702,7 @@ func deadFields(c PlatConfig, vType, dType string) map[string]string {
 		return dead
 	}
 	const onlyGitHub = "仅 github 规则使用"
-	for _, f := range []string{"owner", "repo", "per_page", "allow_prerelease"} {
+	for _, f := range []string{"owner", "repo", "per_page", "allow_prerelease", "pick"} {
 		kill(f, onlyGitHub)
 	}
 	if vType == "direct" {

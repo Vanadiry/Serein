@@ -137,6 +137,10 @@ func TestNewPlatformCheckConfig(t *testing.T) {
 	if !got.AllowPrerelease || !got.DownloadViaProxy || got.DownloadName != "a-{version}.zip" {
 		t.Fatalf("透传字段: %+v", got)
 	}
+	pc.Pick = "max"
+	if got := NewPlatformCheckConfig("macos", "App", "0.9", pc); got.Pick != "max" {
+		t.Fatalf("pick 未透传: %+v", got)
+	}
 }
 
 // 拉取动态配置时会在运行时改写前后缀，而检查任务正并发读，不得数据竞争

@@ -328,10 +328,10 @@ func TestValidateDeadFields(t *testing.T) {
 		{"github + 非 direct 时 d_url 死", PlatConfig{
 			Type: "github", Owner: "o", Repo: "r", DPosition: "exe", DURL: "https://x",
 		}, []string{"d_url"}},
-		{"非 github 下 owner/repo/per_page/allow_prerelease 死", PlatConfig{
+		{"非 github 下 owner/repo/per_page/allow_prerelease/pick 死", PlatConfig{
 			Type: "json", URL: "https://x", VPosition: []any{"v"}, DPosition: []any{"u"},
-			Owner: "o", Repo: "r", PerPage: 5, AllowPrerelease: true,
-		}, []string{"allow_prerelease", "owner", "per_page", "repo"}},
+			Owner: "o", Repo: "r", PerPage: 5, AllowPrerelease: true, Pick: "max",
+		}, []string{"allow_prerelease", "owner", "per_page", "pick", "repo"}},
 		{"v_type=direct 时 v_position/v_join 死", PlatConfig{
 			Type: "regex", VType: "direct", URL: "1.0", DPosition: []any{"u"},
 			VPosition: []any{"v"}, VJoin: "-",
