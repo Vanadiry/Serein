@@ -102,7 +102,7 @@ async function downloadFile(url) {
             failed ? "下载失败" : "下载"
         );
     } catch (e) {
-        ld.done(e.message || "请求失败", "err");
+        ld.done("请求失败：无法连接后端", "err", 0, "下载失败");
     }
 }
 

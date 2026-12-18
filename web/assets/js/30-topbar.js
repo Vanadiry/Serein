@@ -139,7 +139,12 @@ async function checkRuleErrors(dev) {
             errs + " 个错误 / " + warns + " 个警告"
         );
     } catch (e) {
-        ld.done(e.message || "请求失败", "err");
+        ld.done(
+            "请求失败：无法连接后端",
+            "err",
+            0,
+            dev ? "校验开发源 [Dev]" : "校验规则"
+        );
     }
 }
 
@@ -167,12 +172,6 @@ async function syncProfile() {
             _makeToast("已终止", "动态配置未更新", "bg-warn", "bg-warn/80", 5);
             return;
         }
-        _makeToast(
-            "错误",
-            escapeHtml((e && e.message) || "请求失败"),
-            "bg-err",
-            "bg-err/80",
-            0
-        );
+        showRequestError(e);
     }
 }
