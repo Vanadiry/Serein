@@ -17,6 +17,19 @@ export function formatCheckErrors(errs) {
         ) {
             window._hasPrivateBlocked = true;
         }
+        var lowerMsg = rawMsg.toLowerCase();
+        if (
+            lowerMsg.indexOf("reset by peer") !== -1 ||
+            lowerMsg.indexOf("connection reset") !== -1 ||
+            lowerMsg.indexOf("broken pipe") !== -1 ||
+            lowerMsg.indexOf("unexpected eof") !== -1 ||
+            lowerMsg.indexOf("i/o timeout") !== -1 ||
+            lowerMsg.indexOf("tls handshake timeout") !== -1 ||
+            lowerMsg.indexOf("client.timeout") !== -1 ||
+            lowerMsg.indexOf("no such host") !== -1
+        ) {
+            window._hasNetworkError = true;
+        }
         var msg = window.escapeHtml(rawMsg);
         if (/^HTTP 403/.test(msg)) {
             var challengePatterns = [
@@ -110,6 +123,10 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
         body +=
             "提示：部分请求因解析到私网地址被拦截。若确认当前网络环境安全，可将配置中 allow_private 设置为 true 放行私网与保留地址。<br><br>";
     window._hasPrivateBlocked = false;
+    if (window._hasNetworkError)
+        body +=
+            "提示：部分请求出现连接被重置、超时或 DNS 解析失败，可能是网络环境或代理问题。<br><br>";
+    window._hasNetworkError = false;
 
     var groups = [];
     var byName = {};
