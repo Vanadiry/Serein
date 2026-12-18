@@ -105,47 +105,6 @@ func LoadConfig(home string) (Config, error) {
 		return Config{}, fmt.Errorf("read config: %w", err)
 	}
 	data = trimBOM(data)
-	var raw map[string]any
-	if err := toml.Unmarshal(data, &raw); err == nil {
-		for _, key := range []string{"rule_sources", "profile"} {
-			if _, ok := raw[key]; ok {
-				return Config{}, fmt.Errorf("read config: %s 已移除", key)
-			}
-		}
-		if sources, ok := raw["sources"].(map[string]any); ok {
-			if _, ok := sources["profile"]; ok {
-				return Config{}, fmt.Errorf("read config: sources.profile 已移除")
-			}
-		}
-		if serein, ok := raw["serein"].(map[string]any); ok {
-			if _, ok := serein["rule_source_dev"]; ok {
-				return Config{}, fmt.Errorf("read config: serein.rule_source_dev 已移除")
-			}
-		}
-		if sources, ok := raw["sources"].(map[string]any); ok {
-			for _, key := range []string{"rule_source_dev", "rules_dev"} {
-				if _, ok := sources[key]; ok {
-					return Config{}, fmt.Errorf("read config: sources.%s 已移除", key)
-				}
-			}
-		}
-		if _, ok := raw["download"]; ok {
-			return Config{}, fmt.Errorf("read config: download 已移除")
-		}
-		if tracker, ok := raw["tracker"].(map[string]any); ok {
-			if _, ok := tracker["platforms"]; ok {
-				return Config{}, fmt.Errorf("read config: tracker.platforms 已移除")
-			}
-		}
-		if access, ok := raw["access"].(map[string]any); ok {
-			if _, ok := access["allow_private"]; ok {
-				return Config{}, fmt.Errorf("read config: access.allow_private 已移除")
-			}
-			if _, ok := access["github_token"]; ok {
-				return Config{}, fmt.Errorf("read config: access.github_token 已移除")
-			}
-		}
-	}
 	var cfg Config
 	if err := toml.Unmarshal(data, &cfg); err != nil {
 		return cfg, fmt.Errorf("read config: %w", err)

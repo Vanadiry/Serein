@@ -26,35 +26,6 @@ func TestDecodeTOMLWithBOM(t *testing.T) {
 	}
 }
 
-func TestLegacySourceConfigRejected(t *testing.T) {
-	cases := []struct {
-		name string
-		toml string
-		want string
-	}{
-		{"rule_sources", "[[rule_sources]]\nurl = \"https://example.com/_source.json\"\n", "rule_sources 已移除"},
-		{"profile", "[profile]\nurl = \"https://example.com/profile.json\"\n", "profile 已移除"},
-		{"sources.profile", "[sources]\nprofile = \"https://example.com/profile.json\"\n", "sources.profile 已移除"},
-		{"serein.rule_source_dev", "[serein]\nrule_source_dev = \"/tmp/source.json\"\n", "serein.rule_source_dev 已移除"},
-		{"sources.rule_source_dev", "[sources]\nrule_source_dev = \"/tmp/source.json\"\n", "sources.rule_source_dev 已移除"},
-		{"sources.rules_dev", "[sources]\nrules_dev = [\"/tmp/source\"]\n", "sources.rules_dev 已移除"},
-		{"download", "[download]\nconcurrency = 8\n", "download 已移除"},
-		{"tracker.platforms", "[tracker]\nplatforms = [\"macos\"]\n", "tracker.platforms 已移除"},
-		{"access.allow_private", "[access]\nallow_private = true\n", "access.allow_private 已移除"},
-		{"access.github_token", "[access]\ngithub_token = \"x\"\n", "access.github_token 已移除"},
-	}
-	for _, tc := range cases {
-		dir := t.TempDir()
-		path := filepath.Join(dir, "config.toml")
-		if err := os.WriteFile(path, []byte(tc.toml), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := LoadConfig(dir); err == nil || !strings.Contains(err.Error(), tc.want) {
-			t.Errorf("%s: err = %v, want %q", tc.name, err, tc.want)
-		}
-	}
-}
-
 func TestSourcesConfigParse(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
