@@ -69,6 +69,55 @@ func buildPreReqTask(t *testing.T, s *Server, appID string) (checkTask, *checkEr
 	return tasks[0], ce
 }
 
+// Tracker 条目里写了规则未声明的平台时，必须跳过并报错，不能回退共享配置重复产出同一链接
+func TestUndeclaredTrackerPlatformsReportedAndSkipped(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, "rules", "test")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	body := `[info]
+app_id = "renpy"
+name = "Ren'Py"
+platforms = ["windows", "extra"]
+
+[config]
+type = "regex"
+url = "https://example.com/latest"
+v_position = "v(\\d+(?:\\.\\d+)*)"
+d_position = "(https://example\\.com/download[^\"]+)"
+
+[config.extra]
+d_position = "(https://example\\.com/extra[^\"]+)"
+`
+	if err := os.WriteFile(filepath.Join(dir, "r.toml"), []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+	ce := &checkErrs{}
+	tasks := []checkTask{{
+		id: 0, trackerID: "T", trackerName: "T", appID: "renpy", name: "Ren'Py",
+		rule:     store.Rule{Info: store.RuleInfo{AppID: "renpy", Name: "Ren'Py", Platforms: []string{"windows", "extra"}}, Config: store.PlatConfig{Type: "regex", URL: "https://example.com/latest"}, Platforms: map[string]store.PlatConfig{"windows": {Type: "regex", URL: "https://example.com/latest"}, "extra": {Type: "regex", URL: "https://example.com/latest"}}},
+		entry:    store.TrackerEntry{AppID: "renpy", Platforms: []string{"windows", "macos", "extra"}},
+		userData: store.UserData{},
+		report:   ce.scoped("T"),
+	}}
+	s := newPreReqServer(t, home)
+	cfgs, err := s.resolveTaskPlatforms(context.Background(), tasks[0])
+	if err != nil {
+		t.Fatalf("resolveTaskPlatforms: %v", err)
+	}
+	if len(cfgs) != 2 {
+		t.Fatalf("只应保留已声明平台，实际 %d: %+v", len(cfgs), cfgs)
+	}
+	if cfgs[0].OS != "windows" || cfgs[1].OS != "extra" {
+		t.Errorf("平台顺序或结果异常: %+v", cfgs)
+	}
+	errs := ce.snapshot()
+	if len(errs) != 1 || !strings.Contains(errs[0].Message, "未声明的平台") || !strings.Contains(errs[0].Message, "macos") {
+		t.Fatalf("应上报未声明平台错误，实际 %+v", errs)
+	}
+}
+
 // 预请求失败时绝不能拿规则里的原始 URL 去检查
 // 那并非版本页，请求它多半拿到一个错误页，解析器会从里面抠出一个版本号
 // （比如 "v2.1.0 not found" 里的 2.1.0）当成成功结果。用户点一下“确认这个更新”

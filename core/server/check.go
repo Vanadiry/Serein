@@ -351,9 +351,22 @@ func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs) []checkT
 // resolveTaskPlatforms 执行前置请求并构建平台配置；预请求错误通过 task.report 上报
 func (s *Server) resolveTaskPlatforms(ctx context.Context, task checkTask) ([]checker.PlatformCheckConfig, error) {
 	var platCfgs []checker.PlatformCheckConfig
+	declared := make(map[string]bool, len(task.rule.Info.Platforms))
+	for _, os := range task.rule.Info.Platforms {
+		declared[os] = true
+	}
+	var invalid []string
+	seenInvalid := make(map[string]bool)
 	for _, os := range store.PlatformsFor(task.entry, s.config.Serein.Platforms) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
+		}
+		if !declared[os] {
+			if !seenInvalid[os] {
+				seenInvalid[os] = true
+				invalid = append(invalid, os)
+			}
+			continue
 		}
 		platCfg := task.rule.MergedConfig(os)
 		preSteps := task.rule.PreRequestChain(os)
@@ -392,6 +405,12 @@ func (s *Server) resolveTaskPlatforms(ctx context.Context, task checkTask) ([]ch
 			currentVer = ud[os]
 		}
 		platCfgs = append(platCfgs, checker.NewPlatformCheckConfig(os, task.name, currentVer, platCfg))
+	}
+	if len(invalid) > 0 {
+		task.report(CheckError{
+			Name:    task.name,
+			Message: fmt.Sprintf("%s 的 Tracker 使用了规则未声明的平台：%s，已跳过", task.name, strings.Join(invalid, "、")),
+		})
 	}
 	return platCfgs, nil
 }
