@@ -292,7 +292,7 @@ function openLinksModal(appId, site) {
         body +
         "</div>" +
         "</div>";
-    var modal = showModal(html, true, { padding: "compact" });
+    var modal = showModal(html, true);
     Array.prototype.forEach.call(
         modal.querySelectorAll(".link-row"),
         setupLinkRowHover

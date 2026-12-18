@@ -383,7 +383,7 @@
         }
         var modal = window.showModal(
             '<div class="flex flex-col max-h-[72vh]">' +
-                '<div class="flex items-center justify-between gap-4 pb-3 mb-4 border-b border-bord-light shrink-0">' +
+                '<div class="flex items-center justify-between gap-4 pb-2.5 mb-2.5 border-b border-bord-light shrink-0">' +
                 '<div class="min-w-0">' +
                 '<div class="text-base font-bold">编辑版本</div>' +
                 '<div class="text-xs text-sub truncate mt-0.5">' +
@@ -395,7 +395,7 @@
                 '<div id="edit-platforms" class="flex flex-col gap-2 overflow-y-auto min-h-0 -mr-2 pr-2">' +
                 rows +
                 "</div>" +
-                '<div class="flex justify-end gap-2 pt-4 mt-4 border-t border-bord-light shrink-0">' +
+                '<div class="flex justify-end gap-2 pt-3 mt-3 border-t border-bord-light shrink-0">' +
                 '<button onclick="closeModal(this.closest(\'.fixed\'))" class="px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">取消</button>' +
                 '<button id="btn-save-version" class="px-4 py-2 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">保存</button>' +
                 "</div>" +
