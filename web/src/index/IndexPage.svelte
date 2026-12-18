@@ -556,7 +556,8 @@
                 </p>
                 <h2 class="text-lg font-semibold text-text mb-3">关于</h2>
                 <p class="mb-2">
-                    Serein 在<a
+                    Serein 在{" "}
+                    <a
                         href="https://github.com/Vanadiry/Serein/"
                         onclick={(e) => {
                             e.preventDefault();
@@ -567,7 +568,8 @@
                         class="text-accent hover:underline"
                     >
                         GitHub
-                    </a>开源。前后端分离，你可以在 GitHub 项目中查看 API 文档。
+                    </a>{" "}
+                    开源。前后端分离，你可以在 GitHub 项目中查看 API 文档。
                 </p>
                 <p>
                     规则表也依赖社区贡献，内置的规则源项目：<a
