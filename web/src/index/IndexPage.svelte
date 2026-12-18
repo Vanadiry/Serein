@@ -227,7 +227,7 @@
             { scope: "trackers", tracker_ids: ids },
             function (cancelled, errs, overflow, empty, lost) {
                 showCheckDone(cancelled, errs, overflow, empty, lost);
-                if (cancelled || empty) {
+                if (lost) {
                     loadTrackers();
                     return;
                 }
