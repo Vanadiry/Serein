@@ -21,7 +21,7 @@ type SourcesConfig struct {
 
 type Config struct {
 	Serein     SereinConfig                 `toml:"serein"`
-	Download   DownloadConfig               `toml:"download"`
+	Downloader DownloaderConfig             `toml:"downloader"`
 	Access     AccessConfig                 `toml:"access"`
 	Proxy      ProxyConfig                  `toml:"proxy"`
 	Sources    SourcesConfig                `toml:"sources"`
@@ -75,18 +75,18 @@ type CommandDownloadConfig struct {
 	Args []string `toml:"args,omitempty"`
 }
 
-type DownloadConfig struct {
-	Downloader DownloaderList        `toml:"downloader,omitempty"`
-	Aria2      Aria2DownloadConfig   `toml:"aria2,omitempty"`
-	Command    CommandDownloadConfig `toml:"command,omitempty"`
+type DownloaderConfig struct {
+	Method  DownloaderList        `toml:"method,omitempty"`
+	Aria2   Aria2DownloadConfig   `toml:"aria2,omitempty"`
+	Command CommandDownloadConfig `toml:"command,omitempty"`
 }
 
 // EffectiveDownloaders 返回实际使用的下载器顺序，未配置时为 browser
-func (c DownloadConfig) EffectiveDownloaders() []string {
-	if len(c.Downloader) == 0 {
+func (c DownloaderConfig) EffectiveDownloaders() []string {
+	if len(c.Method) == 0 {
 		return []string{"browser"}
 	}
-	return append([]string(nil), c.Downloader...)
+	return append([]string(nil), c.Method...)
 }
 
 type AccessConfig struct {
@@ -125,10 +125,8 @@ func LoadConfig(home string) (Config, error) {
 				}
 			}
 		}
-		if download, ok := raw["download"].(map[string]any); ok {
-			if _, ok := download["concurrency"]; ok {
-				return Config{}, fmt.Errorf("read config: download.concurrency 已移除")
-			}
+		if _, ok := raw["download"]; ok {
+			return Config{}, fmt.Errorf("read config: download 已移除")
 		}
 		if tracker, ok := raw["tracker"].(map[string]any); ok {
 			if _, ok := tracker["platforms"]; ok {
@@ -178,31 +176,31 @@ func (c Config) Validate() []string {
 		errs = append(errs, fmt.Sprintf("serein.fetch_concurrency 值为 %d，不合法，应当大于等于 1", c.Serein.FetchConcurrency))
 	}
 	usedDownloaders := map[string]bool{}
-	for _, dl := range c.Download.EffectiveDownloaders() {
+	for _, dl := range c.Downloader.EffectiveDownloaders() {
 		switch dl {
 		case "browser", "ndm", "aria2", "command":
 			usedDownloaders[dl] = true
 		default:
-			errs = append(errs, fmt.Sprintf("download.downloader 值 %q 不合法，应当为 browser、ndm、aria2 或 command", dl))
+			errs = append(errs, fmt.Sprintf("downloader.method 值 %q 不合法，应当为 browser、ndm、aria2 或 command", dl))
 		}
 	}
 	if usedDownloaders["aria2"] {
-		ep := c.Download.Aria2.EffectiveEndpoint()
+		ep := c.Downloader.Aria2.EffectiveEndpoint()
 		u, err := url.Parse(ep)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			errs = append(errs, "download.aria2.endpoint 不合法，应当为 http 或 https 地址")
+			errs = append(errs, "downloader.aria2.endpoint 不合法，应当为 http 或 https 地址")
 		}
-		if strings.TrimSpace(c.Download.Aria2.Secret) == "" {
-			errs = append(errs, "download.aria2.secret 不能为空")
+		if strings.TrimSpace(c.Downloader.Aria2.Secret) == "" {
+			errs = append(errs, "downloader.aria2.secret 不能为空")
 		}
 	}
 	if usedDownloaders["command"] {
-		args := c.Download.Command.Args
+		args := c.Downloader.Command.Args
 		if len(args) == 0 {
-			errs = append(errs, "download.command.args 不能为空")
+			errs = append(errs, "downloader.command.args 不能为空")
 		} else {
 			if strings.TrimSpace(args[0]) == "" {
-				errs = append(errs, "download.command.args 第一项不能为空")
+				errs = append(errs, "downloader.command.args 第一项不能为空")
 			}
 			hasURL := false
 			for _, a := range args {
@@ -212,7 +210,7 @@ func (c Config) Validate() []string {
 				}
 			}
 			if !hasURL {
-				errs = append(errs, "download.command.args 缺少 {url}")
+				errs = append(errs, "downloader.command.args 缺少 {url}")
 			}
 		}
 	}

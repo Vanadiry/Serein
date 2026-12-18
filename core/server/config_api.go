@@ -43,20 +43,20 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 
 	kv := map[string]string{
 		"监听地址": fmt.Sprintf("%s:%d", cfg.Serein.Host, cfg.Serein.Port),
-		"下载器":  formatDownloaderChain(cfg.Download),
+		"下载器":  formatDownloaderChain(cfg.Downloader),
 		"拉取并发": fmt.Sprintf("%d", cfg.Serein.FetchConcurrency),
 		"默认平台": strings.Join(cfg.Serein.Platforms, ", "),
 	}
-	if downloaderUses(cfg.Download, "aria2") {
-		kv["aria2 端点"] = cfg.Download.Aria2.EffectiveEndpoint()
-		if strings.TrimSpace(cfg.Download.Aria2.Secret) != "" {
+	if downloaderUses(cfg.Downloader, "aria2") {
+		kv["aria2 端点"] = cfg.Downloader.Aria2.EffectiveEndpoint()
+		if strings.TrimSpace(cfg.Downloader.Aria2.Secret) != "" {
 			kv["aria2 密钥"] = "已设置"
 		} else {
 			kv["aria2 密钥"] = "未设置"
 		}
 	}
-	if downloaderUses(cfg.Download, "command") {
-		kv["命令参数"] = formatCommandArgs(cfg.Download.Command.Args)
+	if downloaderUses(cfg.Downloader, "command") {
+		kv["命令参数"] = formatCommandArgs(cfg.Downloader.Command.Args)
 	}
 
 	if len(cfg.Sources.Rules) > 0 {

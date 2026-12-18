@@ -194,8 +194,8 @@ func (s *Server) serveAppJS(w http.ResponseWriter, path string) bool {
 	if err != nil {
 		return false
 	}
-	dlDesc, _ := json.Marshal(formatDownloaderChain(s.config.Download))
-	dlType, _ := json.Marshal(downloaderType(s.config.Download))
+	dlDesc, _ := json.Marshal(formatDownloaderChain(s.config.Downloader))
+	dlType, _ := json.Marshal(downloaderType(s.config.Downloader))
 	w.Header().Set("Content-Type", "application/javascript")
 	data = bytes.Replace(data, []byte(`"__DL__"`), dlDesc, 1)
 	data = bytes.Replace(data, []byte(`"__DL_TYPE__"`), dlType, 1)
@@ -218,7 +218,7 @@ func downloaderLabel(method string) string {
 	}
 }
 
-func formatDownloaderChain(cfg store.DownloadConfig) string {
+func formatDownloaderChain(cfg store.DownloaderConfig) string {
 	methods := cfg.EffectiveDownloaders()
 	labels := make([]string, 0, len(methods))
 	for _, method := range methods {
@@ -228,7 +228,7 @@ func formatDownloaderChain(cfg store.DownloadConfig) string {
 }
 
 // downloaderUses 报告下载器是否在首个 browser 之前的实际尝试顺序中
-func downloaderUses(cfg store.DownloadConfig, target string) bool {
+func downloaderUses(cfg store.DownloaderConfig, target string) bool {
 	for _, method := range cfg.EffectiveDownloaders() {
 		if method == "browser" {
 			return target == "browser"
@@ -240,7 +240,7 @@ func downloaderUses(cfg store.DownloadConfig, target string) bool {
 	return false
 }
 
-func downloaderType(cfg store.DownloadConfig) string {
+func downloaderType(cfg store.DownloaderConfig) string {
 	methods := cfg.EffectiveDownloaders()
 	if len(methods) == 0 {
 		return "browser"

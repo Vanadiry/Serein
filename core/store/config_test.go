@@ -38,7 +38,7 @@ func TestLegacySourceConfigRejected(t *testing.T) {
 		{"serein.rule_source_dev", "[serein]\nrule_source_dev = \"/tmp/source.json\"\n", "serein.rule_source_dev 已移除"},
 		{"sources.rule_source_dev", "[sources]\nrule_source_dev = \"/tmp/source.json\"\n", "sources.rule_source_dev 已移除"},
 		{"sources.rules_dev", "[sources]\nrules_dev = [\"/tmp/source\"]\n", "sources.rules_dev 已移除"},
-		{"download.concurrency", "[download]\nconcurrency = 8\n", "download.concurrency 已移除"},
+		{"download", "[download]\nconcurrency = 8\n", "download 已移除"},
 		{"tracker.platforms", "[tracker]\nplatforms = [\"macos\"]\n", "tracker.platforms 已移除"},
 	}
 	for _, tc := range cases {
@@ -86,40 +86,36 @@ source_dev = ["/tmp/a", "/tmp/b"]
 }
 
 func TestDownloadConfigParse(t *testing.T) {
-	// downloader 只接受数组
+	// method 只接受数组
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
-	if err := os.WriteFile(path, []byte("[download]\ndownloader = \"ndm\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("[downloader]\nmethod = \"ndm\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := LoadConfig(dir); err == nil {
-		t.Fatal("字符串 downloader 应解析失败")
+		t.Fatal("字符串 method 应解析失败")
 	}
 
 	dir = t.TempDir()
 	path = filepath.Join(dir, "config.toml")
-	if err := os.WriteFile(path, []byte("[download]\ndownloader = [\"aria2\", \"command\"]\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("[downloader]\nmethod = [\"aria2\", \"command\"]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := LoadConfig(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Download.Downloader) != 2 || cfg.Download.Downloader[0] != "aria2" || cfg.Download.Downloader[1] != "command" {
-		t.Errorf("数组解析 = %v", cfg.Download.Downloader)
+	if len(cfg.Downloader.Method) != 2 || cfg.Downloader.Method[0] != "aria2" || cfg.Downloader.Method[1] != "command" {
+		t.Errorf("数组解析 = %v", cfg.Downloader.Method)
 	}
 
 	dir = t.TempDir()
 	path = filepath.Join(dir, "config.toml")
-	data := `[download]
-downloader = ["aria2"]
-
-[download.aria2]
-endpoint = "http://127.0.0.1:6801/jsonrpc"
-secret = "s3cret"
-
-[download.command]
-args = ["/path with space/app", "{url}"]
+	data := `[downloader]
+method = ["aria2"]
+aria2.endpoint = "http://127.0.0.1:6801/jsonrpc"
+aria2.secret = "s3cret"
+command.args = ["/path with space/app", "{url}"]
 `
 	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
 		t.Fatal(err)
@@ -128,17 +124,17 @@ args = ["/path with space/app", "{url}"]
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Download.Aria2.EffectiveEndpoint() != "http://127.0.0.1:6801/jsonrpc" ||
-		cfg.Download.Aria2.Secret != "s3cret" {
-		t.Errorf("aria2 配置 = %+v", cfg.Download.Aria2)
+	if cfg.Downloader.Aria2.EffectiveEndpoint() != "http://127.0.0.1:6801/jsonrpc" ||
+		cfg.Downloader.Aria2.Secret != "s3cret" {
+		t.Errorf("aria2 配置 = %+v", cfg.Downloader.Aria2)
 	}
-	if len(cfg.Download.Command.Args) != 2 || cfg.Download.Command.Args[0] != "/path with space/app" {
-		t.Errorf("command 配置 = %+v", cfg.Download.Command)
+	if len(cfg.Downloader.Command.Args) != 2 || cfg.Downloader.Command.Args[0] != "/path with space/app" {
+		t.Errorf("command 配置 = %+v", cfg.Downloader.Command)
 	}
 	if got := (Aria2DownloadConfig{}).EffectiveEndpoint(); got != DefaultAria2Endpoint {
 		t.Errorf("默认 endpoint = %q", got)
 	}
-	if got := (DownloadConfig{}).EffectiveDownloaders(); len(got) != 1 || got[0] != "browser" {
+	if got := (DownloaderConfig{}).EffectiveDownloaders(); len(got) != 1 || got[0] != "browser" {
 		t.Errorf("默认 downloader = %v", got)
 	}
 }
@@ -146,8 +142,8 @@ args = ["/path with space/app", "{url}"]
 func TestValidateDownloadConfig(t *testing.T) {
 	base := func(dl ...string) Config {
 		return Config{
-			Serein:   SereinConfig{Host: "127.0.0.1", Port: 12510, FetchConcurrency: 4},
-			Download: DownloadConfig{Downloader: DownloaderList(dl)},
+			Serein:     SereinConfig{Host: "127.0.0.1", Port: 12510, FetchConcurrency: 4},
+			Downloader: DownloaderConfig{Method: DownloaderList(dl)},
 		}
 	}
 	cases := []struct {
@@ -156,39 +152,39 @@ func TestValidateDownloadConfig(t *testing.T) {
 		want string
 	}{
 		{"默认浏览器合法", base(), ""},
-		{"未识别下载器", base("aria2", "aria1"), "download.downloader"},
-		{"空字符串下载器", base(""), "download.downloader"},
-		{"aria2 缺少密钥", base("aria2"), "download.aria2.secret 不能为空"},
+		{"未识别下载器", base("aria2", "aria1"), "downloader.method"},
+		{"空字符串下载器", base(""), "downloader.method"},
+		{"aria2 缺少密钥", base("aria2"), "downloader.aria2.secret 不能为空"},
 		{"aria2 非法端点", func() Config {
 			c := base("aria2")
-			c.Download.Aria2.Endpoint = "ftp://127.0.0.1:6800/jsonrpc"
-			c.Download.Aria2.Secret = "s"
+			c.Downloader.Aria2.Endpoint = "ftp://127.0.0.1:6800/jsonrpc"
+			c.Downloader.Aria2.Secret = "s"
 			return c
-		}(), "download.aria2.endpoint 不合法"},
+		}(), "downloader.aria2.endpoint 不合法"},
 		{"aria2 默认端点加密钥合法", func() Config {
 			c := base("aria2")
-			c.Download.Aria2.Secret = "s"
+			c.Downloader.Aria2.Secret = "s"
 			return c
 		}(), ""},
-		{"command 缺少 args", base("command"), "download.command.args 不能为空"},
+		{"command 缺少 args", base("command"), "downloader.command.args 不能为空"},
 		{"command 缺少 {url}", func() Config {
 			c := base("command")
-			c.Download.Command.Args = []string{"aria2c"}
+			c.Downloader.Command.Args = []string{"aria2c"}
 			return c
-		}(), "download.command.args 缺少 {url}"},
+		}(), "downloader.command.args 缺少 {url}"},
 		{"command 第一项为空", func() Config {
 			c := base("command")
-			c.Download.Command.Args = []string{"", "{url}"}
+			c.Downloader.Command.Args = []string{"", "{url}"}
 			return c
-		}(), "download.command.args 第一项不能为空"},
+		}(), "downloader.command.args 第一项不能为空"},
 		{"command 路径含空格合法", func() Config {
 			c := base("command")
-			c.Download.Command.Args = []string{"/path with space/aria2c", "{url}"}
+			c.Downloader.Command.Args = []string{"/path with space/aria2c", "{url}"}
 			return c
 		}(), ""},
 		{"未使用的配置不校验", func() Config {
 			c := base("browser")
-			c.Download.Aria2.Endpoint = "bad"
+			c.Downloader.Aria2.Endpoint = "bad"
 			return c
 		}(), ""},
 	}

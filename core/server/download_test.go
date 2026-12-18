@@ -40,8 +40,8 @@ func TestDownloadDoesNotLeakZombies(t *testing.T) {
 		t.Skip("没有 true 命令")
 	}
 	cfg := store.Config{}
-	cfg.Download.Downloader = store.DownloaderList{"command"}
-	cfg.Download.Command.Args = []string{exe, "{url}"}
+	cfg.Downloader.Method = store.DownloaderList{"command"}
+	cfg.Downloader.Command.Args = []string{exe, "{url}"}
 	s := &Server{config: cfg}
 
 	// 预热，避免把首次调度的噪声算进来

@@ -90,10 +90,10 @@ func TestDispatchDownloadChain(t *testing.T) {
 
 	// aria2 连接失败后继续尝试 command
 	s := &Server{config: store.Config{}}
-	s.config.Download.Downloader = store.DownloaderList{"aria2", "command"}
-	s.config.Download.Aria2.Endpoint = "http://127.0.0.1:1/jsonrpc"
-	s.config.Download.Aria2.Secret = "secret"
-	s.config.Download.Command.Args = []string{exe, "{url}"}
+	s.config.Downloader.Method = store.DownloaderList{"aria2", "command"}
+	s.config.Downloader.Aria2.Endpoint = "http://127.0.0.1:1/jsonrpc"
+	s.config.Downloader.Aria2.Secret = "secret"
+	s.config.Downloader.Command.Args = []string{exe, "{url}"}
 	status, msg := s.dispatchDownload("https://example.com/a.zip")
 	if status != "ok" || msg != "已调用 "+exe {
 		t.Fatalf("状态 = %q 消息 = %q", status, msg)
@@ -104,7 +104,7 @@ func TestDispatchDownloadChain(t *testing.T) {
 
 	// 全部失败后回落浏览器
 	opened = ""
-	s.config.Download.Downloader = store.DownloaderList{"aria2"}
+	s.config.Downloader.Method = store.DownloaderList{"aria2"}
 	status, msg = s.dispatchDownload("https://example.com/b.zip")
 	if status != "ok" || opened != "https://example.com/b.zip" {
 		t.Fatalf("状态 = %q 消息 = %q 打开 = %q", status, msg, opened)
@@ -123,8 +123,8 @@ func TestDispatchDownloadChain(t *testing.T) {
 
 	// command 找不到时回落到浏览器
 	opened = ""
-	s.config.Download.Downloader = store.DownloaderList{"command"}
-	s.config.Download.Command.Args = []string{"definitely-not-a-command-serein", "{url}"}
+	s.config.Downloader.Method = store.DownloaderList{"command"}
+	s.config.Downloader.Command.Args = []string{"definitely-not-a-command-serein", "{url}"}
 	status, msg = s.dispatchDownload("https://example.com/d.zip")
 	if status != "ok" || opened != "https://example.com/d.zip" || !strings.Contains(msg, "未找到") {
 		t.Fatalf("命令缺失: 状态 = %q 消息 = %q 打开 = %q", status, msg, opened)

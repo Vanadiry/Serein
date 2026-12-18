@@ -38,7 +38,7 @@ func (s *Server) handleCallDownloader(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body.URL = u
-	log.Logf("[download] %s (downloader=%q)", body.URL, s.config.Download.EffectiveDownloaders())
+	log.Logf("[download] %s (downloader=%q)", body.URL, s.config.Downloader.EffectiveDownloaders())
 	status, message := s.dispatchDownload(body.URL)
 	writeJSON(w, http.StatusOK, map[string]string{"status": status, "message": message})
 }
@@ -46,7 +46,7 @@ func (s *Server) handleCallDownloader(w http.ResponseWriter, r *http.Request) {
 // dispatchDownload 按配置顺序尝试下载器，全部失败后回落到浏览器
 func (s *Server) dispatchDownload(targetURL string) (string, string) {
 	var failures []string
-	for _, method := range s.config.Download.EffectiveDownloaders() {
+	for _, method := range s.config.Downloader.EffectiveDownloaders() {
 		switch method {
 		case "browser":
 			openBrowser(targetURL)
@@ -61,7 +61,7 @@ func (s *Server) dispatchDownload(targetURL string) (string, string) {
 			return "ok", "已发送到 Neat Download Manager"
 
 		case "aria2":
-			if err := sendToAria2(s.config.Download.Aria2, targetURL); err != nil {
+			if err := sendToAria2(s.config.Downloader.Aria2, targetURL); err != nil {
 				log.LogfWarn("[download] aria2: %v", err)
 				failures = append(failures, "aria2 RPC 调用失败")
 				continue
@@ -69,7 +69,7 @@ func (s *Server) dispatchDownload(targetURL string) (string, string) {
 			return "ok", "已发送到 aria2"
 
 		case "command":
-			program, err := runDownloadCommand(s.config.Download.Command, targetURL)
+			program, err := runDownloadCommand(s.config.Downloader.Command, targetURL)
 			if err != nil {
 				log.LogfWarn("[download] command: %v", err)
 				failures = append(failures, err.Error())
@@ -112,7 +112,7 @@ func sendToAria2(cfg store.Aria2DownloadConfig, targetURL string) error {
 	endpoint := cfg.EffectiveEndpoint()
 	parsed, err := url.Parse(endpoint)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return fmt.Errorf("download.aria2.endpoint 不合法")
+		return fmt.Errorf("downloader.aria2.endpoint 不合法")
 	}
 	payload := map[string]any{
 		"jsonrpc": "2.0",

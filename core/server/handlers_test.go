@@ -72,9 +72,9 @@ func TestHandleConfig(t *testing.T) {
 	}
 
 	// 单下载器
-	cfg := store.Config{Download: store.DownloadConfig{
-		Downloader: store.DownloaderList{"ndm"},
-		Aria2:      store.Aria2DownloadConfig{Secret: "unused"},
+	cfg := store.Config{Downloader: store.DownloaderConfig{
+		Method: store.DownloaderList{"ndm"},
+		Aria2:  store.Aria2DownloadConfig{Secret: "unused"},
 	}}
 	kv, _ = load(t, cfg)
 	if kv["下载器"] != "Neat Download Manager" {
@@ -85,8 +85,8 @@ func TestHandleConfig(t *testing.T) {
 	}
 
 	// 调用链与详细配置
-	cfg.Download = store.DownloadConfig{
-		Downloader: store.DownloaderList{"aria2", "command"},
+	cfg.Downloader = store.DownloaderConfig{
+		Method: store.DownloaderList{"aria2", "command"},
 		Aria2: store.Aria2DownloadConfig{
 			Endpoint: "http://127.0.0.1:6801/jsonrpc",
 			Secret:   "supersecretvalue",
@@ -383,7 +383,7 @@ func TestServeAppJS(t *testing.T) {
 		"assets/app.min.js": &fstest.MapFile{Data: []byte(`var a="__DL__";var b="__DL_TYPE__";`)},
 	}
 	s := &Server{webFS: webFS, config: store.Config{}}
-	s.config.Download.Downloader = store.DownloaderList{"ndm"}
+	s.config.Downloader.Method = store.DownloaderList{"ndm"}
 
 	rec := httptest.NewRecorder()
 	if !s.serveAppJS(rec, "/assets/app.min.js") {
@@ -395,7 +395,7 @@ func TestServeAppJS(t *testing.T) {
 	}
 
 	// 调用链按配置顺序展示
-	s.config.Download.Downloader = store.DownloaderList{"aria2", "command"}
+	s.config.Downloader.Method = store.DownloaderList{"aria2", "command"}
 	rec = httptest.NewRecorder()
 	if !s.serveAppJS(rec, "/assets/app.min.js") {
 		t.Fatal("应处理 app.min.js")

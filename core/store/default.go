@@ -7,15 +7,11 @@ port = 12510                     # 监听端口
 fetch_concurrency = 8            # 检查更新与规则同步的并发数
 platforms = ["macos", "windows"] # 全局平台偏好，可被 Tracker 中的记录覆盖
 
-[download]
-# downloader = ["browser"]       # 下载器数组：browser | ndm | aria2 | command，按顺序回退到浏览器
-
-# [download.aria2]
-# endpoint = "http://127.0.0.1:6800/jsonrpc" # JSON-RPC 地址
-# secret = "xxx"                             # 密钥
-
-# [download.command]
-# args = ["aria2c", "{url}"]     # 第一项为程序路径，{url} 会替换为下载链接，路径可包含空格
+[downloader]
+# method = ["browser"]            # 下载器数组：browser | ndm | aria2 | command，按顺序回退到浏览器
+# aria2.endpoint = "http://127.0.0.1:6800/jsonrpc" # JSON-RPC 地址
+# aria2.secret = "xxx"            # 密钥
+# command.args = ["aria2c", "{url}"] # 第一项为程序路径，{url} 会替换为下载链接，路径可包含空格
 
 [access]
 # allow_private = false          # 是否允许访问私网与保留地址

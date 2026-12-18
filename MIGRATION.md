@@ -12,36 +12,36 @@
 `download.concurrency` 移至 `[serein].fetch_concurrency`。  
 `tracker.platforms` 移至 `[serein].platforms`。
 
+旧的 `[download]` 段改为 `[downloader]`，其内部变更参考下表：
+
 | 旧配置 | 新配置 |
 | --- | --- |
 | 未配置 `downloader` | 保持默认 |
-| `downloader = ""` | 删除该项，或改为 `downloader = ["browser"]` |
-| `downloader = "browser"` | 改为 `downloader = ["browser"]` |
-| `downloader = "ndm"` | 改为 `downloader = ["ndm"]` |
-| `downloader = "aria2c {url}"`（自定义命令） | 改为 `downloader = ["command"]` 并配置 `[download.command].args` |
+| `downloader = ""` | 删除该项，或改为 `method = ["browser"]` |
+| `downloader = "browser"` | 改为 `method = ["browser"]` |
+| `downloader = "ndm"` | 改为 `method = ["ndm"]` |
+| `downloader = "aria2c {url}"`（自定义命令） | 改为 `method = ["command"]` 并配置 `command.args` |
 
 ### aria2
 
 新增 `aria2` 下载方式，可对接兼容 aria2 RPC 的下载器。
 
 ```toml
-[download]
-downloader = ["aria2"]
-
-[download.aria2]
-endpoint = "http://127.0.0.1:6800/jsonrpc"
-secret = "..."
+[downloader]
+method = ["aria2"]
+aria2.endpoint = "http://127.0.0.1:6800/jsonrpc"
+aria2.secret = "..."
 ```
 
 `endpoint` 省略时使用 `http://127.0.0.1:6800/jsonrpc`，`secret` 必填。
 
 ### 下载器顺序
 
-`downloader` 现在改为数组，支持顺序尝试。
+`method` 使用数组，支持顺序尝试。
 
 ```toml
-[download]
-downloader = ["aria2", "ndm"]
+[downloader]
+method = ["aria2", "ndm"]
 ```
 
 ### 源配置
