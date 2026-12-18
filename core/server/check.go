@@ -292,7 +292,7 @@ func (s *Server) buildCheckJobs(ctx context.Context, entries []store.TrackerEntr
 		report(CheckError{Message: fmt.Sprintf("加载用户数据失败：%v", udErr)})
 	}
 
-	conc := s.config.Download.Concurrency
+	conc := s.config.Serein.FetchConcurrency
 
 	var jobs []checkJob
 	for _, entry := range entries {
@@ -720,7 +720,7 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 		p.Close()
 	}()
 	ctx := p.Context()
-	conc := s.config.Download.Concurrency
+	conc := s.config.Serein.FetchConcurrency
 	if conc < 1 {
 		conc = 1
 	}

@@ -7,7 +7,9 @@
 
 ### 下载器配置
 
-建议先备份配置文件，然后根据下述内容修改 `[download]` 段。
+建议先备份 `config.toml` 配置文件，然后根据下述内容修改。
+
+`download.concurrency` 移至 `[serein].fetch_concurrency`。
 
 | 旧配置 | 新配置 |
 | --- | --- |

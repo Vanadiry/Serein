@@ -47,8 +47,9 @@ func (c Config) ProxyURL() *url.URL {
 }
 
 type SereinConfig struct {
-	Host string `toml:"host"`
-	Port int    `toml:"port"`
+	Host             string `toml:"host"`
+	Port             int    `toml:"port"`
+	FetchConcurrency int    `toml:"fetch_concurrency"`
 }
 
 type TrackerConfig struct {
@@ -79,10 +80,9 @@ type CommandDownloadConfig struct {
 }
 
 type DownloadConfig struct {
-	Concurrency int                   `toml:"concurrency"`
-	Downloader  DownloaderList        `toml:"downloader,omitempty"`
-	Aria2       Aria2DownloadConfig   `toml:"aria2,omitempty"`
-	Command     CommandDownloadConfig `toml:"command,omitempty"`
+	Downloader DownloaderList        `toml:"downloader,omitempty"`
+	Aria2      Aria2DownloadConfig   `toml:"aria2,omitempty"`
+	Command    CommandDownloadConfig `toml:"command,omitempty"`
 }
 
 // EffectiveDownloaders 返回实际使用的下载器顺序，未配置时为 browser
@@ -129,6 +129,11 @@ func LoadConfig(home string) (Config, error) {
 				}
 			}
 		}
+		if download, ok := raw["download"].(map[string]any); ok {
+			if _, ok := download["concurrency"]; ok {
+				return Config{}, fmt.Errorf("read config: download.concurrency 已移除")
+			}
+		}
 	}
 	var cfg Config
 	if err := toml.Unmarshal(data, &cfg); err != nil {
@@ -168,8 +173,8 @@ func (c Config) Validate() []string {
 	if c.Serein.Port < 1 || c.Serein.Port > 65535 {
 		errs = append(errs, fmt.Sprintf("serein.port 值为 %d，不合法，应当在 1-65535 之间", c.Serein.Port))
 	}
-	if c.Download.Concurrency < 1 {
-		errs = append(errs, fmt.Sprintf("download.concurrency 值为 %d，不合法，应当大于等于 1", c.Download.Concurrency))
+	if c.Serein.FetchConcurrency < 1 {
+		errs = append(errs, fmt.Sprintf("serein.fetch_concurrency 值为 %d，不合法，应当大于等于 1", c.Serein.FetchConcurrency))
 	}
 	usedDownloaders := map[string]bool{}
 	for _, dl := range c.Download.EffectiveDownloaders() {

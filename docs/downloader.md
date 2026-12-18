@@ -11,7 +11,6 @@
 
 ```toml
 [download]
-concurrency = 8
 downloader = ["aria2", "command"]
 # ndm 与 browser 不需要子表配置
 

@@ -10,12 +10,12 @@ Serein 首次启动时，会生成默认配置：
 [serein]
 host = "127.0.0.1"               # 监听地址，设为 0.0.0.0 则允许局域网访问
 port = 12510                     # 监听端口
+fetch_concurrency = 8            # 检查更新与规则同步的并发数
 
 [tracker]
 platforms = ["macos", "windows"] # 全局平台偏好，可被 Tracker 中的记录覆盖
 
 [download]
-concurrency = 8                  # 检查更新时的并发数
 # downloader = ["browser"]       # 下载器数组：browser | ndm | aria2 | command，按顺序回退到浏览器
 
 # [download.aria2]

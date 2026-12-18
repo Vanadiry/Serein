@@ -38,6 +38,7 @@ func TestLegacySourceConfigRejected(t *testing.T) {
 		{"serein.rule_source_dev", "[serein]\nrule_source_dev = \"/tmp/source.json\"\n", "serein.rule_source_dev 已移除"},
 		{"sources.rule_source_dev", "[sources]\nrule_source_dev = \"/tmp/source.json\"\n", "sources.rule_source_dev 已移除"},
 		{"sources.rules_dev", "[sources]\nrules_dev = [\"/tmp/source\"]\n", "sources.rules_dev 已移除"},
+		{"download.concurrency", "[download]\nconcurrency = 8\n", "download.concurrency 已移除"},
 	}
 	for _, tc := range cases {
 		dir := t.TempDir()
@@ -110,7 +111,6 @@ func TestDownloadConfigParse(t *testing.T) {
 	dir = t.TempDir()
 	path = filepath.Join(dir, "config.toml")
 	data := `[download]
-concurrency = 4
 downloader = ["aria2"]
 
 [download.aria2]
@@ -145,8 +145,8 @@ args = ["/path with space/app", "{url}"]
 func TestValidateDownloadConfig(t *testing.T) {
 	base := func(dl ...string) Config {
 		return Config{
-			Serein:   SereinConfig{Host: "127.0.0.1", Port: 12510},
-			Download: DownloadConfig{Concurrency: 4, Downloader: DownloaderList(dl)},
+			Serein:   SereinConfig{Host: "127.0.0.1", Port: 12510, FetchConcurrency: 4},
+			Download: DownloadConfig{Downloader: DownloaderList(dl)},
 		}
 	}
 	cases := []struct {
@@ -247,19 +247,17 @@ func TestProxyURL(t *testing.T) {
 
 func TestConfigValidate(t *testing.T) {
 	valid := Config{
-		Serein:   SereinConfig{Host: "127.0.0.1", Port: 8080},
-		Download: DownloadConfig{Concurrency: 4},
+		Serein: SereinConfig{Host: "127.0.0.1", Port: 8080, FetchConcurrency: 4},
 	}
 	if errs := valid.Validate(); len(errs) != 0 {
 		t.Fatalf("合法配置不应报错: %v", errs)
 	}
 
 	bad := Config{
-		Download: DownloadConfig{Concurrency: 0},
-		Proxy:    ProxyConfig{Port: 1080}, // 有 port 无 host
+		Proxy: ProxyConfig{Port: 1080}, // 有 port 无 host
 	}
 	errs := bad.Validate()
-	// serein.host 空 + serein.port 非法 + concurrency<1 + proxy.port 无 host
+	// serein.host 空 + serein.port 非法 + fetch_concurrency<1 + proxy.port 无 host
 	if len(errs) != 4 {
 		t.Fatalf("应报 4 个错误，得到 %d: %v", len(errs), errs)
 	}

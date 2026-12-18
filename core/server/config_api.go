@@ -44,7 +44,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	kv := map[string]string{
 		"监听地址": fmt.Sprintf("%s:%d", cfg.Serein.Host, cfg.Serein.Port),
 		"下载器":  formatDownloaderChain(cfg.Download),
-		"并发数":  fmt.Sprintf("%d", cfg.Download.Concurrency),
+		"拉取并发": fmt.Sprintf("%d", cfg.Serein.FetchConcurrency),
 		"默认平台": strings.Join(cfg.Tracker.Platforms, ", "),
 	}
 	if downloaderUses(cfg.Download, "aria2") {

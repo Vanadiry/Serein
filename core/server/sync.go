@@ -44,7 +44,7 @@ func (s *Server) syncRules(w http.ResponseWriter) {
 	p := progress.NewProgress(0)
 	goSafe("sync", p, func() {
 		defer s.syncRunning.Store(false)
-		store.SyncAllSourcesAsync(s.home, s.config.Sources.Rules, s.config.Download.Concurrency, p, s.reloadRules)
+		store.SyncAllSourcesAsync(s.home, s.config.Sources.Rules, s.config.Serein.FetchConcurrency, p, s.reloadRules)
 	})
 	writeJSON(w, http.StatusOK, map[string]string{"task_id": p.ID})
 }
