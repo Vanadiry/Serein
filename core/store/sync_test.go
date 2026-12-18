@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/vanadiry/serein/core/progress"
 )
 
 func TestReadURLOrFileExpandsHome(t *testing.T) {
@@ -18,6 +21,51 @@ func TestReadURLOrFileExpandsHome(t *testing.T) {
 	got, err := readURLOrFile(context.Background(), "~/profile.json", 1024)
 	if err != nil || string(got) != "ok" {
 		t.Fatalf("读取 ~ 路径失败: %q %v", got, err)
+	}
+}
+
+// 本地规则源配置为 ~ 路径时，递归得到的子源与规则文件路径也应展开
+func TestLocalSourceExpandsHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	root := filepath.Join(home, "PrivateSRL")
+	sub := filepath.Join(root, "github-mirror")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, sourceFileName),
+		[]byte(`{"source_id":"PrivateSRL","type":"list","files":["github-mirror/_source.json"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub, sourceFileName),
+		[]byte(`{"source_id":"github-mirror","type":"rules","files":{"a.toml":"1"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub, "a.toml"), []byte("hello"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	info, raw, err := fetchSourceInfo(ctx, "~/PrivateSRL/_source.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := progress.NewProgress(0)
+	defer p.Close()
+	claimed := &idClaimer{ids: map[string]bool{}}
+	rootNode, fails := walkSource(ctx, info, raw, "~/PrivateSRL/_source.json", info.ID, 1, claimed, p)
+	if len(fails) != 0 {
+		t.Fatalf("子源加载失败: %+v", fails)
+	}
+	leaves := flattenLeaves(rootNode)
+	if len(leaves) != 1 || leaves[0].id != "github-mirror" || strings.HasPrefix(leaves[0].baseURL, "~") {
+		t.Fatalf("叶子源路径未展开: %+v", leaves)
+	}
+	got, err := readLeafFile(ctx, leaves[0].baseURL, leaves[0].isWeb, "a.toml")
+	if err != nil || string(got) != "hello" {
+		t.Fatalf("读取本地规则失败: %q %v", got, err)
 	}
 }
 

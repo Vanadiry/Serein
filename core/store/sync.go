@@ -311,6 +311,12 @@ func (c *idClaimer) claim(id string) bool {
 // 下载开始之前
 func walkSource(ctx context.Context, s *SourceInfo, rawBody []byte, sourceURL, destRel string, conc int, claimed *idClaimer, p *progress.Progress) (*sourceNode, []syncFailure) {
 	isLocal := !strings.HasPrefix(sourceURL, "http://") && !strings.HasPrefix(sourceURL, "https://")
+	if isLocal {
+		// 本地源路径可能以 ~ 开头，后续拼接子源和规则文件路径需要先展开
+		if expanded, err := expandHome(sourceURL); err == nil {
+			sourceURL = expanded
+		}
+	}
 	baseURL := s.BaseURL
 	if baseURL == "" {
 		baseURL = filepath.Dir(sourceURL)
@@ -318,6 +324,10 @@ func walkSource(ctx context.Context, s *SourceInfo, rawBody []byte, sourceURL, d
 			if idx := strings.LastIndex(sourceURL, "/"); idx >= 0 {
 				baseURL = sourceURL[:idx]
 			}
+		}
+	} else if isLocal {
+		if expanded, err := expandHome(baseURL); err == nil {
+			baseURL = expanded
 		}
 	}
 	node := &sourceNode{info: s, rawBody: rawBody, baseURL: baseURL, isWeb: !isLocal, destRel: destRel}
