@@ -35,7 +35,6 @@
         "languages": ["SimpChinese", "English"]
       }
     },
-    "copyright": "Copyright © 2026 Vanadiry",
     "longDescription": "软件更新追踪器",
     "android": {
       "debugApplicationIdSuffix": ".debug"

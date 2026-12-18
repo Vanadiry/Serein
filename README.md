@@ -40,6 +40,9 @@ Windows 双击运行即可。
 运行时，请保持终端窗口打开。程序启动后，会自动拉起浏览器。  
 如果浏览器没有自动打开，请访问 `http://127.0.0.1:12510`（或配置中的地址和端口）。
 
-## 贡献
+## 贡献和许可
 
-见 [CONTRIBUTING.md](/CONTRIBUTING.md)。
+感谢你愿意为 Serein 贡献数据，请阅读[贡献指南](CONTRIBUTING.md)。  
+本仓库内容使用 [GNU Affero General Public License v3.0](LICENSE) 许可（AGPL-3.0-only），为 Serein 提交的贡献内容默认以相同协议发布。  
+
+Copyright (C) 2026 Vanadiry
