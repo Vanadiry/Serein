@@ -29,6 +29,7 @@
     --safe-right: env(safe-area-inset-right, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
+    --topbar-h: 49px;
     color-scheme: dark;
 }
 
@@ -286,10 +287,12 @@ main > div:not(.hidden) {
         100vw - 32px - var(--safe-left, 0px) - var(--safe-right, 0px)
     );
     max-height: calc(
-        100vh - 32px - var(--safe-top, 0px) - var(--safe-bottom, 0px)
+        100vh - 16px - var(--topbar-h, 49px) - var(--safe-top, 0px) -
+            var(--safe-bottom, 0px)
     );
     max-height: calc(
-        100dvh - 32px - var(--safe-top, 0px) - var(--safe-bottom, 0px)
+        100dvh - 16px - var(--topbar-h, 49px) - var(--safe-top, 0px) -
+            var(--safe-bottom, 0px)
     );
     overflow-y: auto;
     overscroll-behavior: contain;

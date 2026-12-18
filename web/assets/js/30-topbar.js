@@ -46,6 +46,16 @@ function renderTopbar(current) {
         </nav>
       </div>
     </div>`;
+    var syncTopbarHeight = function () {
+        document.documentElement.style.setProperty(
+            "--topbar-h",
+            tb.getBoundingClientRect().height + "px"
+        );
+    };
+    syncTopbarHeight();
+    if (typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(syncTopbarHeight).observe(tb);
+    }
     if (isRules) {
         document
             .getElementById("btn-sync")
