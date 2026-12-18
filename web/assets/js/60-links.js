@@ -122,7 +122,7 @@ function linkWithTooltip(href, innerHTML, os, opts) {
             "<span" +
             ' data-dl="' +
             escapeAttr(command) +
-            '" class="cursor-pointer" data-tip="' +
+            '" class="cursor-pointer inline-flex items-center justify-center w-7 h-7 shrink-0" data-tip="' +
             escapeAttr(commandTip) +
             '" onmouseenter="showTooltip(event)" onmouseleave="hideTooltip()"' +
             ' onclick="event.stopPropagation();copyCommandText(this.dataset.dl)">' +
@@ -140,7 +140,7 @@ function linkWithTooltip(href, innerHTML, os, opts) {
         hrefAttr +
         '" data-dl="' +
         escapeAttr(dl) +
-        '" class="no-underline" data-tip="' +
+        '" class="no-underline inline-flex items-center justify-center w-7 h-7 shrink-0" data-tip="' +
         escapeAttr(tipHTML) +
         '" onmouseenter="showTooltip(event)" onmouseleave="hideTooltip()"';
     var method = opts.method || "";

@@ -124,7 +124,7 @@
                 <button
                     type="button"
                     onclick={() => onConfirm(app.app_id)}
-                    class="border-0 bg-transparent p-0 cursor-pointer inline-flex items-center justify-center"
+                    class="border-0 bg-transparent p-0 cursor-pointer w-7 h-7 shrink-0 inline-flex items-center justify-center"
                     data-tip="确认这个更新"
                     onmouseenter={(e) => window.showTooltip(e, "确认这个更新")}
                     onmouseleave={() => window.hideTooltip()}
@@ -136,7 +136,7 @@
         <button
             type="button"
             onclick={() => onEdit(app.app_id)}
-            class="border-0 bg-transparent p-0 cursor-pointer"
+            class="border-0 bg-transparent p-0 cursor-pointer w-7 h-7 shrink-0 inline-flex items-center justify-center"
             data-tip="修改已记录的版本号"
             onmouseenter={(e) => window.showTooltip(e, "修改已记录的版本号")}
             onmouseleave={() => window.hideTooltip()}
@@ -151,7 +151,7 @@
                     app.official_website || "",
                     app.name || app.app_id
                 )}
-            class="cursor-pointer hover:opacity-80 transition-opacity border-0 bg-transparent p-0"
+            class="cursor-pointer hover:opacity-80 transition-opacity border-0 bg-transparent p-0 w-7 h-7 shrink-0 inline-flex items-center justify-center"
             data-tip="官网/下载地址"
             onmouseenter={(e) => window.showTooltip(e, "官网/下载地址")}
             onmouseleave={() => window.hideTooltip()}
@@ -161,7 +161,7 @@
         <button
             type="button"
             onclick={() => onRefresh(app.app_id)}
-            class="border-0 bg-transparent p-0 cursor-pointer"
+            class="border-0 bg-transparent p-0 cursor-pointer w-7 h-7 shrink-0 inline-flex items-center justify-center"
             data-tip="检查更新"
             onmouseenter={(e) => window.showTooltip(e, "检查更新")}
             onmouseleave={() => window.hideTooltip()}
