@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@source "../src";
+
 :root {
     --c-bg: #1d1d1d;
     --c-surface: #202028;

@@ -182,6 +182,9 @@ func (s *Server) registerRoutes() {
 			if s.serveAppJS(w, r.URL.Path) {
 				return
 			}
+			if s.serveThemeJS(w, r.URL.Path) {
+				return
+			}
 			fileServer.ServeHTTP(w, r)
 		})
 	}
@@ -201,10 +204,24 @@ func (s *Server) serveAppJS(w http.ResponseWriter, path string) bool {
 	w.Header().Set("Content-Type", "application/javascript")
 	data = bytes.Replace(data, []byte(`"__DL__"`), dlDesc, 1)
 	data = bytes.Replace(data, []byte(`"__DL_TYPE__"`), dlType, 1)
+	w.Write(data)
+	return true
+}
+
+// serveThemeJS 在 theme.min.js 前注入偏好，供首屏主题初始化使用
+func (s *Server) serveThemeJS(w http.ResponseWriter, path string) bool {
+	if path != "/assets/theme.min.js" {
+		return false
+	}
+	data, err := fs.ReadFile(s.webFS, "assets/theme.min.js")
+	if err != nil {
+		return false
+	}
 	prefs, _ := json.Marshal(store.BuildPreferencesKV(s.home))
 	prefix := append([]byte("window.SEREIN_PREFS="), prefs...)
 	prefix = append(prefix, ';', '\n')
 	data = append(prefix, data...)
+	w.Header().Set("Content-Type", "application/javascript")
 	w.Write(data)
 	return true
 }

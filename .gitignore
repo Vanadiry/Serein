@@ -10,6 +10,7 @@ node_modules/
 build/
 web-dist/*
 !web-dist/.gitkeep
+__pycache__/
 
 # Tauri
 /src-tauri/target/

@@ -1,0 +1,584 @@
+<script>
+    import { onMount, onDestroy } from "svelte";
+    import TrackerSidebar from "./TrackerSidebar.svelte";
+    import SoftwareRow from "./SoftwareRow.svelte";
+    import { showCheckDone } from "./check-errors.js";
+    import { versionStatusOf } from "./version.js";
+
+    let trackers = $state([]);
+    let currentTracker = $state(null);
+    let checkResults = $state({});
+    let softwareList = $state([]);
+    let detailLoaded = $state(false);
+    let multiSelect = $state(false);
+    let selectedTrackers = $state([]);
+
+    let prevMainView = "placeholder";
+    let detailSeq = 0;
+
+    $effect(function () {
+        window.checkResults = checkResults;
+    });
+
+    $effect(function () {
+        var isMulti = multiSelect;
+        var n = selectedTrackers.length;
+        var cur = currentTracker;
+        var btn = document.getElementById("btn-tracker-check");
+        if (!btn) return;
+        if (isMulti) {
+            btn.style.display = "";
+            btn.textContent = "检查已选定 (" + n + ")";
+            btn.disabled = n === 0;
+            btn.classList.toggle("opacity-50", n === 0);
+        } else {
+            btn.textContent = "检查当前 Tracker";
+            btn.disabled = false;
+            btn.classList.remove("opacity-50");
+            btn.style.display = cur ? "" : "none";
+        }
+    });
+
+    async function loadTrackers() {
+        try {
+            trackers = (await window.api("/api/tracker/list/all")) || [];
+        } catch (e) {
+            window.showRequestError(e);
+        }
+    }
+
+    function trackerName(id) {
+        var t = trackers.find(function (x) {
+            return x.id === id;
+        });
+        return t ? t.display_name || t.id : id;
+    }
+
+    function setCheckResults(next) {
+        checkResults = next;
+    }
+
+    function mergeCheckResults(data) {
+        if (!Array.isArray(data)) return;
+        var next = { ...checkResults };
+        for (const r of data) next[r.app_id] = r;
+        setCheckResults(next);
+    }
+
+    function appVersionStatus(appId) {
+        return versionStatusOf(checkResults[appId]);
+    }
+
+    function hasAppUpdate(appId) {
+        return appVersionStatus(appId) === "update";
+    }
+
+    function highlightRow(el) {
+        if (!el) return;
+        el.scrollIntoView({ block: "center" });
+        el.classList.add("ring-2", "ring-accent");
+        setTimeout(function () {
+            el.classList.remove("ring-2", "ring-accent");
+        }, 2500);
+    }
+
+    async function jumpToTrackerUpdate(id) {
+        await selectTracker(id, true);
+    }
+
+    async function selectTracker(id, jumpToUpdate) {
+        if (multiSelect) {
+            toggleTrackerSel(id);
+            return;
+        }
+        window.scrollTo(0, 0);
+        currentTracker = id;
+        checkResults = {};
+        var cache;
+        try {
+            cache = await window.api(
+                "/api/check/result/" + encodeURIComponent(id)
+            );
+        } catch (e) {
+            window.showRequestError(e);
+            return;
+        }
+        if (currentTracker !== id) return;
+        mergeCheckResults((cache && cache.results) || []);
+        loadTrackers();
+        var data = await loadTrackerDetail(id);
+        if (currentTracker !== id || !jumpToUpdate) return;
+        var first = (data || []).find((d) => hasAppUpdate(d.app_id));
+        if (!first) return;
+        setTimeout(function () {
+            var el = document.querySelector(
+                '#software-list [data-appid="' + CSS.escape(first.app_id) + '"]'
+            );
+            highlightRow(el);
+        }, 150);
+    }
+
+    async function loadTrackerDetail(id) {
+        var mySeq = ++detailSeq;
+        var data;
+        try {
+            data =
+                (await window.api(
+                    "/api/tracker/list/" + encodeURIComponent(id)
+                )) || [];
+        } catch (e) {
+            window.showRequestError(e);
+            return [];
+        }
+        if (mySeq !== detailSeq) return data;
+        softwareList = data;
+        detailLoaded = true;
+        return data;
+    }
+
+    function toggleTrackerSel(id) {
+        if (selectedTrackers.indexOf(id) >= 0) {
+            selectedTrackers = selectedTrackers.filter(function (x) {
+                return x !== id;
+            });
+        } else {
+            selectedTrackers = [...selectedTrackers, id];
+        }
+    }
+
+    function toggleMultiSelect(skipRestore) {
+        multiSelect = !multiSelect;
+        selectedTrackers = [];
+        if (multiSelect) {
+            prevMainView =
+                currentTracker && detailLoaded && softwareList.length > 0
+                    ? "software-list"
+                    : "placeholder";
+        } else if (skipRestore) {
+            // 保持当前视图，由后续 selectTracker 接管
+        } else if (currentTracker && prevMainView === "software-list") {
+            loadTrackerDetail(currentTracker);
+        }
+        loadTrackers();
+    }
+
+    async function finishCheckTracker(cancelled) {
+        if (!currentTracker) return;
+        var data;
+        try {
+            data = await window.api(
+                "/api/check/result/" + encodeURIComponent(currentTracker)
+            );
+        } catch (e) {
+            window.showRequestError(e);
+            return;
+        }
+        mergeCheckResults((data && data.results) || []);
+        var detail = await loadTrackerDetail(currentTracker);
+        loadTrackers();
+        if (cancelled) return;
+        window.showStatusToasts(detail);
+    }
+
+    function runCheck(body, onDone, confirmMsg) {
+        if (confirmMsg) {
+            window.confirmDialog(
+                confirmMsg,
+                () => window.asyncCheck("/api/check", body, onDone),
+                { title: "检查更新", okText: "开始检查" }
+            );
+        } else {
+            window.asyncCheck("/api/check", body, onDone);
+        }
+    }
+
+    async function afterCheckJump(orderIds) {
+        await loadTrackers();
+        var order =
+            orderIds && orderIds.length
+                ? orderIds
+                : trackers.map(function (t) {
+                      return t.id;
+                  });
+        var target = null;
+        for (var i = 0; i < order.length; i++) {
+            var t = trackers.find(function (x) {
+                return x.id === order[i];
+            });
+            if (t && t.updated > 0) {
+                target = order[i];
+                break;
+            }
+        }
+        if (target) {
+            if (multiSelect) toggleMultiSelect(true);
+            await selectTracker(target);
+        } else if (multiSelect) {
+            toggleMultiSelect();
+        } else if (currentTracker) {
+            await selectTracker(currentTracker);
+        }
+    }
+
+    function checkSelected() {
+        if (!selectedTrackers.length) return;
+        var ids = selectedTrackers.slice();
+        runCheck(
+            { scope: "trackers", tracker_ids: ids },
+            function (cancelled, errs, overflow, empty, lost) {
+                showCheckDone(cancelled, errs, overflow, empty, lost);
+                if (lost) {
+                    loadTrackers();
+                    return;
+                }
+                afterCheckJump(ids);
+            },
+            "将检查选定的 " + ids.length + " 个 Tracker"
+        );
+    }
+
+    function checkTracker() {
+        runCheck(
+            { scope: "trackers", tracker_ids: [currentTracker] },
+            function (cancelled, errs, overflow, empty, lost) {
+                showCheckDone(cancelled, errs, overflow, empty, lost);
+                return finishCheckTracker(cancelled);
+            },
+            "将检查当前 Tracker 中所有软件的更新"
+        );
+    }
+
+    function checkAll() {
+        runCheck(
+            { scope: "all" },
+            function (cancelled, errs, overflow, empty, lost) {
+                showCheckDone(cancelled, errs, overflow, empty, lost);
+                if (cancelled || empty) {
+                    loadTrackers();
+                    return;
+                }
+                afterCheckJump(null);
+            },
+            "将检查所有 Tracker 中所有软件的更新"
+        );
+    }
+
+    function refreshApp(appId) {
+        runCheck(
+            { scope: "ids", ids: { [currentTracker]: [appId] } },
+            function (cancelled, errs, overflow, empty, lost) {
+                showCheckDone(cancelled, errs, overflow, empty, lost);
+                return finishCheckTracker(cancelled);
+            },
+            null
+        );
+    }
+
+    async function confirmUpdate(appId) {
+        var cr = checkResults[appId];
+        if (!cr) return;
+        var body = { app_id: appId };
+        for (const [os, p] of Object.entries(cr.platforms || {})) {
+            if (p.version_status === "update" && p.latest_version) {
+                body[os] = p.latest_version;
+            }
+        }
+        var res;
+        try {
+            res = await window.apiPost("/api/check/confirm", body);
+        } catch (e) {
+            window.showRequestError(e);
+            return;
+        }
+        if (res && res.error) return;
+        var next = { ...checkResults };
+        delete next[appId];
+        setCheckResults(next);
+        await loadTrackerDetail(currentTracker);
+        loadTrackers();
+    }
+
+    function showNewTrackerModal() {
+        var modal = window.showModal(`
+      <div class="text-base font-bold mb-4">新建 Tracker</div>
+      <input id="new-tracker-name" class="input w-full mb-3" placeholder="Tracker 名称">
+      <div class="flex gap-2">
+        <button onclick="closeModal(this.closest('.fixed'))" class="flex-1 px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">取消</button>
+        <button id="btn-create-tracker" class="flex-1 px-4 py-2 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default">创建</button>
+      </div>`);
+        var createBtn = modal.querySelector("#btn-create-tracker");
+        createBtn.onclick = async function () {
+            if (createBtn.disabled) return;
+            var name = modal.querySelector("#new-tracker-name").value.trim();
+            if (!name) return;
+            var label = createBtn.textContent;
+            createBtn.disabled = true;
+            createBtn.textContent = "创建中…";
+            var res;
+            try {
+                res = await window.apiPost("/api/tracker/new", { id: name });
+            } catch (e) {
+                createBtn.disabled = false;
+                createBtn.textContent = label;
+                window.showRequestError(e);
+                return;
+            }
+            if (res && res.error) {
+                createBtn.disabled = false;
+                createBtn.textContent = label;
+                return;
+            }
+            window.closeModal(modal);
+            loadTrackers();
+        };
+    }
+
+    async function editVersion(appId) {
+        var modal = window.showModal(`
+      <div class="text-base font-bold mb-4">编辑版本 — ${window.escapeHtml(appId)}</div>
+      <div id="edit-platforms" class="flex flex-col gap-2 mb-4"></div>
+      <div class="flex gap-2">
+        <button onclick="closeModal(this.closest('.fixed'))" class="flex-1 px-4 py-2 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">取消</button>
+        <button id="btn-save-version" class="flex-1 px-4 py-2 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default">保存</button>
+      </div>`);
+        var detail;
+        try {
+            detail = await window.api(
+                "/api/tracker/list/" + encodeURIComponent(currentTracker)
+            );
+        } catch (e) {
+            window.showRequestError(e);
+            window.closeModal(modal);
+            return;
+        }
+        var entry = (detail || []).find(function (e) {
+            return e.app_id === appId;
+        });
+        var platforms =
+            entry && entry.current_version
+                ? Object.keys(entry.current_version)
+                : [];
+        modal.querySelector("#edit-platforms").innerHTML = platforms
+            .map(function (os) {
+                var cur =
+                    (entry &&
+                        entry.current_version &&
+                        entry.current_version[os]) ||
+                    "";
+                return (
+                    '<div class="flex items-center gap-2"><span class="text-sm text-sub w-16">' +
+                    window.escapeHtml(os) +
+                    '</span><input class="input flex-1" value="' +
+                    window.escapeAttr(cur) +
+                    '" data-os="' +
+                    window.escapeAttr(os) +
+                    '"></div>'
+                );
+            })
+            .join("");
+        var firstInput = modal.querySelector("#edit-platforms input");
+        if (firstInput) {
+            firstInput.focus();
+            firstInput.select();
+        }
+        var saveBtn = modal.querySelector("#btn-save-version");
+        saveBtn.onclick = async function () {
+            if (saveBtn.disabled) return;
+            var body = { app_id: appId };
+            modal
+                .querySelectorAll("#edit-platforms input")
+                .forEach(function (inp) {
+                    body[inp.dataset.os] = inp.value.trim();
+                });
+            var label = saveBtn.textContent;
+            saveBtn.disabled = true;
+            saveBtn.textContent = "保存中…";
+            var res;
+            try {
+                res = await window.apiPost("/api/check/confirm", body);
+            } catch (e) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = label;
+                window.showRequestError(e);
+                return;
+            }
+            if (res && res.error) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = label;
+                return;
+            }
+            window.closeModal(modal);
+            var next = { ...checkResults };
+            delete next[appId];
+            setCheckResults(next);
+            await loadTrackerDetail(currentTracker);
+            loadTrackers();
+        };
+    }
+
+    onMount(function () {
+        window.renderTopbar("应用");
+        window.loadTrackers = loadTrackers;
+        var btnCheckAll = document.getElementById("btn-check-all");
+        if (btnCheckAll) btnCheckAll.onclick = checkAll;
+        var btnTrackerCheck = document.getElementById("btn-tracker-check");
+        if (btnTrackerCheck) {
+            btnTrackerCheck.onclick = function () {
+                if (multiSelect) checkSelected();
+                else checkTracker();
+            };
+        }
+        loadTrackers();
+        (async function () {
+            var qp = new URLSearchParams(location.search);
+            var tid = qp.get("tracker");
+            var aid = qp.get("app");
+            if (!tid) return;
+            await selectTracker(tid);
+            if (!aid) return;
+            setTimeout(function () {
+                var el = document.querySelector(
+                    '[data-appid="' + CSS.escape(aid) + '"]'
+                );
+                highlightRow(el);
+            }, 150);
+        })();
+    });
+
+    onDestroy(function () {
+        detailSeq++;
+        var btnCheckAll = document.getElementById("btn-check-all");
+        if (btnCheckAll) btnCheckAll.onclick = null;
+        var btnTrackerCheck = document.getElementById("btn-tracker-check");
+        if (btnTrackerCheck) btnTrackerCheck.onclick = null;
+        if (window.loadTrackers === loadTrackers) delete window.loadTrackers;
+    });
+</script>
+
+<div class="max-w-[1200px] mx-auto p-6 flex gap-6 min-h-[calc(100vh-49px)]">
+    <TrackerSidebar
+        {trackers}
+        {currentTracker}
+        {multiSelect}
+        {selectedTrackers}
+        onSelect={selectTracker}
+        onJumpUpdate={jumpToTrackerUpdate}
+        onToggleMulti={toggleMultiSelect}
+        onNewTracker={showNewTrackerModal}
+    />
+
+    <main class="flex-1 min-w-0">
+        {#if multiSelect}
+            <div
+                id="multi-view"
+                class="text-sub text-sm max-w-[600px] pt-[25vh] pl-2"
+            >
+                <h2 class="text-lg font-semibold text-text mb-3">多选模式</h2>
+                <p class="mb-4">
+                    点击左侧 Tracker
+                    进行选择，再点取消；顶栏“检查已选定”执行检查。
+                </p>
+                <div id="multi-list" class="flex flex-col gap-1 max-w-[320px]">
+                    {#if selectedTrackers.length === 0}
+                        <div class="text-sub">尚未选择任何 Tracker</div>
+                    {:else}
+                        <ul class="list-disc pl-5 space-y-0.5">
+                            {#each selectedTrackers as id (id)}
+                                <li>{trackerName(id)}</li>
+                            {/each}
+                        </ul>
+                    {/if}
+                </div>
+            </div>
+        {:else if currentTracker && detailLoaded && softwareList.length > 0}
+            {#key currentTracker}
+                <div id="software-list" class="flex flex-col gap-0">
+                    {#each softwareList as d (d.app_id)}
+                        <SoftwareRow
+                            app={d}
+                            checked={checkResults[d.app_id]}
+                            onConfirm={confirmUpdate}
+                            onEdit={editVersion}
+                            onOpenLinks={(id, site) =>
+                                window.openLinksModal(id, site)}
+                            onRefresh={refreshApp}
+                        />
+                    {/each}
+                </div>
+            {/key}
+        {:else if currentTracker && detailLoaded && softwareList.length === 0}
+            <div
+                id="placeholder"
+                class="text-sub text-sm max-w-[600px] pt-[25vh] pl-2"
+            >
+                <h2 class="text-lg font-semibold text-text mb-3">
+                    空的 Tracker
+                </h2>
+                <p class="mb-2">
+                    这个 Tracker 尚未添加任何软件。前往<a
+                        href="/rules"
+                        class="text-accent hover:underline"
+                    >
+                        规则页
+                    </a>搜索并添加软件。
+                </p>
+            </div>
+        {:else}
+            <div
+                id="placeholder"
+                class="text-sub text-sm max-w-[600px] pt-[25vh] pl-2"
+            >
+                <h2 class="text-lg font-semibold text-text mb-3">
+                    欢迎使用 Serein
+                </h2>
+                <p class="mb-2">
+                    在左侧栏选择一个 Tracker 来查看对应列表中追踪的软件。
+                </p>
+                <p class="mb-2">按 / 或顶栏“搜索”，可全局搜索应用与规则。</p>
+                <p class="mb-8">
+                    若是你第一次启动，请前往<a
+                        href="/rules"
+                        class="text-accent hover:underline"
+                    >
+                        规则页
+                    </a>，点击右上角的“拉取规则”来拉取内置的规则表。
+                </p>
+                <h2 class="text-lg font-semibold text-text mb-3">下载器</h2>
+                <p id="downloader-info" class="mb-8 text-sub text-sm">
+                    当前使用：{typeof window.SEREIN_DOWNLOADER !== "undefined"
+                        ? window.SEREIN_DOWNLOADER
+                        : "无"}
+                </p>
+                <h2 class="text-lg font-semibold text-text mb-3">关于</h2>
+                <p class="mb-2">
+                    Serein 在<a
+                        href="https://github.com/Vanadiry/Serein/"
+                        onclick={(e) => {
+                            e.preventDefault();
+                            window.openExternalUrl(
+                                "https://github.com/Vanadiry/Serein/"
+                            );
+                        }}
+                        class="text-accent hover:underline"
+                    >
+                        GitHub
+                    </a>开源。前后端分离，你可以在 GitHub 项目中查看 API 文档。
+                </p>
+                <p>
+                    规则表也依赖社区贡献，内置的规则源项目：<a
+                        href="https://github.com/Vanadiry/SereinRulesList/"
+                        onclick={(e) => {
+                            e.preventDefault();
+                            window.openExternalUrl(
+                                "https://github.com/Vanadiry/SereinRulesList/"
+                            );
+                        }}
+                        class="text-accent hover:underline"
+                    >
+                        SereinRulesList
+                    </a>。
+                </p>
+            </div>
+        {/if}
+    </main>
+</div>

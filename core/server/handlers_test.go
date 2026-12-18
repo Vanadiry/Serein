@@ -379,11 +379,10 @@ func TestWithCORS(t *testing.T) {
 }
 
 func TestServeAppJS(t *testing.T) {
-	home := t.TempDir()
 	webFS := fstest.MapFS{
 		"assets/app.min.js": &fstest.MapFile{Data: []byte(`var a="__DL__";var b="__DL_TYPE__";`)},
 	}
-	s := &Server{home: home, webFS: webFS, config: store.Config{}}
+	s := &Server{webFS: webFS, config: store.Config{}}
 	s.config.Downloader.Method = store.DownloaderList{"ndm"}
 
 	rec := httptest.NewRecorder()
@@ -393,17 +392,6 @@ func TestServeAppJS(t *testing.T) {
 	body := rec.Body.String()
 	if !strings.Contains(body, `"Neat Download Manager"`) || !strings.Contains(body, `"downloader"`) {
 		t.Fatalf("注入结果 = %q", body)
-	}
-	if !strings.HasPrefix(body, `window.SEREIN_PREFS={"highlight_updates":"true","theme":"auto"};`) {
-		t.Fatalf("应注入默认偏好: %q", body)
-	}
-	if _, _, err := store.ApplyPreferenceOverrides(home, map[string]any{"theme": "light"}); err != nil {
-		t.Fatal(err)
-	}
-	rec = httptest.NewRecorder()
-	s.serveAppJS(rec, "/assets/app.min.js")
-	if !strings.Contains(rec.Body.String(), `window.SEREIN_PREFS={"highlight_updates":"true","theme":"light"};`) {
-		t.Fatalf("应注入已保存偏好: %q", rec.Body.String())
 	}
 
 	// 调用链按配置顺序展示
@@ -428,6 +416,34 @@ func TestServeAppJS(t *testing.T) {
 		t.Fatalf("默认注入结果 = %q", body)
 	}
 	if s.serveAppJS(httptest.NewRecorder(), "/other.js") {
+		t.Fatal("其它路径不应处理")
+	}
+}
+
+func TestServeThemeJS(t *testing.T) {
+	home := t.TempDir()
+	webFS := fstest.MapFS{
+		"assets/theme.min.js": &fstest.MapFile{Data: []byte(`console.log("theme");`)},
+	}
+	s := &Server{home: home, webFS: webFS}
+
+	rec := httptest.NewRecorder()
+	if !s.serveThemeJS(rec, "/assets/theme.min.js") {
+		t.Fatal("应处理 theme.min.js")
+	}
+	body := rec.Body.String()
+	if !strings.HasPrefix(body, `window.SEREIN_PREFS={"highlight_updates":"true","theme":"auto"};`) {
+		t.Fatalf("应注入默认偏好: %q", body)
+	}
+	if _, _, err := store.ApplyPreferenceOverrides(home, map[string]any{"theme": "light"}); err != nil {
+		t.Fatal(err)
+	}
+	rec = httptest.NewRecorder()
+	s.serveThemeJS(rec, "/assets/theme.min.js")
+	if !strings.Contains(rec.Body.String(), `window.SEREIN_PREFS={"highlight_updates":"true","theme":"light"};`) {
+		t.Fatalf("应注入已保存偏好: %q", rec.Body.String())
+	}
+	if s.serveThemeJS(httptest.NewRecorder(), "/other.js") {
 		t.Fatal("其它路径不应处理")
 	}
 }

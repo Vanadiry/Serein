@@ -1,0 +1,126 @@
+export function cleanGitHubError(msg) {
+    var m = msg.match(/"message"\s*:\s*"([^"]+)"/);
+    if (m) msg = m[1];
+    var idx = msg.indexOf("(But here's the good news");
+    if (idx >= 0) msg = msg.substring(0, idx).trim();
+    return msg;
+}
+
+export function formatCheckErrors(errs) {
+    if (!Array.isArray(errs)) return [];
+    var out = [];
+    errs.forEach(function (e) {
+        var msg = cleanGitHubError(String(e.message || ""));
+        msg = window.escapeHtml(msg);
+        if (/^HTTP 403/.test(msg)) {
+            var challengePatterns = [
+                "challenges.cloudflare.com",
+                "_cf_chl_opt",
+                "cf_chl",
+                "turnstile",
+                "captcha",
+                "recaptcha",
+                "hcaptcha",
+                "/cdn-cgi/challenge-platform",
+                "akamai",
+                "challenge-platform",
+                "distil",
+                "perimeterx",
+                "datadome",
+                "imperva",
+                "incapsula",
+                "sucuri",
+                "Just a moment",
+                "Checking your browser"
+            ];
+            var isChallenge = false;
+            for (var ci = 0; ci < challengePatterns.length; ci++) {
+                if (msg.indexOf(challengePatterns[ci]) !== -1) {
+                    isChallenge = true;
+                    break;
+                }
+            }
+            if (isChallenge) {
+                window._hasChallenge = true;
+                msg = "HTTP 403 (Challenge)";
+            } else {
+                msg = "HTTP 403";
+            }
+        }
+        var label = window.escapeHtml(e.name || e.app_id || "");
+        if (e.os) label += " " + window.escapeHtml(e.os);
+        out.push({
+            tracker: e.tracker || "",
+            text: '<span class="text-warn">' + label + "</span>: " + msg,
+            raw: String(e.message || "")
+        });
+    });
+    return out;
+}
+
+export function showCheckDone(cancelled, errs, overflow, empty, lost) {
+    if (lost) {
+        window._makeToast(
+            "错误",
+            "进度连接中断，检查可能仍在后台继续",
+            "bg-err",
+            "bg-err/80",
+            0
+        );
+        return;
+    }
+    if (empty) {
+        window.showLoading("检查更新", "").done("没有可检查的内容");
+        return;
+    }
+    var items = formatCheckErrors(errs);
+    var title = cancelled ? "检查已终止" : "检查完成";
+    var ld = window.showLoading(title, "");
+    if (!items.length) {
+        ld.done(
+            cancelled ? "已终止，未发现问题" : "检查完成",
+            cancelled ? "warn" : "ok"
+        );
+        return;
+    }
+    var hasRateLimit = items.some(function (e) {
+        return e.raw.indexOf("API rate limit exceeded") >= 0;
+    });
+    var hasAbuse = items.some(function (e) {
+        return e.raw.indexOf("abuse detection") >= 0;
+    });
+    var body = "";
+    if (cancelled) body += "以下是已检查完的部分发现的问题：<br><br>";
+    if (hasRateLimit)
+        body +=
+            "提示：你似乎达到了 GitHub 请求速率限制，查看 Serein 文档获取更多信息。<br><br>";
+    if (hasAbuse)
+        body +=
+            "提示：你似乎在短时间大量请求 GitHub API 导致被暂时封禁。请降低并发，不要频繁操作，稍等片刻再继续尝试。<br><br>";
+    if (window._hasChallenge)
+        body += "提示：似乎触发了人机验证，请尝试手动更新。<br><br>";
+    window._hasChallenge = false;
+
+    var groups = [];
+    var byName = {};
+    items.forEach(function (it) {
+        var key = it.tracker || "";
+        if (!byName[key]) {
+            byName[key] = { name: key, lines: [] };
+            groups.push(byName[key]);
+        }
+        byName[key].lines.push(it.text);
+    });
+    groups.forEach(function (g) {
+        if (g.name) {
+            body +=
+                '<span class="font-semibold">' +
+                window.escapeHtml(g.name) +
+                "</span><br>";
+        }
+        body += g.lines.join("<br>");
+        body += "<br>";
+    });
+    if (overflow > 0) body += "…还有 " + overflow + " 条未显示<br>";
+    ld.done(body, "err", 0, items.length + " 个错误");
+}
