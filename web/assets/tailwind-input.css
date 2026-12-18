@@ -296,9 +296,12 @@ main > div:not(.hidden) {
     );
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(128, 128, 128, 0.45) transparent;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
     pointer-events: none;
+}
+.toast-region::-webkit-scrollbar {
+    display: none;
 }
 .toast-region.is-scrollable {
     pointer-events: auto;
