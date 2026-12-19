@@ -91,7 +91,7 @@ function isDirectDownload(href) {
 
 async function downloadFile(url) {
     url = absoluteUrl(url);
-    var ld = showLoading("下载", "正在发送到下载器...");
+    var ld = showLoading(t("links.downloadTitle"), t("links.sending"));
     try {
         var res = await apiPost("/api/call/downloader", { url: url });
         var failed = !res || !!res.error || res.status === "error";
@@ -99,10 +99,10 @@ async function downloadFile(url) {
             res && res.message ? res.message : "",
             failed ? "err" : "ok",
             undefined,
-            failed ? "下载失败" : "下载"
+            failed ? t("links.downloadFailed") : t("links.downloadTitle")
         );
     } catch (e) {
-        ld.done("请求失败：无法连接后端", "err", 0, "下载失败");
+        ld.done(t("errors.requestFailed"), "err", 0, t("links.downloadFailed"));
     }
 }
 
@@ -182,15 +182,15 @@ function openLinksModal(appId, site, appName) {
     var notes = [];
     if (site) {
         sections.push({
-            title: "官网",
+            title: t("links.officialWebsite"),
             items: [{ url: site, hostOnly: true }]
         });
     } else {
-        notes.push("无官网");
+        notes.push(t("links.noOfficial"));
     }
 
     if (!r || !r.platforms || Object.keys(r.platforms).length === 0) {
-        notes.push("尚未检查更新，暂无下载地址");
+        notes.push(t("links.notChecked"));
     } else {
         var oses = Object.keys(r.platforms).sort(cmpPlatform);
         var noLink = [];
@@ -216,7 +216,7 @@ function openLinksModal(appId, site, appName) {
                     rows.push({
                         url: proxies[i],
                         command: false,
-                        tag: "代理"
+                        tag: t("links.proxyTag")
                     });
                 }
             });
@@ -227,9 +227,13 @@ function openLinksModal(appId, site, appName) {
             });
         });
         if (noLink.length > 0) {
-            notes.push("无下载地址：" + noLink.join("、"));
+            notes.push(
+                t("links.noLinksWith", {
+                    items: noLink.join(t("common.listSeparator"))
+                })
+            );
         } else if (sections.length === 0) {
-            notes.push("无下载地址");
+            notes.push(t("links.noLinks"));
         }
     }
 
@@ -273,20 +277,24 @@ function openLinksModal(appId, site, appName) {
     var displayName = appName || (r && r.name) || appId || "";
     var subtitle =
         displayName && appId && displayName !== appId
-            ? displayName + "（" + appId + "）"
+            ? t("index.nameWithId", { name: displayName, id: appId })
             : displayName;
     var html =
         '<div class="flex flex-col max-h-[72vh]">' +
         '<div class="flex items-center justify-between gap-4 pl-2 pb-2.5 mb-2.5 border-b border-bord-light shrink-0">' +
         '<div class="min-w-0">' +
-        '<div class="text-base font-bold">官网 / 下载地址</div>' +
+        '<div class="text-base font-bold">' +
+        escapeHtml(t("links.modalTitle")) +
+        "</div>" +
         (subtitle
             ? '<div class="text-xs text-sub truncate mt-0.5">' +
               escapeHtml(subtitle) +
               "</div>"
             : "") +
         "</div>" +
-        '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
+        '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="' +
+        escapeAttr(t("common.close")) +
+        '" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
         "</div>" +
         '<div class="overflow-y-auto min-h-0">' +
         body +
@@ -403,14 +411,18 @@ function linkRow(it, autofocus) {
         (autofocus ? " data-autofocus" : "") +
         '" onclick="copyLink(this)" class="' +
         cls +
-        ' text-sub hover:text-text">复制</button>';
+        ' text-sub hover:text-text">' +
+        escapeHtml(t("common.copy")) +
+        "</button>";
     var openBtn = it.command
         ? ""
         : '<button data-url="' +
           urlAttr +
           '" onclick="openUrl(this.dataset.url)" class="' +
           cls +
-          ' text-accent">打开</button>';
+          ' text-accent">' +
+          escapeHtml(t("links.open")) +
+          "</button>";
     var tag = it.tag
         ? '<span class="shrink-0 px-1.5 py-0.5 rounded-chip bg-active text-[10px] text-sub">' +
           escapeHtml(it.tag) +
@@ -454,7 +466,7 @@ function copyToClipboard(text) {
         }
         ta.remove();
         if (ok) resolve();
-        else reject(new Error("复制失败"));
+        else reject(new Error(t("common.copyFailed")));
     });
 }
 
@@ -469,10 +481,10 @@ function copyButton(btn, text) {
     };
     copyToClipboard(text === undefined ? btn.dataset.url : text).then(
         function () {
-            apply("已复制");
+            apply(t("common.copied"));
         },
         function () {
-            apply("复制失败");
+            apply(t("common.copyFailed"));
         }
     );
 }
@@ -484,10 +496,22 @@ function copyLink(btn) {
 function copyCommandText(text) {
     copyToClipboard(text).then(
         function () {
-            _makeToast("已复制命令", escapeHtml(text), "bg-ok", "bg-ok/80", 3);
+            _makeToast(
+                t("links.commandCopied"),
+                escapeHtml(text),
+                "bg-ok",
+                "bg-ok/80",
+                3
+            );
         },
         function () {
-            _makeToast("复制失败", "未能写入剪贴板", "bg-err", "bg-err/80", 5);
+            _makeToast(
+                t("common.copyFailed"),
+                t("links.clipboardFailed"),
+                "bg-err",
+                "bg-err/80",
+                5
+            );
         }
     );
 }
@@ -510,7 +534,13 @@ async function openLicensesModal() {
         data = await loadLicenses();
     } catch (e) {
         _licensesPromise = null;
-        _makeToast("错误", "加载第三方许可信息失败", "bg-err", "bg-err/80", 0);
+        _makeToast(
+            t("common.error"),
+            t("links.licenseLoadFailed"),
+            "bg-err",
+            "bg-err/80",
+            0
+        );
         return;
     }
     var items = Array.isArray(data && data.licenses) ? data.licenses : [];
@@ -550,9 +580,11 @@ async function openLicensesModal() {
                             escapeHtml(it.name || "") +
                             "</span>") +
                       (it.author
-                          ? '<span class="shrink-0 text-xs text-sub">（' +
-                            escapeHtml(it.author) +
-                            "）</span>"
+                          ? '<span class="shrink-0 text-xs text-sub">' +
+                            escapeHtml(
+                                t("links.author", { author: it.author })
+                            ) +
+                            "</span>"
                           : "") +
                       "</div>" +
                       (it.subline
@@ -588,16 +620,24 @@ async function openLicensesModal() {
                   );
               })
               .join("")
-        : '<div class="text-xs text-sub px-2 py-2">暂无许可信息</div>';
+        : '<div class="text-xs text-sub px-2 py-2">' +
+          escapeHtml(t("links.noLicenses")) +
+          "</div>";
 
     showModal(
         '<div class="flex flex-col flex-1 min-h-0">' +
             '<div class="flex items-center justify-between gap-4 pl-2 pb-2.5 mb-2.5 border-b border-bord-light shrink-0">' +
             '<div class="min-w-0">' +
-            '<div class="text-base font-bold">第三方许可</div>' +
-            '<div class="text-xs text-sub truncate mt-0.5">Serein 使用的开源组件与图标许可</div>' +
+            '<div class="text-base font-bold">' +
+            escapeHtml(t("settings.thirdPartyLicenses")) +
             "</div>" +
-            '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
+            '<div class="text-xs text-sub truncate mt-0.5">' +
+            escapeHtml(t("links.licensesSubtitle")) +
+            "</div>" +
+            "</div>" +
+            '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="' +
+            escapeAttr(t("common.close")) +
+            '" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
             "</div>" +
             '<div class="flex-1 min-h-0 overflow-y-auto">' +
             body +
@@ -616,21 +656,27 @@ function externalUrlModal(url, opts) {
     var extra = opts.showDownloader
         ? '<button type="button" data-url="' +
           urlAttr +
-          '" onclick="downloadFile(this.dataset.url);closeModal(this.closest(\'.fixed\'))" class="w-full mt-2 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">仍然发送到下载器</button>'
+          '" onclick="downloadFile(this.dataset.url);closeModal(this.closest(\'.fixed\'))" class="w-full mt-2 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">' +
+          escapeHtml(t("links.sendAnyway")) +
+          "</button>"
         : "";
 
     showModal(
         '<div class="flex flex-col">' +
             '<div class="flex items-center justify-between gap-4 pl-2 pb-2.5 mb-2.5 border-b border-bord-light shrink-0">' +
             '<div class="min-w-0">' +
-            '<div class="text-base font-bold">外部地址</div>' +
+            '<div class="text-base font-bold">' +
+            escapeHtml(t("links.externalUrl")) +
+            "</div>" +
             (opts.text
                 ? '<div class="text-xs text-sub mt-0.5 leading-relaxed">' +
                   opts.text +
                   "</div>"
                 : "") +
             "</div>" +
-            '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
+            '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="' +
+            escapeAttr(t("common.close")) +
+            '" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
             "</div>" +
             '<div class="link-row is-expanded flex items-center gap-2 min-w-0 rounded-control px-2 py-1.5 hover:bg-active transition-colors">' +
             '<span class="link-row-url select-text text-[13px] text-text" title="' +
@@ -642,10 +688,14 @@ function externalUrlModal(url, opts) {
             '<div class="flex gap-2 mt-3">' +
             '<button type="button" data-url="' +
             urlAttr +
-            '" data-autofocus onclick="copyButton(this)" class="flex-1 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">复制</button>' +
+            '" data-autofocus onclick="copyButton(this)" class="flex-1 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">' +
+            escapeHtml(t("common.copy")) +
+            "</button>" +
             '<button type="button" data-url="' +
             urlAttr +
-            '" onclick="openUrl(this.dataset.url);closeModal(this.closest(\'.fixed\'))" class="flex-1 px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90">打开</button>' +
+            '" onclick="openUrl(this.dataset.url);closeModal(this.closest(\'.fixed\'))" class="flex-1 px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90">' +
+            escapeHtml(t("links.open")) +
+            "</button>" +
             "</div>" +
             extra +
             "</div>"
@@ -655,14 +705,14 @@ function externalUrlModal(url, opts) {
 // 非白名单下载链接弹窗
 function openDownloadPage(url) {
     externalUrlModal(url, {
-        text: "此链接看起来不是一个常见的文件，或许是一个网页而非安装包。<br />是否要在外部浏览器打开？",
+        text: t("links.externalOpenHint"),
         showDownloader: isLocalAccess() && hasDownloader()
     });
 }
 
 function openExternalUrl(url) {
     externalUrlModal(url, {
-        text: "将会在浏览器中打开此链接。",
+        text: t("links.browserOpenHint"),
         showDownloader: false
     });
 }

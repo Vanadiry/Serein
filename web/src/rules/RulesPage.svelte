@@ -186,10 +186,10 @@
         };
         window.copyToClipboard(snippet).then(
             function () {
-                setFeedback("已复制", "text-ok");
+                setFeedback(window.t("rules.copied"), "text-ok");
             },
             function () {
-                setFeedback("复制失败", "text-err");
+                setFeedback(window.t("rules.copyFailed"), "text-err");
             }
         );
     }
@@ -198,12 +198,17 @@
         var st = window.statusInfo(r.status);
         return (
             window.escapeHtml(r.app_id || "") +
-            (st ? "<br>状态：" + window.escapeHtml(st.message) : "")
+            (st
+                ? "<br>" +
+                  window.t("software.statusPrefix", {
+                      status: window.escapeHtml(st.message)
+                  })
+                : "")
         );
     }
 
     onMount(function () {
-        window.renderTopbar("规则");
+        window.renderTopbar(window.t("nav.rules"));
         window.loadSources = loadSources;
         window
             .api("/api/config")
@@ -257,7 +262,7 @@
             <div
                 class="shrink-0 text-sm text-sub font-semibold pb-2 mb-2 border-b border-bord-mid"
             >
-                规则源
+                {window.t("rules.sourceTitle")}
             </div>
             <div class="flex-1 min-h-0 overflow-y-auto scrollbar-hidden pb-6">
                 <nav id="source-nav" class="flex flex-col gap-0.5">
@@ -288,23 +293,19 @@
                     id="welcome-view"
                     class="text-sub text-sm max-w-[600px] w-full pl-2"
                 >
-                    <h2 class="text-lg font-semibold text-text mb-3">规则</h2>
-                    <p class="mb-2">在左侧选择一个规则源，查看其中的规则。</p>
-                    <p class="mb-8">
-                        若是你第一次启动，请点击右上角的“拉取规则”来拉取内置的规则表。
-                    </p>
                     <h2 class="text-lg font-semibold text-text mb-3">
-                        修改 Tracker
+                        {window.t("rules.title")}
+                    </h2>
+                    <p class="mb-2">{window.t("rules.welcome")}</p>
+                    <p class="mb-8">{window.t("rules.welcomePull")}</p>
+                    <h2 class="text-lg font-semibold text-text mb-3">
+                        {window.t("rules.modifyTracker")}
                     </h2>
                     <p class="mb-2">
-                        每条规则可勾选平台后，点“追踪”来加入默认 Tracker；<br
-                        />或点“复制”来复制一段 [[tracker]] 片段，自行粘贴到
-                        Tracker 文件。
+                        {window.t("rules.modifyHint1")}<br />
+                        {window.t("rules.modifyHint2")}
                     </p>
-                    <p>
-                        更推荐按 Tracker
-                        格式手动编写与管理，这样便于管理，也拥有更高的自定义程度。
-                    </p>
+                    <p>{window.t("rules.manualHint")}</p>
                 </div>
             </div>
         {:else}
@@ -317,7 +318,9 @@
                     </span>
                     <span class="flex-1"></span>
                     <span id="filter-platforms" class="flex items-center gap-1">
-                        <span class="text-xs text-sub mr-1">筛选</span>
+                        <span class="text-xs text-sub mr-1">
+                            {window.t("rules.filter")}
+                        </span>
                         {#each platforms as p (p)}
                             <button
                                 onclick={() => toggleFilter(p)}
@@ -332,14 +335,14 @@
                             id="btn-tracked-filter"
                             class={chipCls(showTrackedOnly)}
                         >
-                            已追踪
+                            {window.t("rules.tracked")}
                         </button>
                         <button
                             onclick={toggleUntrackedFilter}
                             id="btn-untracked-filter"
                             class={chipCls(showUntrackedOnly)}
                         >
-                            未追踪
+                            {window.t("rules.untracked")}
                         </button>
                     </span>
                 </div>
@@ -354,9 +357,11 @@
                                 <h2
                                     class="text-lg font-semibold text-text mb-3"
                                 >
-                                    暂无规则
+                                    {window.t("rules.emptyTitle")}
                                 </h2>
-                                <p class="mb-2">该规则源暂无可用规则</p>
+                                <p class="mb-2">
+                                    {window.t("rules.emptyBody")}
+                                </p>
                             </div>
                         </div>
                     {:else}
@@ -439,7 +444,9 @@
                                             ? 'text-ok border-ok/50'
                                             : 'text-sub border-bord hover:text-text'}"
                                     >
-                                        {added[r.app_id] ? "✓" : "追踪"}
+                                        {added[r.app_id]
+                                            ? "✓"
+                                            : window.t("rules.track")}
                                     </button>
                                     <button
                                         onclick={() =>
@@ -456,7 +463,7 @@
                                     >
                                         {copyFeedback[r.app_id]
                                             ? copyFeedback[r.app_id].text
-                                            : "复制"}
+                                            : window.t("common.copy")}
                                     </button>
                                 </div>
                             </div>

@@ -59,12 +59,21 @@
             (app.description
                 ? "<br>" + window.escapeHtml(app.description)
                 : "") +
-            (st ? "<br>状态：" + window.escapeHtml(st.message) : "")
+            (st
+                ? "<br>" +
+                  window.t("software.statusPrefix", {
+                      status: window.escapeHtml(st.message)
+                  })
+                : "")
         );
     }
 
     function confirmedTooltip(ts) {
-        return window.escapeHtml("确认于 " + formatLocalTime(ts));
+        return window.escapeHtml(
+            window.t("software.confirmedAt", {
+                time: formatLocalTime(ts)
+            })
+        );
     }
 </script>
 
@@ -125,13 +134,14 @@
                 <span
                     role="note"
                     class="lock-mark w-7 h-7 inline-flex items-center justify-center shrink-0"
-                    data-tip="已锁定版本"
-                    onmouseenter={(e) => window.showTooltip(e, "已锁定版本")}
+                    data-tip={window.t("index.locked")}
+                    onmouseenter={(e) =>
+                        window.showTooltip(e, window.t("index.locked"))}
                     onmouseleave={() => window.hideTooltip()}
                 >
                     <img
                         src="/assets/svg/lock.svg"
-                        alt="已锁定版本"
+                        alt={window.t("index.locked")}
                         class="w-5 h-5"
                         draggable="false"
                     />
@@ -141,11 +151,18 @@
                     type="button"
                     onclick={() => onConfirm(app.app_id)}
                     class="border-0 bg-transparent p-0 cursor-pointer w-7 h-7 shrink-0 inline-flex items-center justify-center"
-                    data-tip="确认这个版本"
-                    onmouseenter={(e) => window.showTooltip(e, "确认这个版本")}
+                    data-tip={window.t("software.confirmVersionTip")}
+                    onmouseenter={(e) =>
+                        window.showTooltip(
+                            e,
+                            window.t("software.confirmVersionTip")
+                        )}
                     onmouseleave={() => window.hideTooltip()}
                 >
-                    {@html window.iconYes("确认版本", "w-5 h-5")}
+                    {@html window.iconYes(
+                        window.t("software.confirmVersion"),
+                        "w-5 h-5"
+                    )}
                 </button>
             {/if}
         </span>
@@ -153,11 +170,11 @@
             type="button"
             onclick={() => onEdit(app.app_id)}
             class="border-0 bg-transparent p-0 cursor-pointer w-7 h-7 shrink-0 inline-flex items-center justify-center"
-            data-tip="编辑"
-            onmouseenter={(e) => window.showTooltip(e, "编辑")}
+            data-tip={window.t("index.edit")}
+            onmouseenter={(e) => window.showTooltip(e, window.t("index.edit"))}
             onmouseleave={() => window.hideTooltip()}
         >
-            {@html window.iconImg("edit", "编辑", "w-5 h-5")}
+            {@html window.iconImg("edit", window.t("index.edit"), "w-5 h-5")}
         </button>
         <button
             type="button"
@@ -168,21 +185,31 @@
                     app.name || app.app_id
                 )}
             class="cursor-pointer hover:opacity-80 transition-opacity border-0 bg-transparent p-0 w-7 h-7 shrink-0 inline-flex items-center justify-center"
-            data-tip="官网/下载地址"
-            onmouseenter={(e) => window.showTooltip(e, "官网/下载地址")}
+            data-tip={window.t("software.linksTip")}
+            onmouseenter={(e) =>
+                window.showTooltip(e, window.t("software.linksTip"))}
             onmouseleave={() => window.hideTooltip()}
         >
-            {@html window.iconImg("link", "官网/下载地址", "w-5 h-5")}
+            {@html window.iconImg(
+                "link",
+                window.t("software.linksTip"),
+                "w-5 h-5"
+            )}
         </button>
         <button
             type="button"
             onclick={() => onRefresh(app.app_id)}
             class="border-0 bg-transparent p-0 cursor-pointer w-7 h-7 shrink-0 inline-flex items-center justify-center"
-            data-tip="检查更新"
-            onmouseenter={(e) => window.showTooltip(e, "检查更新")}
+            data-tip={window.t("software.refreshTip")}
+            onmouseenter={(e) =>
+                window.showTooltip(e, window.t("software.refreshTip"))}
             onmouseleave={() => window.hideTooltip()}
         >
-            {@html window.iconImg("refresh", "检查更新", "w-5 h-5")}
+            {@html window.iconImg(
+                "refresh",
+                window.t("software.refreshTip"),
+                "w-5 h-5"
+            )}
         </button>
     </span>
 </div>

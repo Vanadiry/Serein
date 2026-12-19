@@ -65,7 +65,9 @@
 </script>
 
 {#if app.rule_missing}
-    <span class="text-yellow-500 text-sm">⚠ 规则缺失</span>
+    <span class="text-yellow-500 text-sm">
+        {window.t("version.ruleMissing")}
+    </span>
 {:else if checkedAny}
     <span class="select-text text-sm text-sub inline-flex items-center gap-1">
         {#each groups as g, gi (gi)}
@@ -97,7 +99,7 @@
 {:else}
     <span class="select-text text-sm text-sub inline-flex items-center gap-1">
         {#if currentGroups.length === 0}
-            未记录版本
+            {window.t("common.notRecorded")}
         {:else}
             {#each currentGroups as g, gi (gi)}
                 {#if gi > 0}&nbsp;&nbsp;{/if}
