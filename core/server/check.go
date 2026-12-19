@@ -446,10 +446,10 @@ func checkableEntries(typ string, entries []store.TrackerEntry, rules map[string
 }
 
 // buildMissingCheckList 构造所有没有检查结果的可检查条目（用于 scope=missing）
-// hasValidCheckResult 判断缓存条目是否是真正完成过的结果；取消留下的空占位不算
+// hasValidCheckResult 判断缓存条目是否产出了可用结果；纯错误和取消留下的空占位都不算
 func hasValidCheckResult(r checker.CheckResponse) bool {
 	for _, p := range r.Platforms {
-		if p.Error != "" || p.LatestVersion != "" || !checker.URLEmpty(p.URL) {
+		if p.LatestVersion != "" || !checker.URLEmpty(p.URL) {
 			return true
 		}
 	}
@@ -462,6 +462,7 @@ func (s *Server) buildMissingCheckList() []checkAllTracker {
 		return nil
 	}
 	rules := s.getRules()
+	failedState := s.getFailedState()
 	var list []checkAllTracker
 	for _, ti := range infos {
 		typ := ti.Type
@@ -476,12 +477,17 @@ func (s *Server) buildMissingCheckList() []checkAllTracker {
 		if len(entries) == 0 {
 			continue
 		}
+		failedSet := make(map[string]bool, len(failedState[ti.ID]))
+		for _, app := range failedState[ti.ID] {
+			failedSet[app] = true
+		}
 		s.resultsMu.RLock()
 		bucket := s.results[ti.ID]
 		missing := make([]store.TrackerEntry, 0, len(entries))
 		for _, e := range entries {
 			r, ok := bucket[e.AppID]
-			if !ok || !hasValidCheckResult(r) {
+			// 失败项也算无结果：没有可用结果、或上次检查明确失败，都归入 missing
+			if !ok || !hasValidCheckResult(r) || failedSet[e.AppID] {
 				missing = append(missing, e)
 			}
 		}

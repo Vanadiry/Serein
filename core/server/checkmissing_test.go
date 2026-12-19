@@ -75,6 +75,70 @@ d_position = "(https://example\\.com/[^\"]+)"
 	}
 }
 
+func TestBuildMissingCheckListIncludesFailed(t *testing.T) {
+	home := t.TempDir()
+	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(home, "rules", "src"), 0755)
+	rule := func(id string) string {
+		return `[info]
+app_id = "` + id + `"
+name = "` + id + `"
+platforms = ["windows", "macos"]
+
+[config]
+type = "regex"
+url = "https://example.com"
+v_position = "v(\\d+(?:\\.\\d+)*)"
+d_position = "(https://example\\.com/[^\"]+)"
+`
+	}
+	for _, id := range []string{"errored", "partial", "ok"} {
+		if err := os.WriteFile(filepath.Join(home, "rules", "src", id+".toml"), []byte(rule(id)), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tracker := "display_name = \"T\"\n[[tracker]]\napp_id = \"errored\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"partial\"\nplatforms = [\"windows\", \"macos\"]\n[[tracker]]\napp_id = \"ok\"\nplatforms = [\"windows\"]\n"
+	if err := os.WriteFile(filepath.Join(home, "tracker", "t.toml"), []byte(tracker), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	s.setCheckResults("t", []checker.CheckResponse{
+		// 只有错误、没有可用结果：算无结果
+		{AppID: "errored", Platforms: map[string]checker.CheckPlatform{
+			"windows": {Error: "请求失败"},
+		}},
+		// 部分平台有结果但整体被标记失败：也算无结果（失败项）
+		{AppID: "partial", Platforms: map[string]checker.CheckPlatform{
+			"windows": {LatestVersion: "1.0", URL: "https://example.com/a"},
+			"macos":   {Error: "请求失败"},
+		}},
+		{AppID: "ok", Platforms: map[string]checker.CheckPlatform{
+			"windows": {LatestVersion: "1.0", URL: "https://example.com/ok"},
+		}},
+	})
+	s.mergeFailedState(map[string][]string{"t": {"partial"}}, map[string][]string{"t": {"partial"}})
+	list := s.buildMissingCheckList()
+	if len(list) != 1 || list[0].id != "t" {
+		t.Fatalf("missing list=%+v", list)
+	}
+	got := make(map[string]bool, len(list[0].entries))
+	for _, e := range list[0].entries {
+		got[e.AppID] = true
+	}
+	if !got["errored"] || !got["partial"] || got["ok"] || len(got) != 2 {
+		t.Fatalf("失败项应计入无结果，且成功项不应包含: %+v", got)
+	}
+	rec := httptest.NewRecorder()
+	s.handleTrackerListAll(rec, httptest.NewRequest("GET", "/api/tracker/list/all", nil))
+	var out []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || out[0]["missing"] != float64(2) {
+		t.Fatalf("missing count=%v", out)
+	}
+}
+
 func TestTrackerListAllCheckedAfterCanceledRunWithoutResults(t *testing.T) {
 	home := t.TempDir()
 	os.MkdirAll(filepath.Join(home, "tracker"), 0755)

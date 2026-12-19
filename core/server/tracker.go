@@ -19,7 +19,7 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 附带缓存里的检查状态：checked = 是否检查过；updated = 有更新的条目数；
-	// missing = 没有结果的可检查条目数；failed = 上次检查明确失败的应用
+	// missing = 没有可用结果的可检查条目数（含失败项）；failed = 上次检查明确失败的应用
 	type item struct {
 		store.TrackerInfo
 		Updated int      `json:"updated"`
