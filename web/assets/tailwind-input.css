@@ -448,6 +448,43 @@ html.light .modal-close img {
     }
 }
 
+/* 顶栏检查操作下拉菜单 */
+#index-check-actions .check-menu-wrap {
+    position: relative;
+}
+#index-check-actions .check-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    min-width: 220px;
+    display: flex;
+    flex-direction: column;
+    padding: 4px 0;
+    background: var(--c-surface-alt);
+    border: 1px solid var(--c-bord);
+    border-radius: 0.75rem;
+    box-shadow: var(--shadow-overlay);
+    z-index: 60;
+}
+#index-check-actions .check-menu-item {
+    text-align: left;
+    padding: 6px 12px;
+    font-size: 0.875rem;
+    color: var(--c-sub);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    white-space: nowrap;
+}
+#index-check-actions .check-menu-item:hover:not(:disabled) {
+    background: var(--c-active);
+    color: var(--c-text);
+}
+#index-check-actions .check-menu-item:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 /* 通用 switch 开关 */
 .switch {
     position: relative;

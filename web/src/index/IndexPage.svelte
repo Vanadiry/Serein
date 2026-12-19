@@ -12,9 +12,9 @@
     let detailLoaded = $state(false);
     let multiSelect = $state(false);
     let selectedTrackers = $state([]);
+    let allChecked = $state(false);
+    let checkMenuOpen = $state(false);
 
-    let failedTargets = {};
-    let hasChecked = false;
     let prevMainView = "placeholder";
     let detailSeq = 0;
 
@@ -23,33 +23,15 @@
     });
 
     $effect(function () {
-        var isMulti = multiSelect;
-        var n = selectedTrackers.length;
-        var cur = currentTracker;
-        var btn = document.getElementById("btn-tracker-check");
-        if (!btn) return;
-        if (isMulti) {
-            btn.style.display = "";
-            btn.textContent = "检查已选定 (" + n + ")";
-            btn.disabled = n === 0;
-            btn.classList.toggle("opacity-50", n === 0);
-        } else {
-            btn.textContent = "检查当前 Tracker";
-            btn.disabled = false;
-            btn.classList.remove("opacity-50");
-            btn.style.display = cur ? "" : "none";
-        }
-    });
-
-    function failedFromTrackers(list) {
-        var out = {};
-        (list || []).forEach(function (t) {
-            if (Array.isArray(t.failed) && t.failed.length) {
-                out[t.id] = t.failed.slice();
-            }
+        renderCheckActions({
+            trackers,
+            currentTracker,
+            multiSelect,
+            selectedTrackers,
+            allChecked,
+            checkMenuOpen
         });
-        return out;
-    }
+    });
 
     async function loadTrackers() {
         try {
@@ -57,8 +39,15 @@
         } catch (e) {
             window.showRequestError(e);
         }
-        setFailedTargets(failedFromTrackers(trackers));
-        updateMissingButton();
+    }
+
+    async function loadCheckState() {
+        try {
+            var st = await window.api("/api/check/state");
+            allChecked = !!(st && st.all_checked);
+        } catch (e) {
+            window.showRequestError(e);
+        }
     }
 
     function trackerName(id) {
@@ -207,126 +196,266 @@
         window.showStatusToasts(detail);
     }
 
-    function updateFailedButton() {
-        var btn = document.getElementById("btn-check-failed");
-        if (!btn) return;
-        var count = 0;
-        Object.keys(failedTargets).forEach(function (k) {
-            count += failedTargets[k].length;
-        });
-        btn.style.display = count > 0 ? "" : "none";
-        btn.title = count > 0 ? "重新检查 " + count + " 个失败应用" : "";
+    function countsForTracker(t) {
+        return {
+            missing: Number(t && t.missing) || 0,
+            failed: t && Array.isArray(t.failed) ? t.failed.length : 0
+        };
     }
 
-    function updateMissingButton() {
-        var btn = document.getElementById("btn-check-missing");
-        if (!btn) return;
-        var count = 0;
-        trackers.forEach(function (t) {
-            count += Number(t.missing) || 0;
-        });
-        var hasResults = trackers.some(function (t) {
-            return !!t.checked;
-        });
-        btn.style.display =
-            (hasChecked || hasResults) && count > 0 ? "" : "none";
-        btn.title = count > 0 ? "检查 " + count + " 个无结果项目" : "";
-    }
-
-    function normalizeTargets(targets) {
-        var out = {};
-        if (targets && typeof targets === "object") {
-            Object.keys(targets).forEach(function (trackerId) {
-                var apps = Array.isArray(targets[trackerId])
-                    ? targets[trackerId].filter(function (id) {
-                          return typeof id === "string" && id;
-                      })
-                    : [];
-                if (apps.length) out[trackerId] = apps;
+    function sumCounts(ids) {
+        var out = { missing: 0, failed: 0 };
+        if (ids) {
+            ids.forEach(function (id) {
+                var t = trackers.find(function (x) {
+                    return x.id === id;
+                });
+                if (!t) return;
+                var c = countsForTracker(t);
+                out.missing += c.missing;
+                out.failed += c.failed;
+            });
+        } else {
+            trackers.forEach(function (t) {
+                var c = countsForTracker(t);
+                out.missing += c.missing;
+                out.failed += c.failed;
             });
         }
         return out;
     }
 
-    function setFailedTargets(failed) {
-        failedTargets = normalizeTargets(failed);
-        updateFailedButton();
-    }
-
-    // 按本次真正完成检查的条目更新失败列表；未检查的条目保持原状态
-    function updateFailedTargets(failed, checked, replace) {
-        var failedMap = normalizeTargets(failed);
-        if (replace) {
-            setFailedTargets(failedMap);
-            return;
-        }
-        var checkedMap = normalizeTargets(checked);
-        var next = {};
-        Object.keys(failedTargets).forEach(function (trackerId) {
-            next[trackerId] = failedTargets[trackerId].slice();
-        });
-        Object.keys(checkedMap).forEach(function (trackerId) {
-            if (!next[trackerId]) return;
-            next[trackerId] = next[trackerId].filter(function (id) {
-                return checkedMap[trackerId].indexOf(id) < 0;
-            });
-            if (!next[trackerId].length) delete next[trackerId];
-        });
-        Object.keys(failedMap).forEach(function (trackerId) {
-            if (!next[trackerId]) next[trackerId] = [];
-            failedMap[trackerId].forEach(function (id) {
-                if (next[trackerId].indexOf(id) < 0) next[trackerId].push(id);
-            });
-        });
-        setFailedTargets(next);
-    }
-
-    function retryFailed() {
-        var ids = {};
-        var count = 0;
-        Object.keys(failedTargets).forEach(function (trackerId) {
-            ids[trackerId] = failedTargets[trackerId].slice();
-            count += ids[trackerId].length;
-        });
-        if (!count) return;
-        runCheck(
-            { scope: "ids", ids: ids },
-            function (cancelled, errs, overflow, empty, lost) {
-                showCheckDone(cancelled, errs, overflow, empty, lost);
-                if (lost) {
-                    loadTrackers();
-                    return;
-                }
-                if (currentTracker) {
-                    reloadCheckResults();
-                    loadTrackerDetail(currentTracker);
-                }
-                loadTrackers();
-            },
-            "将重新检查 " + count + " 个失败应用"
+    function checkBtnHtml(action, label, disabled, title) {
+        var cls = disabled
+            ? "no-underline px-3 py-1.5 rounded-control text-sm text-sub opacity-50 cursor-not-allowed border-0 bg-transparent whitespace-nowrap"
+            : "no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent whitespace-nowrap";
+        return (
+            '<button type="button" data-check-action="' +
+            action +
+            '"' +
+            (disabled ? " disabled" : "") +
+            (title ? ' title="' + window.escapeAttr(title) + '"' : "") +
+            ' class="' +
+            cls +
+            '">' +
+            label +
+            "</button>"
         );
     }
 
-    function runCheck(body, onDone, confirmMsg) {
-        var done = function (
-            cancelled,
-            errs,
-            overflow,
-            empty,
-            lost,
-            failed,
-            checked
-        ) {
-            hasChecked = true;
-            if (!lost) {
-                if (empty) {
-                    setFailedTargets({});
-                } else {
-                    var replace = !cancelled && body && body.scope === "all";
-                    updateFailedTargets(failed || {}, checked || {}, replace);
-                }
+    function checkMenuItemHtml(action, label, disabled) {
+        return (
+            '<button type="button" data-check-action="' +
+            action +
+            '"' +
+            (disabled ? " disabled" : "") +
+            ' class="check-menu-item">' +
+            label +
+            "</button>"
+        );
+    }
+
+    function moreMenuHtml(items, open) {
+        return (
+            '<div class="check-menu-wrap">' +
+            '<button type="button" data-check-toggle-menu class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent whitespace-nowrap">更多检查 <span class="font-ui">▾</span></button>' +
+            (open
+                ? '<div class="check-menu">' + items.join("") + "</div>"
+                : "") +
+            "</div>"
+        );
+    }
+
+    function renderCheckActions(st) {
+        var slot = document.getElementById("index-check-actions");
+        if (!slot) return;
+        var parts = [];
+        var cur = st.currentTracker
+            ? st.trackers.find(function (t) {
+                  return t.id === st.currentTracker;
+              })
+            : null;
+        if (st.multiSelect) {
+            var n = st.selectedTrackers.length;
+            var sc = sumCounts(st.selectedTrackers);
+            parts.push(
+                '<span class="text-sm text-sub whitespace-nowrap">已选定（' +
+                    n +
+                    "），检查：</span>"
+            );
+            parts.push(
+                checkBtnHtml(
+                    "selected-all",
+                    "所有",
+                    n === 0,
+                    "检查已选定 Tracker 中所有软件的更新"
+                )
+            );
+            parts.push(
+                checkBtnHtml(
+                    "selected-missing",
+                    "无结果项 (" + sc.missing + ")",
+                    n === 0 || sc.missing === 0,
+                    "检查已选定 Tracker 中的无结果项目"
+                )
+            );
+            parts.push(
+                checkBtnHtml(
+                    "selected-failed",
+                    "失败项 (" + sc.failed + ")",
+                    n === 0 || sc.failed === 0,
+                    "重新检查已选定 Tracker 中的失败应用"
+                )
+            );
+        } else if (st.allChecked) {
+            var total = sumCounts(null);
+            if (total.missing > 0) {
+                parts.push(
+                    checkBtnHtml(
+                        "all-missing",
+                        "全部无结果项 (" + total.missing + ")",
+                        false,
+                        "检查所有 Tracker 中 " + total.missing + " 个无结果项目"
+                    )
+                );
             }
-            updateMissingButton();
+            if (total.failed > 0) {
+                parts.push(
+                    checkBtnHtml(
+                        "all-failed",
+                        "全部失败项 (" + total.failed + ")",
+                        false,
+                        "重新检查所有 Tracker 中 " +
+                            total.failed +
+                            " 个失败应用"
+                    )
+                );
+            }
+            var items = [checkMenuItemHtml("all", "检查全部")];
+            if (cur) {
+                var cc = countsForTracker(cur);
+                items.push(checkMenuItemHtml("tracker", "检查当前 Tracker"));
+                items.push(
+                    checkMenuItemHtml(
+                        "tracker-missing",
+                        "当前 Tracker 无结果项 (" + cc.missing + ")",
+                        cc.missing === 0
+                    )
+                );
+                items.push(
+                    checkMenuItemHtml(
+                        "tracker-failed",
+                        "当前 Tracker 失败项 (" + cc.failed + ")",
+                        cc.failed === 0
+                    )
+                );
+            }
+            parts.push(moreMenuHtml(items, st.checkMenuOpen));
+        } else if (cur && cur.checked) {
+            var cc2 = countsForTracker(cur);
+            if (cc2.missing > 0) {
+                parts.push(
+                    checkBtnHtml(
+                        "tracker-missing",
+                        "当前 Tracker 无结果项 (" + cc2.missing + ")",
+                        false,
+                        "检查当前 Tracker 中 " + cc2.missing + " 个无结果项目"
+                    )
+                );
+            }
+            if (cc2.failed > 0) {
+                parts.push(
+                    checkBtnHtml(
+                        "tracker-failed",
+                        "当前 Tracker 失败项 (" + cc2.failed + ")",
+                        false,
+                        "重新检查当前 Tracker 中 " + cc2.failed + " 个失败应用"
+                    )
+                );
+            }
+            parts.push(
+                checkBtnHtml(
+                    "all",
+                    "检查全部",
+                    false,
+                    "检查所有 Tracker 中所有软件的更新"
+                )
+            );
+            parts.push(
+                moreMenuHtml(
+                    [checkMenuItemHtml("tracker", "检查当前 Tracker")],
+                    st.checkMenuOpen
+                )
+            );
+        } else if (cur) {
+            parts.push(
+                checkBtnHtml(
+                    "all",
+                    "检查全部",
+                    false,
+                    "检查所有 Tracker 中所有软件的更新"
+                )
+            );
+            parts.push(
+                checkBtnHtml(
+                    "tracker",
+                    "检查当前 Tracker",
+                    false,
+                    "检查当前 Tracker 中所有软件的更新"
+                )
+            );
+        } else {
+            parts.push(
+                checkBtnHtml(
+                    "all",
+                    "检查全部",
+                    false,
+                    "检查所有 Tracker 中所有软件的更新"
+                )
+            );
+        }
+        slot.innerHTML = parts.join("");
+    }
+
+    function executeCheckAction(action) {
+        if (action === "all") checkAll();
+        else if (action === "all-missing") checkMissing();
+        else if (action === "all-failed") checkFailedAll();
+        else if (action === "tracker") checkTrackerScope("trackers");
+        else if (action === "tracker-missing") checkTrackerScope("missing");
+        else if (action === "tracker-failed") checkTrackerScope("failed");
+        else if (action === "selected-all") checkSelected("trackers");
+        else if (action === "selected-missing") checkSelected("missing");
+        else if (action === "selected-failed") checkSelected("failed");
+    }
+
+    function onTopbarActionsClick(e) {
+        var slot = document.getElementById("index-check-actions");
+        if (!slot || !slot.contains(e.target)) return;
+        if (e.target.closest("[data-check-toggle-menu]")) {
+            checkMenuOpen = !checkMenuOpen;
+            return;
+        }
+        var btn = e.target.closest("[data-check-action]");
+        if (!btn || btn.disabled) return;
+        if (checkMenuOpen) checkMenuOpen = false;
+        executeCheckAction(btn.getAttribute("data-check-action"));
+    }
+
+    function onDocumentClick(e) {
+        if (!checkMenuOpen) return;
+        var slot = document.getElementById("index-check-actions");
+        if (slot && slot.contains(e.target)) return;
+        checkMenuOpen = false;
+    }
+
+    function onDocumentKeydown(e) {
+        if (e.key === "Escape" && checkMenuOpen) checkMenuOpen = false;
+    }
+
+    function runCheck(body, onDone, confirmMsg) {
+        var done = async function (cancelled, errs, overflow, empty, lost) {
+            await loadCheckState();
             if (onDone) onDone(cancelled, errs, overflow, empty, lost);
         };
         if (confirmMsg) {
@@ -368,11 +497,31 @@
         }
     }
 
-    function checkSelected() {
+    function checkSelected(scope) {
         if (!selectedTrackers.length) return;
         var ids = selectedTrackers.slice();
+        var counts = sumCounts(ids);
+        var msg;
+        if (scope === "missing") {
+            msg =
+                "将检查已选定的 " +
+                ids.length +
+                " 个 Tracker 中 " +
+                counts.missing +
+                " 个无结果项目";
+        } else if (scope === "failed") {
+            msg =
+                "将重新检查已选定的 " +
+                ids.length +
+                " 个 Tracker 中 " +
+                counts.failed +
+                " 个失败应用";
+        } else {
+            msg =
+                "将检查已选定的 " + ids.length + " 个 Tracker 中所有软件的更新";
+        }
         runCheck(
-            { scope: "trackers", tracker_ids: ids },
+            { scope: scope || "trackers", tracker_ids: ids },
             function (cancelled, errs, overflow, empty, lost) {
                 showCheckDone(cancelled, errs, overflow, empty, lost);
                 if (lost) {
@@ -381,18 +530,35 @@
                 }
                 afterCheckJump(ids);
             },
-            "将检查选定的 " + ids.length + " 个 Tracker"
+            msg
         );
     }
 
-    function checkTracker() {
+    function checkTrackerScope(scope) {
+        if (!currentTracker) return;
+        var t = trackers.find(function (x) {
+            return x.id === currentTracker;
+        });
+        var counts = countsForTracker(t);
+        var msg;
+        if (scope === "missing") {
+            msg = "将检查当前 Tracker 中 " + counts.missing + " 个无结果项目";
+        } else if (scope === "failed") {
+            msg = "将重新检查当前 Tracker 中 " + counts.failed + " 个失败应用";
+        } else {
+            msg = "将检查当前 Tracker 中所有软件的更新";
+        }
         runCheck(
-            { scope: "trackers", tracker_ids: [currentTracker] },
+            { scope: scope || "trackers", tracker_ids: [currentTracker] },
             function (cancelled, errs, overflow, empty, lost) {
                 showCheckDone(cancelled, errs, overflow, empty, lost);
-                return finishCheckTracker(cancelled);
+                if (lost) {
+                    loadTrackers();
+                    return;
+                }
+                finishCheckTracker(cancelled);
             },
-            "将检查当前 Tracker 中所有软件的更新"
+            msg
         );
     }
 
@@ -417,6 +583,7 @@
     }
 
     function checkMissing() {
+        var total = sumCounts(null);
         runCheck(
             { scope: "missing" },
             function (cancelled, errs, overflow, empty, lost) {
@@ -436,7 +603,27 @@
                 }
                 afterCheckJump(null);
             },
-            "将检查所有没有结果的项目"
+            "将检查所有 Tracker 中 " + total.missing + " 个无结果项目"
+        );
+    }
+
+    function checkFailedAll() {
+        var total = sumCounts(null);
+        runCheck(
+            { scope: "failed" },
+            function (cancelled, errs, overflow, empty, lost) {
+                showCheckDone(cancelled, errs, overflow, empty, lost);
+                if (lost) {
+                    loadTrackers();
+                    return;
+                }
+                if (currentTracker) {
+                    reloadCheckResults();
+                    loadTrackerDetail(currentTracker);
+                }
+                loadTrackers();
+            },
+            "将重新检查所有 Tracker 中 " + total.failed + " 个失败应用"
         );
     }
 
@@ -675,21 +862,19 @@
     onMount(function () {
         window.renderTopbar("应用");
         window.loadTrackers = loadTrackers;
-        var btnCheckFailed = document.getElementById("btn-check-failed");
-        if (btnCheckFailed) btnCheckFailed.onclick = retryFailed;
-        updateFailedButton();
-        var btnCheckMissing = document.getElementById("btn-check-missing");
-        if (btnCheckMissing) btnCheckMissing.onclick = checkMissing;
-        updateMissingButton();
-        var btnCheckAll = document.getElementById("btn-check-all");
-        if (btnCheckAll) btnCheckAll.onclick = checkAll;
-        var btnTrackerCheck = document.getElementById("btn-tracker-check");
-        if (btnTrackerCheck) {
-            btnTrackerCheck.onclick = function () {
-                if (multiSelect) checkSelected();
-                else checkTracker();
-            };
-        }
+        var slot = document.getElementById("index-check-actions");
+        if (slot) slot.addEventListener("click", onTopbarActionsClick);
+        document.addEventListener("click", onDocumentClick);
+        document.addEventListener("keydown", onDocumentKeydown);
+        renderCheckActions({
+            trackers,
+            currentTracker,
+            multiSelect,
+            selectedTrackers,
+            allChecked,
+            checkMenuOpen
+        });
+        loadCheckState();
         loadTrackers();
         (async function () {
             var qp = new URLSearchParams(location.search);
@@ -709,14 +894,13 @@
 
     onDestroy(function () {
         detailSeq++;
-        var btnCheckFailed = document.getElementById("btn-check-failed");
-        if (btnCheckFailed) btnCheckFailed.onclick = null;
-        var btnCheckMissing = document.getElementById("btn-check-missing");
-        if (btnCheckMissing) btnCheckMissing.onclick = null;
-        var btnCheckAll = document.getElementById("btn-check-all");
-        if (btnCheckAll) btnCheckAll.onclick = null;
-        var btnTrackerCheck = document.getElementById("btn-tracker-check");
-        if (btnTrackerCheck) btnTrackerCheck.onclick = null;
+        document.removeEventListener("click", onDocumentClick);
+        document.removeEventListener("keydown", onDocumentKeydown);
+        var slot = document.getElementById("index-check-actions");
+        if (slot) {
+            slot.removeEventListener("click", onTopbarActionsClick);
+            slot.innerHTML = "";
+        }
         if (window.loadTrackers === loadTrackers) delete window.loadTrackers;
     });
 </script>

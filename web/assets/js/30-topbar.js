@@ -30,10 +30,7 @@ function renderTopbar(current) {
           ${
               isIndex
                   ? `
-          <button id="btn-check-failed" style="display:none" class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent">重新检查失败项</button>
-          <button id="btn-check-missing" style="display:none" class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent">检查无结果项</button>
-          <button id="btn-check-all" class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent">检查全部</button>
-          <button id="btn-tracker-check" style="display:none" class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent">检查当前 Tracker</button>
+          <div id="index-check-actions" class="flex items-center gap-1"></div>
           `
                   : isRules
                     ? `
