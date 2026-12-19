@@ -4,7 +4,7 @@ const DefaultConfigTOML = `# Serein 配置
 [serein]
 host = "127.0.0.1"               # 监听地址，设为 0.0.0.0 则允许局域网访问
 port = 12510                     # 监听端口
-fetch_concurrency = 8            # 检查更新与规则同步的并发数
+fetch_concurrency = 16           # 检查更新与规则同步的并发数
 platforms = ["macos", "windows"] # 全局平台偏好，可被 Tracker 中的记录覆盖
 # allow_private = false          # 是否允许访问私网与保留地址
 
