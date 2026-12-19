@@ -303,7 +303,7 @@
                 }
                 loadTrackers();
             },
-            null
+            "将重新检查 " + count + " 个失败应用"
         );
     }
 
