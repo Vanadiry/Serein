@@ -142,6 +142,7 @@ func (s *Server) handleCheckConfirm(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /api/check/edit 手动编辑版本与锁定状态；可以绕过 lock 校验
+// 支持部分更新：只提交 locked 或 versions 中实际修改的部分
 func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 	limitBody(w, r)
 	var body struct {
@@ -157,15 +158,20 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "missing app_id")
 		return
 	}
-	if body.Locked == nil {
-		writeError(w, http.StatusBadRequest, "missing locked")
+	versionsChanged := len(body.Versions) > 0
+	lockChanged := body.Locked != nil
+	if !versionsChanged && !lockChanged {
+		writeError(w, http.StatusBadRequest, "missing locked or versions")
 		return
 	}
 
 	s.userMu.Lock()
-	lockedApps, _ := store.LoadLockedApps(s.home)
+	var lockedApps map[string]bool
+	if lockChanged {
+		lockedApps, _ = store.LoadLockedApps(s.home)
+	}
 	var confirmed map[string]string
-	if body.Versions != nil {
+	if versionsChanged {
 		var err error
 		confirmed, err = s.confirmVersionLocked(body.AppID, body.Versions)
 		if err != nil {
@@ -181,27 +187,32 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 			confirmed = map[string]string{}
 		}
 	}
-	if *body.Locked {
-		lockedApps[body.AppID] = true
+	if lockChanged {
+		if *body.Locked {
+			lockedApps[body.AppID] = true
+		} else {
+			delete(lockedApps, body.AppID)
+		}
+		if err := store.SaveLockedApps(s.home, lockedApps); err != nil {
+			s.userMu.Unlock()
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
 	} else {
-		delete(lockedApps, body.AppID)
+		lockedApps, _ = store.LoadLockedApps(s.home)
 	}
-	if err := store.SaveLockedApps(s.home, lockedApps); err != nil {
-		s.userMu.Unlock()
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
+	locked := lockedApps[body.AppID]
 	s.userMu.Unlock()
 
-	if body.Versions != nil {
+	if versionsChanged {
 		s.syncCachedCurrent(body.AppID, body.Versions)
 	}
-	log.Logf("[edit] %s: locked=%v versions=%v", body.AppID, *body.Locked, body.Versions)
+	log.Logf("[edit] %s: locked=%v versions=%v", body.AppID, locked, body.Versions)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"app_id":    body.AppID,
 		"status":    "ok",
 		"platforms": confirmed,
-		"locked":    *body.Locked,
+		"locked":    locked,
 	})
 }
 

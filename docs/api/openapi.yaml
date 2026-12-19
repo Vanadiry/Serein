@@ -161,22 +161,23 @@ paths:
       tags: [Check]
       summary: 编辑版本号与锁定状态
       description: |
-        供编辑版本弹窗使用，可绕过 lock 校验。同时更新版本号与锁定状态；
-        省略 versions 时只修改锁定状态。
+        供编辑版本弹窗使用，可绕过 lock 校验。支持部分更新，只提交实际修改的字段：
+        只传 locked 时仅修改锁定状态，不刷新版本确认时间；只传 versions 时仅更新对应平台。
+        两者至少提供一个。
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [app_id, locked]
+              required: [app_id]
               properties:
                 app_id: { type: string }
-                locked: { type: boolean }
+                locked: { type: boolean, description: 仅修改锁状态时传入 }
                 versions:
                   type: object
                   additionalProperties: { type: string }
-                  description: 平台名到版本号的映射，可省略
+                  description: 仅包含被修改平台的版本号映射，可省略
       responses:
         "200":
           description: OK
@@ -191,7 +192,7 @@ paths:
                     type: object
                     additionalProperties: { type: string }
                   locked: { type: boolean }
-        "400": { description: 缺少 app_id 或 locked }
+        "400": { description: 缺少 app_id 或 locked/versions 均为空 }
         "500": { description: 写入失败 }
   /api/check/result/{tracker_id}:
     get:

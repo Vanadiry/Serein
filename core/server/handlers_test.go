@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/vanadiry/serein/core/checker"
 	"github.com/vanadiry/serein/core/progress"
@@ -413,11 +414,49 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 		t.Errorf("仅切换 lock 不应改动版本: %+v", ud)
 	}
 
-	// 缺 locked 应 400
+	// 只修改版本、不传 locked 时保留当前锁状态且不覆盖其他平台
 	rec3 := httptest.NewRecorder()
-	s.handleCheckEdit(rec3, httptest.NewRequest("POST", "/api/check/edit", strings.NewReader(`{"app_id":"a"}`)))
-	if rec3.Code != http.StatusBadRequest {
-		t.Fatalf("缺 locked 应 400，得到 %d", rec3.Code)
+	s.handleCheckEdit(rec3, httptest.NewRequest("POST", "/api/check/edit", strings.NewReader(`{"app_id":"a","versions":{"windows":"9.0"}}`)))
+	if rec3.Code != http.StatusOK {
+		t.Fatalf("只改版本失败: %d body=%s", rec3.Code, rec3.Body)
+	}
+	var resp3 map[string]any
+	if err := json.Unmarshal(rec3.Body.Bytes(), &resp3); err != nil {
+		t.Fatal(err)
+	}
+	if resp3["locked"] != false {
+		t.Errorf("未传 locked 应返回当前锁状态 false: %v", resp3)
+	}
+	ud, _ = store.LoadUserData(home)
+	if ud["a"]["macos"] != "2.0" || ud["a"]["windows"] != "9.0" {
+		t.Errorf("部分更新不应丢失其他平台版本: %+v", ud)
+	}
+	ts := ud["a"]["_confirmed_at"]
+	if ts == "" {
+		t.Fatal("改版本应写入确认时间")
+	}
+
+	// 只改 lock 时不覆盖确认时间和版本
+	time.Sleep(1100 * time.Millisecond)
+	rec4 := httptest.NewRecorder()
+	s.handleCheckEdit(rec4, httptest.NewRequest("POST", "/api/check/edit", strings.NewReader(`{"app_id":"a","locked":true}`)))
+	if rec4.Code != http.StatusOK {
+		t.Fatalf("只改 lock 失败: %d body=%s", rec4.Code, rec4.Body)
+	}
+	ud, _ = store.LoadUserData(home)
+	if ud["a"]["_confirmed_at"] != ts {
+		t.Errorf("只改 lock 不应刷新确认时间: before=%s after=%s", ts, ud["a"]["_confirmed_at"])
+	}
+	locked, _ = store.LoadLockedApps(home)
+	if !locked["a"] {
+		t.Fatal("只改 lock 后应为锁定")
+	}
+
+	// 两个字段都没传应 400
+	rec5 := httptest.NewRecorder()
+	s.handleCheckEdit(rec5, httptest.NewRequest("POST", "/api/check/edit", strings.NewReader(`{"app_id":"a"}`)))
+	if rec5.Code != http.StatusBadRequest {
+		t.Fatalf("缺 locked/versions 应 400，得到 %d", rec5.Code)
 	}
 }
 
