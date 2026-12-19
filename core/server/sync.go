@@ -17,7 +17,7 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 		Type string `json:"type"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid body")
+		writeError(w, http.StatusBadRequest, s.t("errors.invalidBody", nil))
 		return
 	}
 
@@ -27,7 +27,7 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	case "profile":
 		s.syncProfile(w, r)
 	default:
-		writeError(w, http.StatusBadRequest, "unknown sync type: must be 'rules' or 'profile'")
+		writeError(w, http.StatusBadRequest, s.t("errors.unknownSyncType", nil))
 	}
 }
 
@@ -37,12 +37,12 @@ func (s *Server) syncRules(w http.ResponseWriter) {
 		return
 	}
 	if !s.syncRunning.CompareAndSwap(false, true) {
-		writeError(w, http.StatusConflict, "已有规则同步任务正在运行")
+		writeError(w, http.StatusConflict, s.t("errors.syncRulesRunning", nil))
 		return
 	}
 	log.Logf("[sync] %d sources", len(s.config.Sources.Rules))
 	p := progress.NewProgress(0)
-	goSafe("sync", p, func() {
+	s.goSafe("sync", p, func() {
 		defer s.syncRunning.Store(false)
 		store.SyncAllSourcesAsync(s.home, s.config.Sources.Rules, s.config.Serein.FetchConcurrency, p, s.reloadRules)
 	})
@@ -52,7 +52,10 @@ func (s *Server) syncRules(w http.ResponseWriter) {
 func (s *Server) syncProfile(w http.ResponseWriter, r *http.Request) {
 	sources := s.config.Sources.Profiles
 	if len(sources) == 0 {
-		writeJSON(w, http.StatusOK, map[string]any{"updated": false, "message": "未配置 profile 地址"})
+		writeJSON(w, http.StatusOK, map[string]any{
+			"updated": false,
+			"message": s.t("errors.profileNotConfigured", nil),
+		})
 		return
 	}
 

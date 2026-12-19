@@ -100,6 +100,14 @@ func (s *Server) getProfile() (store.Profile, bool) {
 // 规则文件是远程拉来的不可信输入，解析器 panic 不该带走整个应用
 // 兜住后要关闭进度，否则前端会一直转圈等一个永远不来的完成事件
 func goSafe(name string, p *progress.Progress, fn func()) {
+	goSafeWithLocale(name, p, locales.Default, fn)
+}
+
+func (s *Server) goSafe(name string, p *progress.Progress, fn func()) {
+	goSafeWithLocale(name, p, s.currentLocale(), fn)
+}
+
+func goSafeWithLocale(name string, p *progress.Progress, lang string, fn func()) {
 	go func() {
 		defer func() {
 			r := recover()
@@ -107,7 +115,7 @@ func goSafe(name string, p *progress.Progress, fn func()) {
 				return
 			}
 			log.LogfError("[%s] 后台任务 panic: %v\n%s", name, r, debug.Stack())
-			events.Emit("error", "["+name+"]", "任务异常终止："+fmt.Sprint(r))
+			events.Emit("error", "["+name+"]", locales.T(lang, "errors.taskPanic", map[string]any{"detail": fmt.Sprint(r)}))
 			if p != nil {
 				p.Close()
 			}
@@ -140,17 +148,17 @@ func withCORS() func(http.Handler) http.Handler {
 }
 
 // sameOriginGuard CSRF
-func sameOriginGuard(next http.Handler) http.Handler {
+func (s *Server) sameOriginGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			switch r.Header.Get("Sec-Fetch-Site") {
 			case "cross-site", "same-site":
-				writeError(w, http.StatusForbidden, "cross-site request blocked")
+				writeError(w, http.StatusForbidden, s.t("errors.crossSiteBlocked", nil))
 				return
 			}
 			if o := r.Header.Get("Origin"); o != "" {
 				if u, err := url.Parse(o); err != nil || u.Host != r.Host {
-					writeError(w, http.StatusForbidden, "origin not allowed")
+					writeError(w, http.StatusForbidden, s.t("errors.originNotAllowed", nil))
 					return
 				}
 			}
@@ -219,7 +227,7 @@ func (s *Server) serveAppJS(w http.ResponseWriter, path string) bool {
 	if err != nil {
 		return false
 	}
-	dlDesc, _ := json.Marshal(formatDownloaderChain(s.config.Downloader))
+	dlDesc, _ := json.Marshal(s.formatDownloaderChain(s.config.Downloader))
 	dlType, _ := json.Marshal(downloaderType(s.config.Downloader))
 	w.Header().Set("Content-Type", "application/javascript")
 	data = bytes.Replace(data, []byte(`"__DL__"`), dlDesc, 1)
@@ -251,25 +259,33 @@ func (s *Server) serveThemeJS(w http.ResponseWriter, path string) bool {
 }
 
 func downloaderLabel(method string) string {
+	return (&Server{}).downloaderLabel(method)
+}
+
+func (s *Server) downloaderLabel(method string) string {
 	switch method {
 	case "browser":
-		return "浏览器"
+		return s.t("download.browserLabel", nil)
 	case "ndm":
 		return "Neat Download Manager"
 	case "aria2":
 		return "aria2"
 	case "command":
-		return "自定义命令"
+		return s.t("download.commandLabel", nil)
 	default:
 		return method
 	}
 }
 
 func formatDownloaderChain(cfg store.DownloaderConfig) string {
+	return (&Server{}).formatDownloaderChain(cfg)
+}
+
+func (s *Server) formatDownloaderChain(cfg store.DownloaderConfig) string {
 	methods := cfg.EffectiveDownloaders()
 	labels := make([]string, 0, len(methods))
 	for _, method := range methods {
-		labels = append(labels, downloaderLabel(method))
+		labels = append(labels, s.downloaderLabel(method))
 	}
 	return strings.Join(labels, " → ")
 }
@@ -343,7 +359,7 @@ func New(home string, webFS fs.FS) (*Server, error) {
 func (s *Server) loadRules(report bool) []store.RuleIssue {
 	rules, issues, err := store.LoadRules(s.home)
 	if err != nil {
-		events.Emit("error", "[rules]", fmt.Sprintf("加载规则失败：%v", err))
+		events.Emit("error", "[rules]", s.t("errors.rulesLoadFailed", map[string]any{"detail": err}))
 		return issues
 	}
 	s.rulesMu.Lock()
@@ -367,7 +383,11 @@ func (s *Server) loadRules(report bool) []store.RuleIssue {
 			level = "error"
 		}
 		// 常驻：规则校验汇总需要用户逐条看完再关掉
-		events.EmitSticky(level, "[rules]", fmt.Sprintf("规则校验：%d 个错误、%d 个警告\n%s", errs, warns, strings.Join(lines, "\n")))
+		events.EmitSticky(level, "[rules]", s.t("errors.rulesValidation", map[string]any{
+			"errors":   errs,
+			"warnings": warns,
+			"lines":    strings.Join(lines, "\n"),
+		}))
 	}
 	return issues
 }
@@ -450,7 +470,7 @@ func (s *Server) Serve() error {
 			return err
 		}
 	}
-	srv := newHTTPServer(withCORS()(sameOriginGuard(loggingMiddleware(s.mux))))
+	srv := newHTTPServer(withCORS()(s.sameOriginGuard(loggingMiddleware(s.mux))))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

@@ -17,7 +17,8 @@
         "copy": "Copy",
         "copied": "Copied",
         "copyFailed": "Copy failed",
-        "listSeparator": ", "
+        "listSeparator": ", ",
+        "failureSeparator": "; "
     },
     "nav": {
         "apps": "Apps",
@@ -29,7 +30,41 @@
         "requestFailed": "Request failed: cannot connect to backend",
         "requestStatus": "Request failed ({status})",
         "openBlockedTitle": "Unable to open",
-        "openBlockedScheme": "Blocked link with non-http/https protocol: {url}"
+        "openBlockedScheme": "Blocked link with non-http/https protocol: {url}",
+        "invalidBody": "invalid body",
+        "invalidTrackerId": "invalid tracker_id: {id}",
+        "missingTrackerIds": "missing tracker_ids",
+        "missingIds": "missing ids",
+        "invalidScope": "invalid scope: must be all|missing|failed|trackers|ids",
+        "checkRunning": "A check task is already running",
+        "missingAppId": "missing app_id",
+        "missingLockedOrVersions": "missing locked or versions",
+        "missingTrackerId": "missing tracker_id",
+        "invalidTrackerIdOnly": "invalid tracker_id",
+        "appLocked": "This app version is locked and cannot be confirmed",
+        "missingUrl": "missing url",
+        "onlyLocal": "Only available locally",
+        "missingId": "missing id",
+        "invalidTrackerName": "id contains invalid characters",
+        "trackerExists": "Tracker already exists",
+        "crossSiteBlocked": "Cross-site request blocked",
+        "originNotAllowed": "Origin not allowed",
+        "unknownSyncType": "unknown sync type: must be rules or profile",
+        "syncRulesRunning": "A rule sync task is already running",
+        "sourceDevNotConfigured": "source_dev is not configured",
+        "profileNotConfigured": "No profile sources configured",
+        "invalidSignature": "Invalid or expired signature",
+        "urlNotAllowed": "URL not allowed",
+        "badRequest": "Bad request",
+        "fetchUpstreamFailed": "Failed to fetch upstream file",
+        "fileDownloadFailed": "File could not be downloaded because upstream returned {status}",
+        "taskPanic": "Task terminated unexpectedly: {detail}",
+        "rulesLoadFailed": "Failed to load rules: {detail}",
+        "rulesValidation": "Rule validation: {errors} errors, {warnings} warnings\n{lines}",
+        "downloadEventFailed": "{label} download failed: upstream returned {status}",
+        "loadUserDataFailed": "Failed to load user data: {detail}",
+        "preRequestFailed": "{name} pre-request failed, skipped {os}: {detail}",
+        "undeclaredPlatforms": "{name} Tracker uses platforms not declared in the rule: {platforms}, skipped"
     },
     "topbar": {
         "ruleCheckDev": "Check Dev Sources [Dev]",
@@ -215,7 +250,8 @@
         "noDescription": "No description"
     },
     "events": {
-        "contextBackend": "Backend"
+        "contextBackend": "Backend",
+        "contextDownload": "[Download]"
     },
     "links": {
         "downloadTitle": "Download",
@@ -272,5 +308,44 @@
         "sourceStart": "Fetching {name}",
         "writingDisk": "Writing to disk",
         "whereError": "{where}: {error}"
+    },
+    "download": {
+        "openedInBrowser": "Opened in browser",
+        "ndmNotRunning": "Neat Download Manager is not running",
+        "sentNdm": "Sent to Neat Download Manager",
+        "aria2Failed": "aria2 RPC call failed",
+        "sentAria2": "Sent to aria2",
+        "commandInvoked": "Invoked {program}",
+        "unknownDownloader": "Unknown downloader {method}",
+        "fallback": "{failures}; opened in browser",
+        "commandEmpty": "Downloader command is empty",
+        "programNotFound": "Program not found: {program}",
+        "programStartFailed": "Failed to start {program}",
+        "aria2EndpointInvalid": "downloader.aria2.endpoint is invalid",
+        "aria2ConnectFailed": "Connection failed: {detail}",
+        "aria2ReadFailed": "Failed to read response: {detail}",
+        "aria2InvalidResponse": "Invalid response",
+        "aria2RpcError": "RPC error: {detail}",
+        "aria2MissingResult": "Response missing result",
+        "aria2ConnectPrefix": "Connection failed",
+        "aria2ReadPrefix": "Failed to read response",
+        "browserLabel": "Browser",
+        "commandLabel": "Custom Command"
+    },
+    "config": {
+        "sourceOfficial": "Serein Official Source",
+        "downloader": "Downloader",
+        "proxy": "Proxy",
+        "configured": "Configured",
+        "notConfigured": "Not configured",
+        "unconfigured": "Not configured",
+        "listen_address": "Listen Address",
+        "fetch_concurrency": "Fetch Concurrency",
+        "default_platforms": "Default Platforms",
+        "aria2_endpoint": "aria2 Endpoint",
+        "aria2_secret": "aria2 Secret",
+        "command_args": "Command Arguments",
+        "rule_sources": "Rule Sources",
+        "profile_sources": "Profile Sources"
     }
 }

@@ -30,7 +30,7 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 		IDs        map[string][]string `json:"ids"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid body")
+		writeError(w, http.StatusBadRequest, s.t("errors.invalidBody", nil))
 		return
 	}
 
@@ -40,7 +40,7 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 	validateIDs := func(ids []string) bool {
 		for _, id := range ids {
 			if !store.ValidTrackerName(id) {
-				writeError(w, http.StatusBadRequest, "invalid tracker_id: "+id)
+				writeError(w, http.StatusBadRequest, s.t("errors.invalidTrackerId", map[string]any{"id": id}))
 				return false
 			}
 		}
@@ -63,7 +63,7 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 		replace = false
 	case "trackers":
 		if len(body.TrackerIDs) == 0 {
-			writeError(w, http.StatusBadRequest, "missing tracker_ids")
+			writeError(w, http.StatusBadRequest, s.t("errors.missingTrackerIds", nil))
 			return
 		}
 		if !validateIDs(body.TrackerIDs) {
@@ -72,19 +72,19 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 		list = s.buildCheckList(body.TrackerIDs, nil)
 	case "ids":
 		if len(body.IDs) == 0 {
-			writeError(w, http.StatusBadRequest, "missing ids")
+			writeError(w, http.StatusBadRequest, s.t("errors.missingIds", nil))
 			return
 		}
 		for id := range body.IDs {
 			if !store.ValidTrackerName(id) {
-				writeError(w, http.StatusBadRequest, "invalid tracker_id: "+id)
+				writeError(w, http.StatusBadRequest, s.t("errors.invalidTrackerId", map[string]any{"id": id}))
 				return
 			}
 		}
 		list = s.buildCheckList(nil, body.IDs)
 		replace = false // 只 upsert，保留该桶里其它 app 的结果
 	default:
-		writeError(w, http.StatusBadRequest, "invalid scope: must be all|missing|failed|trackers|ids")
+		writeError(w, http.StatusBadRequest, s.t("errors.invalidScope", nil))
 		return
 	}
 	s.startCheckList(w, list, savePartial, replace, body.Scope == "all")
@@ -119,13 +119,13 @@ func (s *Server) startCheckList(w http.ResponseWriter, list []checkAllTracker, s
 		return
 	}
 	if !s.checkRunning.CompareAndSwap(false, true) {
-		writeError(w, http.StatusConflict, "已有检查任务正在运行")
+		writeError(w, http.StatusConflict, s.t("errors.checkRunning", nil))
 		return
 	}
 	log.Logf("[check] %d trackers, %d apps (savePartial=%v, replace=%v)", len(list), total, savePartial, replace)
 	httpx.ClearURLCache()
 	p := progress.NewProgress(total)
-	goSafe("check", p, func() {
+	s.goSafe("check", p, func() {
 		defer s.checkRunning.Store(false)
 		s.runCheckAllAsync(list, p, savePartial, replace, allScope)
 	})
@@ -140,12 +140,12 @@ func (s *Server) handleCheckConfirm(w http.ResponseWriter, r *http.Request) {
 	limitBody(w, r)
 	var body map[string]string
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid body")
+		writeError(w, http.StatusBadRequest, s.t("errors.invalidBody", nil))
 		return
 	}
 	appID, ok := body["app_id"]
 	if !ok || appID == "" {
-		writeError(w, http.StatusBadRequest, "missing app_id")
+		writeError(w, http.StatusBadRequest, s.t("errors.missingAppId", nil))
 		return
 	}
 
@@ -160,7 +160,7 @@ func (s *Server) handleCheckConfirm(w http.ResponseWriter, r *http.Request) {
 	confirmed, err := s.confirmVersion(appID, versions)
 	if err != nil {
 		if errors.Is(err, errAppLocked) {
-			writeError(w, http.StatusForbidden, err.Error())
+			writeError(w, http.StatusForbidden, s.t("errors.appLocked", nil))
 			return
 		}
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -186,17 +186,17 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 		Versions map[string]string `json:"versions"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid body")
+		writeError(w, http.StatusBadRequest, s.t("errors.invalidBody", nil))
 		return
 	}
 	if body.AppID == "" {
-		writeError(w, http.StatusBadRequest, "missing app_id")
+		writeError(w, http.StatusBadRequest, s.t("errors.missingAppId", nil))
 		return
 	}
 	versionsChanged := len(body.Versions) > 0
 	lockChanged := body.Locked != nil
 	if !versionsChanged && !lockChanged {
-		writeError(w, http.StatusBadRequest, "missing locked or versions")
+		writeError(w, http.StatusBadRequest, s.t("errors.missingLockedOrVersions", nil))
 		return
 	}
 
@@ -594,7 +594,7 @@ func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs, failed *
 	rules := s.getRules()
 	userData, udErr := s.loadUserDataErr()
 	if udErr != nil {
-		ce.add(CheckError{Message: fmt.Sprintf("加载用户数据失败：%v", udErr)})
+		ce.add(CheckError{Message: s.t("errors.loadUserDataFailed", map[string]any{"detail": udErr})})
 	}
 	var tasks []checkTask
 	nextID := 0
@@ -687,7 +687,7 @@ func (s *Server) resolveTaskPlatforms(ctx context.Context, task checkTask) ([]ch
 				if errors.Is(err, context.Canceled) {
 					return nil, context.Canceled
 				}
-				task.report(CheckError{Name: task.name, Message: fmt.Sprintf("%s 前置请求失败，已跳过 %s: %v", task.name, os, err)})
+				task.report(CheckError{Name: task.name, Message: s.t("errors.preRequestFailed", map[string]any{"name": task.name, "os": os, "detail": err})})
 				continue
 			}
 			if preRes.URL != "" {
@@ -713,8 +713,11 @@ func (s *Server) resolveTaskPlatforms(ctx context.Context, task checkTask) ([]ch
 	}
 	if len(invalid) > 0 {
 		task.report(CheckError{
-			Name:    task.name,
-			Message: fmt.Sprintf("%s 的 Tracker 使用了规则未声明的平台：%s，已跳过", task.name, strings.Join(invalid, "、")),
+			Name: task.name,
+			Message: s.t("errors.undeclaredPlatforms", map[string]any{
+				"name":      task.name,
+				"platforms": strings.Join(invalid, tListSeparator(s.currentLocale())),
+			}),
 		})
 	}
 	return platCfgs, nil
@@ -1074,11 +1077,11 @@ func (s *Server) signURLs(u any, name string) any {
 func (s *Server) handleCheckResult(w http.ResponseWriter, r *http.Request) {
 	trackerID := r.PathValue("tracker_id")
 	if trackerID == "" {
-		writeError(w, http.StatusBadRequest, "missing tracker_id")
+		writeError(w, http.StatusBadRequest, s.t("errors.missingTrackerId", nil))
 		return
 	}
 	if strings.ContainsAny(trackerID, "/\\") {
-		writeError(w, http.StatusBadRequest, "invalid tracker_id")
+		writeError(w, http.StatusBadRequest, s.t("errors.invalidTrackerIdOnly", nil))
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"results": s.getCheckResults(trackerID)})

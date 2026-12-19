@@ -17,7 +17,8 @@
         "copy": "复制",
         "copied": "已复制",
         "copyFailed": "复制失败",
-        "listSeparator": "、"
+        "listSeparator": "、",
+        "failureSeparator": "；"
     },
     "nav": {
         "apps": "应用",
@@ -29,7 +30,41 @@
         "requestFailed": "请求失败：无法连接后端",
         "requestStatus": "请求失败（{status}）",
         "openBlockedTitle": "无法打开",
-        "openBlockedScheme": "已阻止非 http/https 协议的链接：{url}"
+        "openBlockedScheme": "已阻止非 http/https 协议的链接：{url}",
+        "invalidBody": "请求体不合法",
+        "invalidTrackerId": "tracker_id 不合法：{id}",
+        "missingTrackerIds": "缺少 tracker_ids",
+        "missingIds": "缺少 ids",
+        "invalidScope": "scope 不合法，应当为 all、missing、failed、trackers 或 ids",
+        "checkRunning": "已有检查任务正在运行",
+        "missingAppId": "缺少 app_id",
+        "missingLockedOrVersions": "缺少 locked 或 versions",
+        "missingTrackerId": "缺少 tracker_id",
+        "invalidTrackerIdOnly": "tracker_id 不合法",
+        "appLocked": "该应用已锁定版本，禁止确认更新",
+        "missingUrl": "缺少 url",
+        "onlyLocal": "仅本机可用",
+        "missingId": "缺少 id",
+        "invalidTrackerName": "Tracker 名称包含不合法字符",
+        "trackerExists": "Tracker 已存在",
+        "crossSiteBlocked": "跨站请求已拦截",
+        "originNotAllowed": "请求来源不合法",
+        "unknownSyncType": "未知同步类型，应当为 rules 或 profile",
+        "syncRulesRunning": "已有规则同步任务正在运行",
+        "sourceDevNotConfigured": "未配置 source_dev",
+        "profileNotConfigured": "未配置 profile 地址",
+        "invalidSignature": "签名不合法或已过期",
+        "urlNotAllowed": "不允许访问该 url",
+        "badRequest": "请求不合法",
+        "fetchUpstreamFailed": "未能从上游获取文件",
+        "fileDownloadFailed": "文件未能下载，因为上游返回 {status}",
+        "taskPanic": "任务异常终止：{detail}",
+        "rulesLoadFailed": "加载规则失败：{detail}",
+        "rulesValidation": "规则校验：{errors} 个错误、{warnings} 个警告\n{lines}",
+        "downloadEventFailed": "{label} 下载失败：上游返回 {status}",
+        "loadUserDataFailed": "加载用户数据失败：{detail}",
+        "preRequestFailed": "{name} 前置请求失败，已跳过 {os}：{detail}",
+        "undeclaredPlatforms": "{name} 的 Tracker 使用了规则未声明的平台：{platforms}，已跳过"
     },
     "topbar": {
         "ruleCheckDev": "校验开发源 [Dev]",
@@ -215,7 +250,8 @@
         "noDescription": "无简介"
     },
     "events": {
-        "contextBackend": "后端"
+        "contextBackend": "后端",
+        "contextDownload": "[下载]"
     },
     "links": {
         "downloadTitle": "下载",
@@ -272,5 +308,44 @@
         "sourceStart": "{name} 开始拉取",
         "writingDisk": "正在写入磁盘",
         "whereError": "{where}：{error}"
+    },
+    "download": {
+        "openedInBrowser": "已在浏览器中打开",
+        "ndmNotRunning": "Neat Download Manager 未运行",
+        "sentNdm": "已发送到 Neat Download Manager",
+        "aria2Failed": "aria2 RPC 调用失败",
+        "sentAria2": "已发送到 aria2",
+        "commandInvoked": "已调用 {program}",
+        "unknownDownloader": "未识别下载器 {method}",
+        "fallback": "{failures}，已在浏览器中打开",
+        "commandEmpty": "下载器命令为空",
+        "programNotFound": "未找到 {program}",
+        "programStartFailed": "无法启动 {program}",
+        "aria2EndpointInvalid": "downloader.aria2.endpoint 不合法",
+        "aria2ConnectFailed": "连接失败：{detail}",
+        "aria2ReadFailed": "读取响应失败：{detail}",
+        "aria2InvalidResponse": "响应不合法",
+        "aria2RpcError": "RPC 错误：{detail}",
+        "aria2MissingResult": "响应缺少 result",
+        "aria2ConnectPrefix": "连接失败",
+        "aria2ReadPrefix": "读取响应失败",
+        "browserLabel": "浏览器",
+        "commandLabel": "自定义命令"
+    },
+    "config": {
+        "sourceOfficial": "Serein 官方源",
+        "downloader": "下载器",
+        "proxy": "代理",
+        "configured": "已设置",
+        "notConfigured": "未设置",
+        "unconfigured": "未配置",
+        "listen_address": "监听地址",
+        "fetch_concurrency": "拉取并发",
+        "default_platforms": "默认平台",
+        "aria2_endpoint": "aria2 端点",
+        "aria2_secret": "aria2 密钥",
+        "command_args": "命令参数",
+        "rule_sources": "规则源",
+        "profile_sources": "动态配置"
     }
 }

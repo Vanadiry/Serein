@@ -29,7 +29,7 @@ func TestHandleSettings(t *testing.T) {
 	if out.Prefs["theme"] != "auto" || out.Prefs["highlight_updates"] != "true" {
 		t.Fatalf("默认偏好 = %+v", out.Prefs)
 	}
-	if out.Config["监听地址"] == "" {
+	if out.Config["listen_address"] == "" {
 		t.Fatalf("缺少配置摘要: %+v", out.Config)
 	}
 

@@ -12,7 +12,7 @@ import (
 func (s *Server) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"prefs":     store.BuildPreferencesKV(s.home),
-		"config":    buildConfigKV(s.config),
+		"config":    s.buildConfigKV(s.config),
 		"languages": locales.Available(),
 		"locale":    s.currentLocale(),
 	})
@@ -22,7 +22,7 @@ func (s *Server) handleSettingsPost(w http.ResponseWriter, r *http.Request) {
 	limitBody(w, r)
 	var updates map[string]any
 	if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid body")
+		writeError(w, http.StatusBadRequest, s.t("errors.invalidBody", nil))
 		return
 	}
 	okList, failList, err := store.ApplyPreferenceOverrides(s.home, updates)

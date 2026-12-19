@@ -60,7 +60,7 @@ func startDetached(c *exec.Cmd) error {
 
 func (s *Server) handleCallBrowser(w http.ResponseWriter, r *http.Request) {
 	if !isLoopback(r) {
-		writeError(w, http.StatusForbidden, "仅本机可用")
+		writeError(w, http.StatusForbidden, s.t("errors.onlyLocal", nil))
 		return
 	}
 	limitBody(w, r)
@@ -68,7 +68,7 @@ func (s *Server) handleCallBrowser(w http.ResponseWriter, r *http.Request) {
 		URL string `json:"url"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.URL == "" {
-		writeError(w, http.StatusBadRequest, "missing url")
+		writeError(w, http.StatusBadRequest, s.t("errors.missingUrl", nil))
 		return
 	}
 	u, err := parseHTTPURL(body.URL)

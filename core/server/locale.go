@@ -25,3 +25,7 @@ func (s *Server) setLocaleFromPrefs() {
 func (s *Server) t(key string, params map[string]any) string {
 	return locales.T(s.currentLocale(), key, params)
 }
+
+func tListSeparator(lang string) string {
+	return locales.T(lang, "common.listSeparator", nil)
+}

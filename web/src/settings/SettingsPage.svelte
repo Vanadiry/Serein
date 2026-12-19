@@ -55,15 +55,23 @@
     });
 
     let configSections = $derived([
-        { title: window.t("settings.server"), keys: ["监听地址", "拉取并发"] },
+        {
+            title: window.t("settings.server"),
+            keys: ["listen_address", "fetch_concurrency"]
+        },
         {
             title: window.t("settings.download"),
-            keys: ["下载器", "aria2 端点", "aria2 密钥", "命令参数"]
+            keys: [
+                "downloader",
+                "aria2_endpoint",
+                "aria2_secret",
+                "command_args"
+            ]
         },
-        { title: window.t("settings.tracker"), keys: ["默认平台"] },
+        { title: window.t("settings.tracker"), keys: ["default_platforms"] },
         {
             title: window.t("settings.rulesAndConfig"),
-            keys: ["规则源", "动态配置", "代理"]
+            keys: ["rule_sources", "profile_sources", "proxy"]
         }
     ]);
 
@@ -151,7 +159,7 @@
     }
 
     function isMultiline(k) {
-        return k === "规则源" || k === "动态配置";
+        return k === "rule_sources" || k === "profile_sources";
     }
 
     onMount(function () {
@@ -241,7 +249,7 @@
                             >
                                 <div class="flex-1 min-w-0">
                                     <div class="text-sm text-text truncate">
-                                        {k}
+                                        {window.t("config." + k)}
                                     </div>
                                 </div>
                                 <div

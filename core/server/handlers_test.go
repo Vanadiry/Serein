@@ -62,13 +62,13 @@ func TestHandleConfig(t *testing.T) {
 
 	// 默认浏览器
 	kv, _ := load(t, store.Config{})
-	if kv["下载器"] != "浏览器" {
-		t.Errorf("默认下载器 = %q", kv["下载器"])
+	if kv["downloader"] != "浏览器" {
+		t.Errorf("默认下载器 = %q", kv["downloader"])
 	}
-	if _, ok := kv["aria2 端点"]; ok {
+	if _, ok := kv["aria2_endpoint"]; ok {
 		t.Error("未使用 aria2 不应展示端点")
 	}
-	if _, ok := kv["命令参数"]; ok {
+	if _, ok := kv["command_args"]; ok {
 		t.Error("未使用 command 不应展示命令参数")
 	}
 
@@ -78,10 +78,10 @@ func TestHandleConfig(t *testing.T) {
 		Aria2:  store.Aria2DownloadConfig{Secret: "unused"},
 	}}
 	kv, _ = load(t, cfg)
-	if kv["下载器"] != "Neat Download Manager" {
-		t.Errorf("ndm 下载器 = %q", kv["下载器"])
+	if kv["downloader"] != "Neat Download Manager" {
+		t.Errorf("ndm 下载器 = %q", kv["downloader"])
 	}
-	if _, ok := kv["aria2 端点"]; ok {
+	if _, ok := kv["aria2_endpoint"]; ok {
 		t.Error("未列出的 aria2 配置不应展示")
 	}
 
@@ -97,17 +97,17 @@ func TestHandleConfig(t *testing.T) {
 		},
 	}
 	kv, raw := load(t, cfg)
-	if kv["下载器"] != "aria2 → 自定义命令" {
-		t.Errorf("调用链 = %q", kv["下载器"])
+	if kv["downloader"] != "aria2 → 自定义命令" {
+		t.Errorf("调用链 = %q", kv["downloader"])
 	}
-	if kv["aria2 端点"] != "http://127.0.0.1:6801/jsonrpc" {
-		t.Errorf("aria2 端点 = %q", kv["aria2 端点"])
+	if kv["aria2_endpoint"] != "http://127.0.0.1:6801/jsonrpc" {
+		t.Errorf("aria2 端点 = %q", kv["aria2_endpoint"])
 	}
-	if kv["aria2 密钥"] != "已设置" {
-		t.Errorf("aria2 密钥 = %q", kv["aria2 密钥"])
+	if kv["aria2_secret"] != "已设置" {
+		t.Errorf("aria2 密钥 = %q", kv["aria2_secret"])
 	}
-	if kv["命令参数"] != `"/path with space/app" {url}` {
-		t.Errorf("命令参数 = %q", kv["命令参数"])
+	if kv["command_args"] != `"/path with space/app" {url}` {
+		t.Errorf("命令参数 = %q", kv["command_args"])
 	}
 	if strings.Contains(raw, "supersecretvalue") {
 		t.Error("配置摘要不应包含密钥明文")
@@ -462,7 +462,7 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 
 func TestSameOriginGuard(t *testing.T) {
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
-	h := sameOriginGuard(next)
+	h := (&Server{}).sameOriginGuard(next)
 
 	serve := func(method, host string, hdr map[string]string) int {
 		r := httptest.NewRequest(method, "http://"+host+"/x", nil)
