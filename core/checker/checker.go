@@ -11,6 +11,8 @@ import (
 
 	"github.com/vanadiry/serein/core/httpx"
 	"github.com/vanadiry/serein/core/store"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // PlatformResult 单个平台的检查结果
@@ -123,10 +125,10 @@ func stripVersionAffixes(ver string) string {
 // checkParserTypes 校验版本号与下载链接两侧的解析器类型
 func checkParserTypes(vType, dType string) error {
 	if !store.IsValidParserType(vType) {
-		return fmt.Errorf("未知版本号解析器 %q", vType)
+		return fmt.Errorf("%s", locales.Get("checker.unknownVersionParser", map[string]any{"type": vType}))
 	}
 	if !store.IsValidParserType(dType) {
-		return fmt.Errorf("未知下载解析器 %q", dType)
+		return fmt.Errorf("%s", locales.Get("checker.unknownDownloadParser", map[string]any{"type": dType}))
 	}
 	return nil
 }
@@ -174,7 +176,7 @@ func RunPlatformCheck(ctx context.Context, cfg PlatformCheckConfig, client *http
 			vr.Warn(w)
 		}
 		if _, ok := ver.([]string); ok {
-			return vr, fmt.Errorf("v_position 不支持 take = \"all\"")
+			return vr, fmt.Errorf("%s", locales.Get("checker.vPositionTakeAll", nil))
 		}
 		vr.LatestVersion = stripVersionAffixes(toString(ver))
 	}
@@ -224,10 +226,10 @@ func RunPlatformCheck(ctx context.Context, cfg PlatformCheckConfig, client *http
 // （position 为 nil）不算失败，那种情况是配置只关心另一半
 func checkCompleteness(vr PlatformResult, vType string, vPos any, dType string, dPos any) error {
 	if vAttempted(vType, vPos) && strings.TrimSpace(vr.LatestVersion) == "" {
-		return fmt.Errorf("未能提取版本号：%s", vType)
+		return fmt.Errorf("%s", locales.Get("checker.extractVersionFailed", map[string]any{"type": vType}))
 	}
 	if dAttempted(dType, dPos) && urlEmpty(vr.URL) {
-		return fmt.Errorf("未能提取下载链接：%s", dType)
+		return fmt.Errorf("%s", locales.Get("checker.extractLinkFailed", map[string]any{"type": dType}))
 	}
 	return nil
 }
@@ -239,7 +241,7 @@ func resolveDirectURL(durl, version string) (string, error) {
 		return durl, nil
 	}
 	if version == "" {
-		return "", fmt.Errorf("d_url 包含 {version} 但未能提取版本号")
+		return "", fmt.Errorf("%s", locales.Get("checker.dUrlVersionMissing", nil))
 	}
 	return strings.ReplaceAll(durl, "{version}", version), nil
 }
@@ -271,8 +273,8 @@ func extractValueWithWarnings(body []byte, typ string, pos any, join, baseURL st
 	case "github", "direct":
 		// 这两类不经由本函数取值：github 由 CheckGitHub 处理
 		// direct 的“值”就是配置里的字面量（见 RunPlatformCheck）
-		return nil, nil, fmt.Errorf("提取类型 %q 不经由 extractValue 取值", typ)
+		return nil, nil, fmt.Errorf("%s", locales.Get("checker.unknownExtractType", map[string]any{"type": typ}))
 	default:
-		return nil, nil, fmt.Errorf("未知提取类型 %q", typ)
+		return nil, nil, fmt.Errorf("%s", locales.Get("checker.unknownExtractType", map[string]any{"type": typ}))
 	}
 }

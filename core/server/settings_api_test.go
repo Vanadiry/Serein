@@ -8,10 +8,12 @@ import (
 	"testing"
 
 	"github.com/vanadiry/serein/core/store"
+	"github.com/vanadiry/serein/locales"
 )
 
 func TestHandleSettings(t *testing.T) {
 	home := t.TempDir()
+	t.Cleanup(func() { locales.SetCurrent(locales.Default) })
 	s := newTestServer(home)
 
 	rec := httptest.NewRecorder()

@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/vanadiry/serein/core/httpx"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 const vsixAPI = "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery"
@@ -41,7 +43,7 @@ type vsixResp struct {
 func CheckMSVSIX(ctx context.Context, extID string, client *http.Client) (PlatformResult, error) {
 	parts := strings.SplitN(extID, ".", 2)
 	if len(parts) != 2 {
-		return PlatformResult{}, fmt.Errorf("msvsix: 扩展 ID %q 不合法，应当为 publisher.extension 格式", extID)
+		return PlatformResult{}, fmt.Errorf("%s", locales.Get("checker.msvsixInvalidId", map[string]any{"id": extID}))
 	}
 
 	body := vsixBody{
@@ -69,7 +71,7 @@ func CheckMSVSIX(ctx context.Context, extID string, client *http.Client) (Platfo
 		return PlatformResult{}, fmt.Errorf("msvsix: %w", err)
 	}
 	if len(resp.Results) == 0 || len(resp.Results[0].Extensions) == 0 || len(resp.Results[0].Extensions[0].Versions) == 0 {
-		return PlatformResult{}, fmt.Errorf("msvsix: 未找到扩展 %s", extID)
+		return PlatformResult{}, fmt.Errorf("%s", locales.Get("checker.msvsixNotFound", map[string]any{"id": extID}))
 	}
 
 	ver := resp.Results[0].Extensions[0].Versions[0].Version

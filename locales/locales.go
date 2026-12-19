@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 const Default = "zh-CN"
@@ -26,6 +27,7 @@ type Catalog struct {
 }
 
 var catalogCache sync.Map
+var currentLocale atomic.Value
 
 func readRaw(code string) (map[string]any, error) {
 	data, err := fs.ReadFile(FS, code+".json")
@@ -176,4 +178,22 @@ func T(lang, key string, params map[string]any) string {
 		text = strings.ReplaceAll(text, "{"+name+"}", fmt.Sprint(value))
 	}
 	return text
+}
+
+// SetCurrent 设置进程当前生效语言
+func SetCurrent(code string) {
+	currentLocale.Store(Normalize(code))
+}
+
+// Current 返回进程当前生效语言，未设置时为默认语言
+func Current() string {
+	if v, ok := currentLocale.Load().(string); ok && v != "" {
+		return Normalize(v)
+	}
+	return Default
+}
+
+// Get 使用当前生效语言读取文案
+func Get(key string, params map[string]any) string {
+	return T(Current(), key, params)
 }

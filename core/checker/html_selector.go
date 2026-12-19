@@ -7,6 +7,8 @@ import (
 
 	"github.com/PuerkitoBio/goquery"
 	"github.com/vanadiry/serein/core/httpx"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 func extractSelectorValue(body []byte, pos any, baseURL string) (any, []string, error) {
@@ -16,7 +18,7 @@ func extractSelectorValue(body []byte, pos any, baseURL string) (any, []string, 
 	}
 	posMap, ok := pos.(map[string]any)
 	if !ok {
-		return nil, nil, fmt.Errorf("html_selector 的 position 值为 %T，不合法，应当为表", pos)
+		return nil, nil, fmt.Errorf("%s", locales.Get("checker.htmlPositionInvalid", map[string]any{"type": fmt.Sprintf("%T", pos)}))
 	}
 
 	selector, _ := posMap["selector"].(string)
@@ -26,7 +28,7 @@ func extractSelectorValue(body []byte, pos any, baseURL string) (any, []string, 
 
 	els := doc.Find(selector)
 	if els.Length() == 0 {
-		return nil, nil, fmt.Errorf("未找到选择器 %q", selector)
+		return nil, nil, fmt.Errorf("%s", locales.Get("checker.htmlSelectorNotFound", map[string]any{"selector": selector}))
 	}
 
 	extract := func(el *goquery.Selection) (string, error) {
@@ -34,14 +36,14 @@ func extractSelectorValue(body []byte, pos any, baseURL string) (any, []string, 
 		if attr != "" {
 			v, exists := el.Attr(attr)
 			if !exists {
-				return "", fmt.Errorf("元素缺少属性 %q", attr)
+				return "", fmt.Errorf("%s", locales.Get("checker.htmlMissingAttr", map[string]any{"attr": attr}))
 			}
 			val = v
 		} else {
 			val = strings.TrimSpace(el.Text())
 		}
 		if strings.TrimSpace(val) == "" {
-			return "", fmt.Errorf("元素取值为空")
+			return "", fmt.Errorf("%s", locales.Get("checker.htmlEmptyValue", nil))
 		}
 		if regexPat != "" {
 			v, err := matchRegexString(val, regexPat)
@@ -66,17 +68,17 @@ func extractSelectorValue(body []byte, pos any, baseURL string) (any, []string, 
 	els.Each(func(i int, el *goquery.Selection) {
 		val, err := extract(el)
 		if err != nil {
-			failures = append(failures, fmt.Sprintf("第 %d 个元素: %v", i+1, err))
+			failures = append(failures, locales.Get("checker.htmlItemFailed", map[string]any{"index": i + 1, "detail": err}))
 			return
 		}
 		values = append(values, val)
 	})
 	if len(values) == 0 {
-		return nil, nil, fmt.Errorf("html_selector 未能提取任何值：%s", strings.Join(failures, "；"))
+		return nil, nil, fmt.Errorf("%s", locales.Get("checker.htmlNoValue", map[string]any{"details": strings.Join(failures, locales.Get("common.listSeparator", nil))}))
 	}
 	var warns []string
 	if len(failures) > 0 {
-		warns = append(warns, fmt.Sprintf("html_selector 有 %d 个匹配元素未能提取：%s", len(failures), strings.Join(failures, "；")))
+		warns = append(warns, locales.Get("checker.htmlPartialFailed", map[string]any{"count": len(failures), "details": strings.Join(failures, locales.Get("common.listSeparator", nil))}))
 	}
 	selected, err := selectTake(values, take)
 	if err != nil {

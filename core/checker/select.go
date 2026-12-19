@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/vanadiry/serein/core/version"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // selectIndex 按 first/last/max/min 选出候选下标，空值按 first 处理
@@ -43,14 +45,14 @@ func selectIndex(values []string, take string) (int, bool) {
 // take = "all" 返回 []string，其余返回 string
 func selectTake(values []string, take string) (any, error) {
 	if len(values) == 0 {
-		return nil, fmt.Errorf("没有可选值")
+		return nil, fmt.Errorf("%s", locales.Get("checker.selectNoValue", nil))
 	}
 	if take == "all" {
 		return values, nil
 	}
 	idx, ok := selectIndex(values, take)
 	if !ok {
-		return nil, fmt.Errorf("take 值 %q 不合法", take)
+		return nil, fmt.Errorf("%s", locales.Get("checker.selectInvalidTake", map[string]any{"take": take}))
 	}
 	return values[idx], nil
 }
@@ -74,7 +76,7 @@ func selectTakeFromValue(v any, take string) (any, error) {
 	default:
 		s, ok := candidateString(x)
 		if !ok {
-			return nil, fmt.Errorf("值类型 %T 不合法，无法按版本选择", x)
+			return nil, fmt.Errorf("%s", locales.Get("checker.selectValueTypeInvalid", map[string]any{"type": fmt.Sprintf("%T", x)}))
 		}
 		if strings.TrimSpace(s) != "" {
 			values = append(values, s)
@@ -104,13 +106,13 @@ func resolveStepPosition(root, pos any, join, typ string) (any, error) {
 	if join != "" {
 		paths, ok := pos.([]any)
 		if !ok {
-			return nil, fmt.Errorf("%s 多路径的 position 值为 %T，不合法，应当为 [][]any", typ, pos)
+			return nil, fmt.Errorf("%s", locales.Get("checker.selectMultiPositionInvalid", map[string]any{"typ": typ, "type": fmt.Sprintf("%T", pos)}))
 		}
 		typedPaths := make([][]any, 0, len(paths))
 		for _, p := range paths {
 			path, ok := p.([]any)
 			if !ok {
-				return nil, fmt.Errorf("%s 多路径的每一项值为 %T，不合法，应当为 []any", typ, p)
+				return nil, fmt.Errorf("%s", locales.Get("checker.selectMultiItemInvalid", map[string]any{"typ": typ, "type": fmt.Sprintf("%T", p)}))
 			}
 			typedPaths = append(typedPaths, path)
 		}
@@ -119,11 +121,11 @@ func resolveStepPosition(root, pos any, join, typ string) (any, error) {
 	if obj, ok := pos.(map[string]any); ok {
 		rawPath, exists := obj["path"]
 		if !exists {
-			return nil, fmt.Errorf("%s 的 position 缺少 path", typ)
+			return nil, fmt.Errorf("%s", locales.Get("checker.selectMissingPath", map[string]any{"typ": typ}))
 		}
 		path, ok := rawPath.([]any)
 		if !ok {
-			return nil, fmt.Errorf("%s 的 position.path 值为 %T，不合法，应当为 []any", typ, rawPath)
+			return nil, fmt.Errorf("%s", locales.Get("checker.selectPathInvalid", map[string]any{"typ": typ, "type": fmt.Sprintf("%T", rawPath)}))
 		}
 		take, _ := obj["take"].(string)
 		v, err := Step(root, path)
@@ -134,7 +136,7 @@ func resolveStepPosition(root, pos any, join, typ string) (any, error) {
 	}
 	path, ok := pos.([]any)
 	if !ok {
-		return nil, fmt.Errorf("%s 的 position 值为 %T，不合法，应当为 []any", typ, pos)
+		return nil, fmt.Errorf("%s", locales.Get("checker.selectPositionInvalid", map[string]any{"typ": typ, "type": fmt.Sprintf("%T", pos)}))
 	}
 	return Step(root, path)
 }

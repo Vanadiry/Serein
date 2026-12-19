@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // Step 在数据树中按 position 数组逐层步进，返回最终值
@@ -51,11 +53,11 @@ func stepString(cur any, s string) (any, error) {
 	// 普通 key
 	m, ok := cur.(map[string]any)
 	if !ok {
-		return nil, fmt.Errorf("键 %q 值为 %T，不合法，应当为表", s, cur)
+		return nil, fmt.Errorf("%s", locales.Get("checker.stepValueInvalid", map[string]any{"key": s, "type": fmt.Sprintf("%T", cur)}))
 	}
 	v, ok := m[s]
 	if !ok {
-		return nil, fmt.Errorf("未找到键 %q", s)
+		return nil, fmt.Errorf("%s", locales.Get("checker.stepKeyNotFound", map[string]any{"key": s}))
 	}
 	return v, nil
 }
@@ -63,7 +65,7 @@ func stepString(cur any, s string) (any, error) {
 func stepIndex(cur any, idx int) (any, error) {
 	arr, ok := cur.([]any)
 	if !ok {
-		return nil, fmt.Errorf("下标 %d 值为 %T，不合法，应当为数组", idx, cur)
+		return nil, fmt.Errorf("%s", locales.Get("checker.stepIndexInvalid", map[string]any{"index": idx, "type": fmt.Sprintf("%T", cur)}))
 	}
 	if idx < 0 {
 		idx = len(arr) + idx
@@ -77,7 +79,7 @@ func stepIndex(cur any, idx int) (any, error) {
 func filterArray(cur any, key, val string, useRegex bool) (any, error) {
 	arr, ok := cur.([]any)
 	if !ok {
-		return nil, fmt.Errorf("筛选 %q=%q 值为 %T，不合法，应当为数组", key, val, cur)
+		return nil, fmt.Errorf("%s", locales.Get("checker.stepFilterInvalid", map[string]any{"key": key, "val": val, "type": fmt.Sprintf("%T", cur)}))
 	}
 
 	var re *regexp.Regexp

@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 type SourcesConfig struct {
@@ -102,12 +104,12 @@ func LoadConfig(home string) (Config, error) {
 	path := filepath.Join(home, "config.toml")
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return Config{}, fmt.Errorf("read config: %w", err)
+		return Config{}, fmt.Errorf("%s: %w", locales.Get("store.readConfigPrefix", nil), err)
 	}
 	data = trimBOM(data)
 	var cfg Config
 	if err := toml.Unmarshal(data, &cfg); err != nil {
-		return cfg, fmt.Errorf("read config: %w", err)
+		return cfg, fmt.Errorf("%s: %w", locales.Get("store.readConfigPrefix", nil), err)
 	}
 	return cfg, nil
 }
@@ -138,13 +140,13 @@ func encodeTOML(path string, v any) error {
 func (c Config) Validate() []string {
 	var errs []string
 	if c.Serein.Host == "" {
-		errs = append(errs, "serein.host 不能为空")
+		errs = append(errs, locales.Get("store.hostRequired", nil))
 	}
 	if c.Serein.Port < 1 || c.Serein.Port > 65535 {
-		errs = append(errs, fmt.Sprintf("serein.port 值为 %d，不合法，应当在 1-65535 之间", c.Serein.Port))
+		errs = append(errs, locales.Get("store.portRange", map[string]any{"port": c.Serein.Port}))
 	}
 	if c.Serein.FetchConcurrency < 1 {
-		errs = append(errs, fmt.Sprintf("serein.fetch_concurrency 值为 %d，不合法，应当大于等于 1", c.Serein.FetchConcurrency))
+		errs = append(errs, locales.Get("store.concurrencyRange", map[string]any{"value": c.Serein.FetchConcurrency}))
 	}
 	usedDownloaders := map[string]bool{}
 	for _, dl := range c.Downloader.EffectiveDownloaders() {
@@ -152,26 +154,26 @@ func (c Config) Validate() []string {
 		case "browser", "ndm", "aria2", "command":
 			usedDownloaders[dl] = true
 		default:
-			errs = append(errs, fmt.Sprintf("downloader.method 值 %q 不合法，应当为 browser、ndm、aria2 或 command", dl))
+			errs = append(errs, locales.Get("store.downloaderMethodInvalid", map[string]any{"method": dl}))
 		}
 	}
 	if usedDownloaders["aria2"] {
 		ep := c.Downloader.Aria2.EffectiveEndpoint()
 		u, err := url.Parse(ep)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			errs = append(errs, "downloader.aria2.endpoint 不合法，应当为 http 或 https 地址")
+			errs = append(errs, locales.Get("store.aria2EndpointInvalid", nil))
 		}
 		if strings.TrimSpace(c.Downloader.Aria2.Secret) == "" {
-			errs = append(errs, "downloader.aria2.secret 不能为空")
+			errs = append(errs, locales.Get("store.aria2SecretRequired", nil))
 		}
 	}
 	if usedDownloaders["command"] {
 		args := c.Downloader.Command.Args
 		if len(args) == 0 {
-			errs = append(errs, "downloader.command.args 不能为空")
+			errs = append(errs, locales.Get("store.commandArgsRequired", nil))
 		} else {
 			if strings.TrimSpace(args[0]) == "" {
-				errs = append(errs, "downloader.command.args 第一项不能为空")
+				errs = append(errs, locales.Get("store.commandArgsFirstRequired", nil))
 			}
 			hasURL := false
 			for _, a := range args {
@@ -181,14 +183,14 @@ func (c Config) Validate() []string {
 				}
 			}
 			if !hasURL {
-				errs = append(errs, "downloader.command.args 缺少 {url}")
+				errs = append(errs, locales.Get("store.commandArgsUrlRequired", nil))
 			}
 		}
 	}
 	if c.Proxy.Host == "" && c.Proxy.Port != 0 {
-		errs = append(errs, "填写了 proxy.port 但缺少 proxy.host")
+		errs = append(errs, locales.Get("store.proxyHostRequired", nil))
 	} else if c.Proxy.Host != "" && (c.Proxy.Port < 1 || c.Proxy.Port > 65535) {
-		errs = append(errs, fmt.Sprintf("proxy.port 值为 %d，不合法，应当在 1-65535 之间", c.Proxy.Port))
+		errs = append(errs, locales.Get("store.proxyPortRange", map[string]any{"port": c.Proxy.Port}))
 	}
 	return errs
 }
@@ -199,5 +201,5 @@ type ValidationError struct {
 }
 
 func (e *ValidationError) Error() string {
-	return "配置有误: " + strings.Join(e.Errors, "; ")
+	return locales.Get("store.configInvalid", map[string]any{"detail": strings.Join(e.Errors, "; ")})
 }

@@ -19,7 +19,9 @@ func (s *Server) setLocaleFromPrefs() {
 	if err == nil && pref != nil {
 		lang = pref.Language
 	}
-	s.locale.Store(locales.Resolve(lang))
+	resolved := locales.Resolve(lang)
+	s.locale.Store(resolved)
+	locales.SetCurrent(resolved)
 }
 
 func (s *Server) t(key string, params map[string]any) string {

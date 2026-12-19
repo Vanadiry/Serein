@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // JSON 解析
@@ -87,7 +89,7 @@ func parseXML(body []byte) (any, error) {
 // b 为整篇文档共享的配额。超限返回错误而非继续递归
 func decodeXMLElement(decoder *xml.Decoder, stopAt string, depth int, b *xmlBudget) (any, error) {
 	if depth > xmlMaxDepth {
-		return nil, fmt.Errorf("嵌套深度超过上限 %d", xmlMaxDepth)
+		return nil, fmt.Errorf("%s", locales.Get("checker.xmlDepthLimit", map[string]any{"limit": xmlMaxDepth}))
 	}
 	var children []any
 	attrs := make(map[string]any)
@@ -105,7 +107,7 @@ func decodeXMLElement(decoder *xml.Decoder, stopAt string, depth int, b *xmlBudg
 		case xml.StartElement:
 			b.nodes++
 			if b.nodes > xmlMaxNodes {
-				return nil, fmt.Errorf("元素总数超过上限 %d", xmlMaxNodes)
+				return nil, fmt.Errorf("%s", locales.Get("checker.xmlNodeLimit", map[string]any{"limit": xmlMaxNodes}))
 			}
 			// 收集属性，以 "-" 前缀存储
 			elAttrs := make(map[string]any)

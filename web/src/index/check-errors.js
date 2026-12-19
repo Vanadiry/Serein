@@ -11,13 +11,15 @@ export function formatCheckErrors(errs) {
     var out = [];
     errs.forEach(function (e) {
         var rawMsg = cleanGitHubError(String(e.message || ""));
+        var lowerMsg = rawMsg.toLowerCase();
         if (
-            rawMsg.indexOf("私网地址") !== -1 &&
-            rawMsg.indexOf("已拦截") !== -1
+            (rawMsg.indexOf("私网地址") !== -1 &&
+                rawMsg.indexOf("已拦截") !== -1) ||
+            (lowerMsg.indexOf("private address") !== -1 &&
+                lowerMsg.indexOf("blocked") !== -1)
         ) {
             window._hasPrivateBlocked = true;
         }
-        var lowerMsg = rawMsg.toLowerCase();
         if (
             lowerMsg.indexOf("reset by peer") !== -1 ||
             lowerMsg.indexOf("connection reset") !== -1 ||

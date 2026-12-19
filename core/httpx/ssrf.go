@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"sync/atomic"
 	"time"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // allowPrivate 为 true 时放行私网与保留地址，由配置 allow_private 控制
@@ -72,7 +74,7 @@ func isBlockedIP(ip net.IP) bool {
 func resolveAndCheck(ctx context.Context, host string) ([]net.IP, error) {
 	if ip := net.ParseIP(host); ip != nil {
 		if !allowPrivate.Load() && isBlockedIP(ip) {
-			return nil, fmt.Errorf("%s 是私网地址，已拦截", host)
+			return nil, fmt.Errorf("%s", locales.Get("httpx.privateHost", map[string]any{"host": host}))
 		}
 		return []net.IP{ip}, nil
 	}
@@ -86,7 +88,7 @@ func resolveAndCheck(ctx context.Context, host string) ([]net.IP, error) {
 	if !allowPrivate.Load() {
 		for _, ip := range ips {
 			if isBlockedIP(ip) {
-				return nil, fmt.Errorf("%s 解析到私网地址 %s，已拦截", host, ip)
+				return nil, fmt.Errorf("%s", locales.Get("httpx.privateResolved", map[string]any{"host": host, "ip": ip}))
 			}
 		}
 	}
@@ -101,7 +103,7 @@ func BlockPrivate(rawURL string) error {
 func blockPrivateContext(ctx context.Context, rawURL string) error {
 	u, err := url.Parse(rawURL)
 	if err != nil {
-		return fmt.Errorf("url 不合法：%w", err)
+		return fmt.Errorf("%s: %w", locales.Get("httpx.invalidUrlPrefix", nil), err)
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return nil

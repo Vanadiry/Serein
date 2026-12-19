@@ -4,6 +4,8 @@ package checker
 import (
 	"fmt"
 	"regexp"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 func extractRegexValue(body []byte, pos any) (any, error) {
@@ -15,10 +17,10 @@ func extractRegexValue(body []byte, pos any) (any, error) {
 		pattern, _ = p["regex"].(string)
 		take, _ = p["take"].(string)
 		if pattern == "" {
-			return nil, fmt.Errorf("regex 的 position 缺少 regex")
+			return nil, fmt.Errorf("%s", locales.Get("checker.regexMissing", nil))
 		}
 	default:
-		return nil, fmt.Errorf("regex 的 position 值为 %T，不合法，应当为字符串或含 regex 的表", pos)
+		return nil, fmt.Errorf("%s", locales.Get("checker.regexPositionInvalid", map[string]any{"type": fmt.Sprintf("%T", pos)}))
 	}
 
 	re, err := regexp.Compile(pattern)
