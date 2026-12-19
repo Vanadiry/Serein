@@ -60,7 +60,7 @@ func CheckGitHub(ctx context.Context, cfg GitHubConfig, client *http.Client) (Pl
 				return PlatformResult{}, fmt.Errorf("github: %s", msg)
 			}
 		}
-		return PlatformResult{}, fmt.Errorf("github: unexpected response format")
+		return PlatformResult{}, fmt.Errorf("%s", locales.Get("checker.githubUnexpectedFormat", nil))
 	}
 
 	return pickLatestRelease(root, arr, cfg, perPage)

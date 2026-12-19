@@ -630,7 +630,10 @@ function startSyncProgress(taskId) {
         }
         if (d.step === "file") {
             if (d.done) pm.setProgress(d.done, d.total);
-            if (d.name.indexOf("(失败)") >= 0) {
+            if (
+                d.name.indexOf("(失败)") >= 0 ||
+                d.name.indexOf("(failed)") >= 0
+            ) {
                 fileErrors++;
             }
             pm.setStatus(d.name);

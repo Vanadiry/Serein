@@ -33,7 +33,7 @@ func RunPreRequests(ctx context.Context, steps []store.PreRequestStep, client *h
 			url = nextURL
 		}
 		if url == "" {
-			return PreRequestResult{}, fmt.Errorf("pre_request %d: no url", i)
+			return PreRequestResult{}, fmt.Errorf("%s", locales.Get("checker.preRequestNoUrl", map[string]any{"step": i}))
 		}
 		switch step.Type {
 		case "json", "xml", "regex", "html_selector":

@@ -9,6 +9,8 @@ import (
 
 	"github.com/vanadiry/serein/core/events"
 	"github.com/vanadiry/serein/core/log"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 const lockFile = "lock.json"
@@ -24,7 +26,7 @@ func LoadLockedApps(home string) (map[string]bool, error) {
 		if os.IsNotExist(err) {
 			return locked, nil
 		}
-		return locked, fmt.Errorf("read lock data: %w", err)
+		return locked, fmt.Errorf("%s: %w", locales.Get("store.lockReadFailed", nil), err)
 	}
 	if len(data) == 0 {
 		return locked, nil
@@ -34,15 +36,15 @@ func LoadLockedApps(home string) (map[string]bool, error) {
 	if err := json.Unmarshal(data, &ids); err != nil {
 		backup, qerr := quarantineUserData(path)
 		if qerr != nil {
-			msg := fmt.Sprintf("锁定数据无法解析，且无法留档：%v", err)
+			msg := locales.Get("store.lockedUnparseable", map[string]any{"detail": err})
 			log.LogfError("[user] %s", msg)
 			events.EmitSticky("error", "[user]", msg)
-			return locked, fmt.Errorf("lock.json 不合法，且无法留档：%w；留档失败：%v", err, qerr)
+			return locked, fmt.Errorf("%s", locales.Get("store.lockedQuarantineFailed", map[string]any{"detail": err, "qerr": qerr}))
 		}
-		msg := fmt.Sprintf("锁定数据无法解析，已留档为 %s，原文件可从该路径取回", backup)
+		msg := locales.Get("store.lockedQuarantined", map[string]any{"backup": backup})
 		log.LogfError("[user] %s", msg)
 		events.EmitSticky("error", "[user]", msg)
-		return locked, fmt.Errorf("lock.json 不合法，已留档为 %s：%w", backup, err)
+		return locked, fmt.Errorf("%s: %w", locales.Get("store.lockedQuarantinedPrefix", map[string]any{"backup": backup}), err)
 	}
 	for _, id := range ids {
 		if id != "" {

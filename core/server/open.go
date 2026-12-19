@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // parseHTTPURL 只做校验，不改写输入
@@ -17,18 +19,18 @@ import (
 func parseHTTPURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return "", fmt.Errorf("url 为空")
+		return "", fmt.Errorf("%s", locales.Get("store.urlEmpty", nil))
 	}
 	// 协议相对：交给下游自己解析，这里只确认 host 部分非空
 	if strings.HasPrefix(raw, "//") {
 		if strings.Trim(raw[2:], "/") == "" {
-			return "", fmt.Errorf("only http/https URLs are allowed")
+			return "", fmt.Errorf("%s", locales.Get("store.urlOnlyHTTP", nil))
 		}
 		return raw, nil
 	}
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return "", fmt.Errorf("only http/https URLs are allowed")
+		return "", fmt.Errorf("%s", locales.Get("store.urlOnlyHTTP", nil))
 	}
 	return raw, nil
 }

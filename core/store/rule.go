@@ -159,7 +159,7 @@ func LoadRules(home string) (map[string]Rule, []RuleIssue, error) {
 		return nil
 	})
 	if err != nil {
-		return nil, issues, fmt.Errorf("walk rule dir: %w", err)
+		return nil, issues, fmt.Errorf("%s: %w", locales.Get("store.walkRuleDirFailed", nil), err)
 	}
 	return rules, issues, nil
 }
@@ -957,7 +957,7 @@ func ListSourceInfos(home string) ([]SourceSummary, error) {
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("walk rules: %w", err)
+		return nil, fmt.Errorf("%s: %w", locales.Get("store.walkRulesFailed", nil), err)
 	}
 	return result, nil
 }

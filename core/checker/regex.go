@@ -25,11 +25,11 @@ func extractRegexValue(body []byte, pos any) (any, error) {
 
 	re, err := regexp.Compile(pattern)
 	if err != nil {
-		return nil, fmt.Errorf("regex: %w", err)
+		return nil, fmt.Errorf("%s: %w", locales.Get("checker.regexPrefix", nil), err)
 	}
 	matches := re.FindAllStringSubmatch(string(body), -1)
 	if len(matches) == 0 || len(matches[0]) < 2 {
-		return nil, fmt.Errorf("regex %q no match", pattern)
+		return nil, fmt.Errorf("%s", locales.Get("checker.regexNoMatch", map[string]any{"pattern": fmt.Sprintf("%q", pattern)}))
 	}
 	values := make([]string, len(matches))
 	for i, m := range matches {

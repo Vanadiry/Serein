@@ -35,7 +35,7 @@ func stepOne(cur any, step any) (any, error) {
 	case float64:
 		return stepIndex(cur, int(s))
 	default:
-		return nil, fmt.Errorf("unsupported step type %T", step)
+		return nil, fmt.Errorf("%s", locales.Get("checker.stepUnsupported", map[string]any{"type": fmt.Sprintf("%T", step)}))
 	}
 }
 
@@ -71,7 +71,7 @@ func stepIndex(cur any, idx int) (any, error) {
 		idx = len(arr) + idx
 	}
 	if idx < 0 || idx >= len(arr) {
-		return nil, fmt.Errorf("index %d out of range (len %d)", idx, len(arr))
+		return nil, fmt.Errorf("%s", locales.Get("checker.stepIndexOutOfRange", map[string]any{"index": idx, "length": len(arr)}))
 	}
 	return arr[idx], nil
 }
@@ -111,7 +111,7 @@ func filterArray(cur any, key, val string, useRegex bool) (any, error) {
 			}
 		}
 	}
-	return nil, fmt.Errorf("no match for filter %q", key)
+	return nil, fmt.Errorf("%s", locales.Get("checker.stepNoFilterMatch", map[string]any{"key": fmt.Sprintf("%q", key)}))
 }
 
 // StepMulti 多路径拼接模式：逐条取值后用 join 拼接

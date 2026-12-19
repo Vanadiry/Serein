@@ -19,6 +19,8 @@ import (
 	"github.com/vanadiry/serein/core/log"
 	"github.com/vanadiry/serein/core/progress"
 	"github.com/vanadiry/serein/core/store"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // POST /api/check
@@ -785,13 +787,13 @@ func (s *Server) runCheckTask(ctx context.Context, task checkTask, directClient 
 func preRequestBaseURL(id string, res checker.PreRequestResult) (string, error) {
 	if id == "" {
 		if res.URL == "" {
-			return "", fmt.Errorf("未取得前置请求结果")
+			return "", fmt.Errorf("%s", locales.Get("check.preRequestNoResult", nil))
 		}
 		return res.URL, nil
 	}
 	u, ok := res.Steps[id]
 	if !ok || strings.TrimSpace(u) == "" {
-		return "", fmt.Errorf("未找到 pre_request.%s 的结果", id)
+		return "", fmt.Errorf("%s", locales.Get("check.preRequestStepMissing", map[string]any{"id": id}))
 	}
 	return u, nil
 }
@@ -812,10 +814,10 @@ func directCheckResponse(ctx context.Context, checkFn func(context.Context, stri
 	// 与其它取值路径同一标准：尝试过却取不到就报错
 	// openvsx 的 files.download 缺失时 URL 会是空串，此前一路静默
 	if strings.TrimSpace(pr.LatestVersion) == "" {
-		return checker.CheckResponse{}, fmt.Errorf("%s: 未能提取版本号", typ)
+		return checker.CheckResponse{}, fmt.Errorf("%s", locales.Get("check.directMissingVersion", map[string]any{"typ": typ}))
 	}
 	if checker.URLEmpty(pr.URL) {
-		return checker.CheckResponse{}, fmt.Errorf("%s: 未能提取下载链接", typ)
+		return checker.CheckResponse{}, fmt.Errorf("%s", locales.Get("check.directMissingLink", map[string]any{"typ": typ}))
 	}
 	currentVer := ""
 	if ud, ok := userData[appID]; ok {

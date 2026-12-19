@@ -83,7 +83,7 @@ func resolveAndCheck(ctx context.Context, host string) ([]net.IP, error) {
 		return nil, err
 	}
 	if len(ips) == 0 {
-		return nil, fmt.Errorf("no IP for %s", host)
+		return nil, fmt.Errorf("%s", locales.Get("httpx.noIp", map[string]any{"host": host}))
 	}
 	if !allowPrivate.Load() {
 		for _, ip := range ips {
@@ -143,7 +143,7 @@ func safeDialContext(ctx context.Context, network, addr string) (net.Conn, error
 		lastErr = err
 	}
 	if lastErr == nil {
-		lastErr = fmt.Errorf("no address for %s", host)
+		lastErr = fmt.Errorf("%s", locales.Get("httpx.noAddress", map[string]any{"host": host}))
 	}
 	return nil, lastErr
 }
