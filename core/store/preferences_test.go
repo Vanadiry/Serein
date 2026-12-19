@@ -26,7 +26,7 @@ func TestPreferencesDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pref.Theme != "auto" || pref.HighlightUpdates != "true" {
+	if pref.Theme != "auto" || pref.HighlightUpdates != "true" || pref.Language != "auto" {
 		t.Fatalf("默认偏好 = %+v", pref)
 	}
 }
@@ -36,13 +36,14 @@ func TestPreferencesMerge(t *testing.T) {
 	writePrefs(t, home, map[string]string{
 		"theme":             "light",
 		"highlight_updates": "false",
+		"language":          "en-US",
 		"unknown":           "ignored",
 	})
 	pref, err := LoadPreferences(home)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pref.Theme != "light" || pref.HighlightUpdates != "false" {
+	if pref.Theme != "light" || pref.HighlightUpdates != "false" || pref.Language != "en-US" {
 		t.Fatalf("合并后 = %+v", pref)
 	}
 }
@@ -95,7 +96,7 @@ func TestBuildPreferencesKV(t *testing.T) {
 	home := t.TempDir()
 	writePrefs(t, home, map[string]string{"theme": "", "highlight_updates": "", "unknown": "x"})
 	kv := BuildPreferencesKV(home)
-	if kv["theme"] != "auto" || kv["highlight_updates"] != "true" {
+	if kv["theme"] != "auto" || kv["highlight_updates"] != "true" || kv["language"] != "auto" {
 		t.Fatalf("空值应回落到默认值: %+v", kv)
 	}
 }

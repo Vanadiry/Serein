@@ -25,6 +25,7 @@ import (
 	"github.com/vanadiry/serein/core/log"
 	"github.com/vanadiry/serein/core/progress"
 	"github.com/vanadiry/serein/core/store"
+	"github.com/vanadiry/serein/locales"
 )
 
 type Server struct {
@@ -53,6 +54,9 @@ type Server struct {
 
 	// 本轮进程内是否完整执行过“检查全部”（取消不算）
 	allChecked atomic.Bool
+
+	// 当前生效语言
+	locale atomic.Value
 
 	// userMu 保护 user/software.json（已确认的版本号）的读改写全过程
 	// 读和写都要加锁，不只是防“后写覆盖先写”
@@ -184,6 +188,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/rules/check", s.handleRulesCheck)
 	s.mux.HandleFunc("GET /api/search", s.handleSearch)
 
+	s.mux.Handle("GET /locales/", http.StripPrefix("/locales/", http.FileServer(http.FS(locales.FS))))
+
 	if s.webFS != nil {
 		fileServer := http.FileServer(http.FS(s.webFS))
 		s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -232,7 +238,11 @@ func (s *Server) serveThemeJS(w http.ResponseWriter, path string) bool {
 		return false
 	}
 	prefs, _ := json.Marshal(store.BuildPreferencesKV(s.home))
+	locale, _ := json.Marshal(s.currentLocale())
 	prefix := append([]byte("window.SEREIN_PREFS="), prefs...)
+	prefix = append(prefix, ';', '\n')
+	prefix = append(prefix, "window.SEREIN_LOCALE="...)
+	prefix = append(prefix, locale...)
 	prefix = append(prefix, ';', '\n')
 	data = append(prefix, data...)
 	w.Header().Set("Content-Type", "application/javascript")
@@ -323,6 +333,7 @@ func New(home string, webFS fs.FS) (*Server, error) {
 		return nil, err
 	}
 	s.proxySecret = secret
+	s.setLocaleFromPrefs()
 	s.reloadRules()
 	s.registerRoutes()
 	return s, nil

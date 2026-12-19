@@ -1,0 +1,68 @@
+{
+    "_name": "English",
+    "common": {
+        "error": "Error",
+        "warning": "Warning",
+        "success": "Success",
+        "confirm": "Confirm",
+        "cancel": "Cancel",
+        "close": "Close"
+    },
+    "nav": {
+        "apps": "Apps",
+        "rules": "Rules",
+        "search": "Search",
+        "settings": "Settings"
+    },
+    "errors": {
+        "requestFailed": "Request failed: cannot connect to backend",
+        "requestStatus": "Request failed ({status})",
+        "openBlockedTitle": "Unable to open",
+        "openBlockedScheme": "Blocked link with non-http/https protocol: {url}"
+    },
+    "topbar": {
+        "ruleCheckDev": "Check Dev Sources [Dev]",
+        "ruleCheck": "Check Rules",
+        "syncProfile": "Fetch Profile",
+        "syncRules": "Fetch Rules",
+        "confirmSyncRules": "Sync latest rule files from all rule sources",
+        "confirmSyncProfile": "Fetch latest profile from remote sources",
+        "startFetch": "Start",
+        "ruleChecking": "Checking...",
+        "ruleCheckFailed": "Check Failed",
+        "ruleCheckNoErrors": "No rule errors found",
+        "ruleCheckSummary": "{errors} errors / {warnings} warnings",
+        "requestFailedNoBackend": "Request failed: cannot connect to backend",
+        "profileFetching": "Fetching...",
+        "profileUpdated": "Profile updated",
+        "profileLatest": "Profile is up to date",
+        "cancelled": "Cancelled",
+        "profileNotUpdated": "Profile was not updated"
+    },
+    "settings": {
+        "appearance": "Appearance",
+        "theme": "Interface Theme",
+        "themeAuto": "Follow System",
+        "themeDark": "Dark",
+        "themeLight": "Light",
+        "language": "Interface Language",
+        "languageAuto": "Follow System",
+        "highlightUpdates": "Highlight Unconfirmed Updates",
+        "on": "On",
+        "off": "Off",
+        "server": "Server",
+        "download": "Download",
+        "tracker": "Tracker",
+        "rulesAndConfig": "Rules and Configuration",
+        "frontendSettings": "Frontend Settings",
+        "immediateEffect": "Changes take effect immediately without restart",
+        "save": "Save Settings",
+        "backendParams": "Backend Parameters",
+        "configRestartHint": "Edit config.toml and restart the app to change",
+        "notSet": "Not set",
+        "version": "Version: {version}",
+        "license": "License: {license}",
+        "repository": "Repository",
+        "thirdPartyLicenses": "Third-party Licenses"
+    }
+}

@@ -6,12 +6,15 @@ import (
 	"strings"
 
 	"github.com/vanadiry/serein/core/store"
+	"github.com/vanadiry/serein/locales"
 )
 
 func (s *Server) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"prefs":  store.BuildPreferencesKV(s.home),
-		"config": buildConfigKV(s.config),
+		"prefs":     store.BuildPreferencesKV(s.home),
+		"config":    buildConfigKV(s.config),
+		"languages": locales.Available(),
+		"locale":    s.currentLocale(),
 	})
 }
 
@@ -27,6 +30,7 @@ func (s *Server) handleSettingsPost(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	s.setLocaleFromPrefs()
 	resp := map[string]any{}
 	if len(okList) > 0 {
 		resp["success"] = strings.Join(okList, ", ")

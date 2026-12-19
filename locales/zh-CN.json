@@ -1,0 +1,68 @@
+{
+    "_name": "简体中文",
+    "common": {
+        "error": "错误",
+        "warning": "警告",
+        "success": "成功",
+        "confirm": "确认",
+        "cancel": "取消",
+        "close": "关闭"
+    },
+    "nav": {
+        "apps": "应用",
+        "rules": "规则",
+        "search": "搜索",
+        "settings": "设置"
+    },
+    "errors": {
+        "requestFailed": "请求失败：无法连接后端",
+        "requestStatus": "请求失败（{status}）",
+        "openBlockedTitle": "无法打开",
+        "openBlockedScheme": "已阻止非 http/https 协议的链接：{url}"
+    },
+    "topbar": {
+        "ruleCheckDev": "校验开发源 [Dev]",
+        "ruleCheck": "校验规则",
+        "syncProfile": "拉取动态配置",
+        "syncRules": "拉取规则",
+        "confirmSyncRules": "将从所有规则源同步最新的规则文件",
+        "confirmSyncProfile": "将从远端拉取最新的动态配置",
+        "startFetch": "开始拉取",
+        "ruleChecking": "正在校验...",
+        "ruleCheckFailed": "校验失败",
+        "ruleCheckNoErrors": "未发现规则错误",
+        "ruleCheckSummary": "{errors} 个错误 / {warnings} 个警告",
+        "requestFailedNoBackend": "请求失败：无法连接后端",
+        "profileFetching": "正在拉取...",
+        "profileUpdated": "动态配置已更新",
+        "profileLatest": "动态配置已是最新",
+        "cancelled": "已终止",
+        "profileNotUpdated": "动态配置未更新"
+    },
+    "settings": {
+        "appearance": "外观",
+        "theme": "界面主题",
+        "themeAuto": "同步系统",
+        "themeDark": "深色",
+        "themeLight": "浅色",
+        "language": "界面语言",
+        "languageAuto": "跟随系统",
+        "highlightUpdates": "高亮未确认更新",
+        "on": "开启",
+        "off": "关闭",
+        "server": "服务器",
+        "download": "下载",
+        "tracker": "Tracker",
+        "rulesAndConfig": "规则和配置",
+        "frontendSettings": "前端设置",
+        "immediateEffect": "修改后即时生效，无需重启",
+        "save": "保存设置",
+        "backendParams": "后端参数",
+        "configRestartHint": "修改需编辑 config.toml 并重启应用",
+        "notSet": "未设置",
+        "version": "版本：{version}",
+        "license": "许可证：{license}",
+        "repository": "项目仓库",
+        "thirdPartyLicenses": "第三方许可"
+    }
+}

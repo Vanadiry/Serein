@@ -1,54 +1,90 @@
 <script>
     import { onMount } from "svelte";
 
-    const PREF_DEFS = [
-        {
-            key: "theme",
-            label: "界面主题",
-            section: "外观",
-            choices: [
-                { k: "auto", l: "同步系统" },
-                { k: "dark", l: "深色" },
-                { k: "light", l: "浅色" }
-            ]
-        },
-        {
-            key: "highlight_updates",
-            label: "高亮未确认更新",
-            section: "外观",
-            choices: [
-                { k: "true", l: "开启" },
-                { k: "false", l: "关闭" }
-            ]
-        }
-    ];
+    let languages = $state([
+        { code: "zh-CN", name: "简体中文" },
+        { code: "en-US", name: "English" }
+    ]);
 
-    const PREF_SECTIONS = [];
-    for (const d of PREF_DEFS) {
-        var sec = PREF_SECTIONS.find(function (s) {
-            return s.title === d.section;
-        });
-        if (!sec) {
-            sec = { title: d.section, items: [] };
-            PREF_SECTIONS.push(sec);
+    let prefSections = $derived.by(function () {
+        const defs = [
+            {
+                key: "theme",
+                label: window.t("settings.theme"),
+                section: window.t("settings.appearance"),
+                choices: [
+                    { k: "auto", l: window.t("settings.themeAuto") },
+                    { k: "dark", l: window.t("settings.themeDark") },
+                    { k: "light", l: window.t("settings.themeLight") }
+                ]
+            },
+            {
+                key: "language",
+                label: window.t("settings.language"),
+                section: window.t("settings.appearance"),
+                choices: [
+                    { k: "auto", l: window.t("settings.languageAuto") }
+                ].concat(
+                    (languages || []).map(function (lang) {
+                        return { k: lang.code, l: lang.name };
+                    })
+                )
+            },
+            {
+                key: "highlight_updates",
+                label: window.t("settings.highlightUpdates"),
+                section: window.t("settings.appearance"),
+                choices: [
+                    { k: "true", l: window.t("settings.on") },
+                    { k: "false", l: window.t("settings.off") }
+                ]
+            }
+        ];
+        const sections = [];
+        for (const d of defs) {
+            var sec = sections.find(function (item) {
+                return item.title === d.section;
+            });
+            if (!sec) {
+                sec = { title: d.section, items: [] };
+                sections.push(sec);
+            }
+            sec.items.push(d);
         }
-        sec.items.push(d);
-    }
+        return sections;
+    });
 
-    const CONFIG_SECTIONS = [
-        { title: "服务器", keys: ["监听地址", "拉取并发"] },
+    let configSections = $derived([
+        { title: window.t("settings.server"), keys: ["监听地址", "拉取并发"] },
         {
-            title: "下载",
+            title: window.t("settings.download"),
             keys: ["下载器", "aria2 端点", "aria2 密钥", "命令参数"]
         },
-        { title: "Tracker", keys: ["默认平台"] },
-        { title: "规则和配置", keys: ["规则源", "动态配置", "代理"] }
-    ];
+        { title: window.t("settings.tracker"), keys: ["默认平台"] },
+        {
+            title: window.t("settings.rulesAndConfig"),
+            keys: ["规则源", "动态配置", "代理"]
+        }
+    ]);
 
-    let prefs = $state({ theme: "auto", highlight_updates: "true" });
+    let prefs = $state({
+        theme: "auto",
+        highlight_updates: "true",
+        language: "auto"
+    });
     let config = $state({});
     let about = $state(null);
     let saving = $state(false);
+
+    function prefKeys() {
+        var keys = [];
+        prefSections.forEach(function (sec) {
+            sec.items.forEach(function (d) {
+                keys.push(d.key);
+            });
+        });
+        return keys;
+    }
 
     function onPrefChange(key, value) {
         prefs[key] = value;
@@ -64,8 +100,15 @@
             return;
         }
         if (!data) return;
-        prefs = data.prefs || { theme: "auto", highlight_updates: "true" };
+        prefs = data.prefs || {
+            theme: "auto",
+            highlight_updates: "true",
+            language: "auto"
+        };
         if (prefs.theme) window.setThemePreference(prefs.theme);
+        if (Array.isArray(data.languages) && data.languages.length) {
+            languages = data.languages;
+        }
         config = data.config || {};
     }
 
@@ -78,16 +121,17 @@
     async function saveSettings() {
         if (saving) return;
         saving = true;
+        var oldLanguage = prefs.language || "auto";
         var updates = {};
-        for (const d of PREF_DEFS) {
-            updates[d.key] = prefs[d.key] !== undefined ? prefs[d.key] : "";
-        }
+        prefKeys().forEach(function (key) {
+            updates[key] = prefs[key] !== undefined ? prefs[key] : "";
+        });
         try {
             var res = await window.apiPost("/api/settings", updates);
             if (!res) return;
             if (res.error) {
                 window._makeToast(
-                    "错误",
+                    window.t("common.error"),
                     window.escapeHtml(res.error),
                     "bg-err",
                     "bg-err/80",
@@ -96,6 +140,9 @@
                 return;
             }
             await loadSettings();
+            if ((prefs.language || "auto") !== oldLanguage) {
+                window.location.reload();
+            }
         } catch (e) {
             window.showRequestError(e);
         } finally {
@@ -124,9 +171,13 @@
 <div class="flex-1 min-w-0">
     <div class="flex flex-col lg:flex-row gap-8">
         <div class="flex-1 min-w-0">
-            <h2 class="text-lg font-bold text-text mb-1">前端设置</h2>
-            <p class="text-xs text-sub mb-4">修改后即时生效，无需重启</p>
-            {#each PREF_SECTIONS as sec (sec.title)}
+            <h2 class="text-lg font-bold text-text mb-1">
+                {window.t("settings.frontendSettings")}
+            </h2>
+            <p class="text-xs text-sub mb-4">
+                {window.t("settings.immediateEffect")}
+            </p>
+            {#each prefSections as sec (sec.title)}
                 {@render sectionTitle(sec.title)}
                 {#each sec.items as d (d.key)}
                     <div
@@ -167,7 +218,7 @@
                 disabled={saving}
                 class="w-full mt-6 px-4 py-2.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-default"
             >
-                保存设置
+                {window.t("settings.save")}
             </button>
         </div>
 
@@ -175,11 +226,13 @@
 
         <div class="flex-1 min-w-0 hidden lg:block">
             <div class="sticky top-6">
-                <h2 class="text-lg font-bold text-text mb-1">后端参数</h2>
+                <h2 class="text-lg font-bold text-text mb-1">
+                    {window.t("settings.backendParams")}
+                </h2>
                 <p class="text-xs text-sub mb-4">
-                    修改需编辑 config.toml 并重启应用
+                    {window.t("settings.configRestartHint")}
                 </p>
-                {#each CONFIG_SECTIONS as sec (sec.title)}
+                {#each configSections as sec (sec.title)}
                     {@render sectionTitle(sec.title)}
                     {#each sec.keys as k (k)}
                         {#if Object.prototype.hasOwnProperty.call(config, k)}
@@ -206,7 +259,7 @@
                                         {/if}
                                     {:else}
                                         <span class="italic text-sub">
-                                            未设置
+                                            {window.t("settings.notSet")}
                                         </span>
                                     {/if}
                                 </div>
@@ -224,16 +277,24 @@
             <div
                 class="text-xs text-sub mt-1 flex items-center justify-center gap-1 flex-wrap"
             >
-                {#if about.version}<span>版本：{about.version}</span>{/if}
+                {#if about.version}<span>
+                        {window.t("settings.version", {
+                            version: about.version
+                        })}
+                    </span>{/if}
                 <span class="opacity-50">｜</span>
-                {#if about.license}<span>许可证：{about.license}</span>{/if}
+                {#if about.license}<span>
+                        {window.t("settings.license", {
+                            license: about.license
+                        })}
+                    </span>{/if}
                 <span class="opacity-50">｜</span>
                 <button
                     type="button"
                     onclick={() => window.openExternalUrl(about.repository)}
                     class="text-accent hover:underline cursor-pointer border-0 bg-transparent p-0 text-xs"
                 >
-                    项目仓库
+                    {window.t("settings.repository")}
                 </button>
                 <span class="opacity-50">｜</span>
                 <button
@@ -241,7 +302,7 @@
                     onclick={() => window.openLicensesModal()}
                     class="text-accent hover:underline cursor-pointer border-0 bg-transparent p-0 text-xs"
                 >
-                    第三方许可
+                    {window.t("settings.thirdPartyLicenses")}
                 </button>
             </div>
             {#if about.copyright}
