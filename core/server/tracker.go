@@ -69,6 +69,7 @@ func (s *Server) handleTrackerListByID(w http.ResponseWriter, r *http.Request) {
 		rules = s.getRules()
 	}
 	userData = s.loadUserData()
+	lockedApps, _ := store.LoadLockedApps(s.home)
 
 	type detail struct {
 		AppID           string            `json:"app_id"`
@@ -81,6 +82,7 @@ func (s *Server) handleTrackerListByID(w http.ResponseWriter, r *http.Request) {
 		CurrentVersion  map[string]string `json:"current_version"`
 		ConfirmedAt     string            `json:"confirmed_at,omitempty"`
 		RuleMissing     bool              `json:"rule_missing,omitempty"`
+		Locked          bool              `json:"locked"`
 	}
 
 	var result []detail
@@ -89,6 +91,7 @@ func (s *Server) handleTrackerListByID(w http.ResponseWriter, r *http.Request) {
 		d := detail{
 			AppID:          entry.AppID,
 			CurrentVersion: make(map[string]string),
+			Locked:         lockedApps[entry.AppID],
 		}
 		if isVsixType {
 			d.Name = entry.AppID

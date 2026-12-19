@@ -486,6 +486,40 @@ func TestHandleProgressCancel(t *testing.T) {
 	}
 }
 
+func TestHandleTrackerListByIDLocked(t *testing.T) {
+	home := t.TempDir()
+	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(home, "user"), 0755)
+	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"b\"\nplatforms = [\"windows\"]\n"
+	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "user", "lock.json"), []byte(`["a"]`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	rec := httptest.NewRecorder()
+	r := httptest.NewRequest("GET", "/api/tracker/list/apps", nil)
+	r.SetPathValue("tracker_id", "apps")
+	s.handleTrackerListByID(rec, r)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
+	}
+	var out []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 2 {
+		t.Fatalf("out=%v", out)
+	}
+	if got, ok := out[0]["locked"].(bool); !ok || !got {
+		t.Errorf("a 应返回 locked=true: %v", out[0])
+	}
+	if got, ok := out[1]["locked"].(bool); !ok || got {
+		t.Errorf("b 应返回 locked=false: %v", out[1])
+	}
+}
+
 func TestHandleTrackerNew(t *testing.T) {
 	home := t.TempDir()
 	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
