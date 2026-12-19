@@ -317,6 +317,10 @@ func downloaderType(cfg store.DownloaderConfig) string {
 }
 
 func New(home string, webFS fs.FS) (*Server, error) {
+	pref, _ := store.LoadPreferences(home)
+	if pref != nil {
+		locales.SetCurrent(locales.Resolve(pref.Language))
+	}
 	cfg, err := store.LoadConfig(home)
 	if err != nil {
 		return nil, err
