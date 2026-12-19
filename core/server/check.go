@@ -97,6 +97,8 @@ func (s *Server) startCheckList(w http.ResponseWriter, list []checkAllTracker, s
 	writeJSON(w, http.StatusOK, map[string]string{"task_id": p.ID, "total": strconv.Itoa(total)})
 }
 
+var errAppLocked = errors.New("该应用已锁定版本，禁止确认更新")
+
 // POST /api/check/confirm
 
 func (s *Server) handleCheckConfirm(w http.ResponseWriter, r *http.Request) {
@@ -122,6 +124,10 @@ func (s *Server) handleCheckConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 	confirmed, err := s.confirmVersion(appID, versions)
 	if err != nil {
+		if errors.Is(err, errAppLocked) {
+			writeError(w, http.StatusForbidden, err.Error())
+			return
+		}
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -132,6 +138,70 @@ func (s *Server) handleCheckConfirm(w http.ResponseWriter, r *http.Request) {
 		"app_id":    appID,
 		"status":    "ok",
 		"platforms": confirmed,
+	})
+}
+
+// POST /api/check/edit 手动编辑版本与锁定状态；可以绕过 lock 校验
+func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
+	limitBody(w, r)
+	var body struct {
+		AppID    string            `json:"app_id"`
+		Locked   *bool             `json:"locked"`
+		Versions map[string]string `json:"versions"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	if body.AppID == "" {
+		writeError(w, http.StatusBadRequest, "missing app_id")
+		return
+	}
+	if body.Locked == nil {
+		writeError(w, http.StatusBadRequest, "missing locked")
+		return
+	}
+
+	s.userMu.Lock()
+	lockedApps, _ := store.LoadLockedApps(s.home)
+	var confirmed map[string]string
+	if body.Versions != nil {
+		var err error
+		confirmed, err = s.confirmVersionLocked(body.AppID, body.Versions)
+		if err != nil {
+			s.userMu.Unlock()
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	} else {
+		ud, _ := store.LoadUserData(s.home)
+		if ud[body.AppID] != nil {
+			confirmed = ud[body.AppID]
+		} else {
+			confirmed = map[string]string{}
+		}
+	}
+	if *body.Locked {
+		lockedApps[body.AppID] = true
+	} else {
+		delete(lockedApps, body.AppID)
+	}
+	if err := store.SaveLockedApps(s.home, lockedApps); err != nil {
+		s.userMu.Unlock()
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.userMu.Unlock()
+
+	if body.Versions != nil {
+		s.syncCachedCurrent(body.AppID, body.Versions)
+	}
+	log.Logf("[edit] %s: locked=%v versions=%v", body.AppID, *body.Locked, body.Versions)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"app_id":    body.AppID,
+		"status":    "ok",
+		"platforms": confirmed,
+		"locked":    *body.Locked,
 	})
 }
 
@@ -274,14 +344,22 @@ func (s *Server) loadUserDataErr() (store.UserData, error) {
 	return store.LoadUserData(s.home)
 }
 
-// confirmVersion 确认或修改某个 app 的版本号，返回该 app 确认后的平台版本
+// confirmVersion 确认某个 app 的更新版本，返回确认后的平台版本
 // 整段 load-modify-save 都在写锁里
 // 两个并发确认各自加载、各自保存，后写的会用自己那份旧快照覆盖掉先写的那份，先确认的版本就永久丢了
-// UI 上“确认更新”和“手动改版本”是两个入口，相邻点击会触发并发
 func (s *Server) confirmVersion(appID string, versions map[string]string) (map[string]string, error) {
 	s.userMu.Lock()
 	defer s.userMu.Unlock()
 
+	locked, _ := store.LoadLockedApps(s.home)
+	if locked[appID] {
+		return nil, errAppLocked
+	}
+	return s.confirmVersionLocked(appID, versions)
+}
+
+// confirmVersionLocked 在已持有 userMu 写锁时写入版本号
+func (s *Server) confirmVersionLocked(appID string, versions map[string]string) (map[string]string, error) {
 	ud, _ := store.LoadUserData(s.home)
 	if ud[appID] == nil {
 		ud[appID] = make(map[string]string)

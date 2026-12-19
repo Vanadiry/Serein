@@ -336,6 +336,91 @@ func TestHandleCheckConfirm(t *testing.T) {
 	}
 }
 
+func TestHandleCheckConfirmRejectsLocked(t *testing.T) {
+	home := t.TempDir()
+	if err := store.SaveLockedApps(home, map[string]bool{"a": true}); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	rec := httptest.NewRecorder()
+	s.handleCheckConfirm(rec, httptest.NewRequest("POST", "/api/check/confirm", strings.NewReader(`{"app_id":"a","macos":"1.2"}`)))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("锁定应用确认更新应 403，得到 %d body=%s", rec.Code, rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), "已锁定版本") {
+		t.Errorf("错误信息应说明版本已锁定: %s", rec.Body)
+	}
+	ud, _ := store.LoadUserData(home)
+	if ud["a"]["macos"] == "1.2" {
+		t.Fatal("锁定应用不应写入版本号")
+	}
+}
+
+func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
+	home := t.TempDir()
+	s := newTestServer(home)
+	s.setCheckResults("t", []checker.CheckResponse{{
+		AppID: "a",
+		Platforms: map[string]checker.CheckPlatform{
+			"macos": {CurrentVersion: "1.0", LatestVersion: "2.0", VersionStatus: checker.VersionStatusUpdate, CompareVersions: true},
+		},
+	}})
+
+	rec := httptest.NewRecorder()
+	s.handleCheckEdit(rec, httptest.NewRequest("POST", "/api/check/edit", strings.NewReader(`{"app_id":"a","locked":true,"versions":{"macos":"2.0"}}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("edit 应成功，得到 %d body=%s", rec.Code, rec.Body)
+	}
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp["locked"] != true {
+		t.Errorf("响应 locked 应为 true: %v", resp)
+	}
+	ud, _ := store.LoadUserData(home)
+	if ud["a"]["macos"] != "2.0" {
+		t.Fatalf("版本未更新: %+v", ud)
+	}
+	locked, _ := store.LoadLockedApps(home)
+	if !locked["a"] {
+		t.Fatal("lock.json 未写入")
+	}
+	got := s.getCheckResults("t")[0].Platforms["macos"]
+	if got.CurrentVersion != "2.0" || got.VersionStatus != checker.VersionStatusSame {
+		t.Errorf("检查缓存未同步: %+v", got)
+	}
+
+	// 锁定状态下 confirm 应被拒绝
+	recConfirm := httptest.NewRecorder()
+	s.handleCheckConfirm(recConfirm, httptest.NewRequest("POST", "/api/check/confirm", strings.NewReader(`{"app_id":"a","macos":"3.0"}`)))
+	if recConfirm.Code != http.StatusForbidden {
+		t.Fatalf("锁定后 confirm 应 403，得到 %d", recConfirm.Code)
+	}
+
+	// 只切换锁定状态，不修改版本
+	rec2 := httptest.NewRecorder()
+	s.handleCheckEdit(rec2, httptest.NewRequest("POST", "/api/check/edit", strings.NewReader(`{"app_id":"a","locked":false}`)))
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("解锁失败: %d body=%s", rec2.Code, rec2.Body)
+	}
+	locked, _ = store.LoadLockedApps(home)
+	if locked["a"] {
+		t.Fatal("解锁后 lock.json 仍含 a")
+	}
+	ud, _ = store.LoadUserData(home)
+	if ud["a"]["macos"] != "2.0" {
+		t.Errorf("仅切换 lock 不应改动版本: %+v", ud)
+	}
+
+	// 缺 locked 应 400
+	rec3 := httptest.NewRecorder()
+	s.handleCheckEdit(rec3, httptest.NewRequest("POST", "/api/check/edit", strings.NewReader(`{"app_id":"a"}`)))
+	if rec3.Code != http.StatusBadRequest {
+		t.Fatalf("缺 locked 应 400，得到 %d", rec3.Code)
+	}
+}
+
 func TestSameOriginGuard(t *testing.T) {
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
 	h := sameOriginGuard(next)

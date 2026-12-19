@@ -128,6 +128,7 @@ paths:
       description: |
         一次确认一个应用。app_id 为应用 ID，其余为形如 "平台名:版本号" 的键值对。
         例：{"app_id": "pub.sakura.Zen", "macos": "1.2.3"}
+        已锁定版本的应用会被拒绝（403），需先在编辑接口中解除锁定。
       requestBody:
         required: true
         content:
@@ -153,6 +154,44 @@ paths:
                     description: 确认后的版本号，含服务端写入的 _confirmed_at
                     additionalProperties: { type: string }
         "400": { description: 缺少 app_id }
+        "403": { description: 该应用已锁定版本，禁止确认更新 }
+        "500": { description: 写入失败 }
+  /api/check/edit:
+    post:
+      tags: [Check]
+      summary: 编辑版本号与锁定状态
+      description: |
+        供编辑版本弹窗使用，可绕过 lock 校验。同时更新版本号与锁定状态；
+        省略 versions 时只修改锁定状态。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [app_id, locked]
+              properties:
+                app_id: { type: string }
+                locked: { type: boolean }
+                versions:
+                  type: object
+                  additionalProperties: { type: string }
+                  description: 平台名到版本号的映射，可省略
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  app_id: { type: string }
+                  status: { type: string }
+                  platforms:
+                    type: object
+                    additionalProperties: { type: string }
+                  locked: { type: boolean }
+        "400": { description: 缺少 app_id 或 locked }
         "500": { description: 写入失败 }
   /api/check/result/{tracker_id}:
     get:
@@ -578,6 +617,7 @@ components:
           additionalProperties: { type: string }
         confirmed_at: { type: string, description: 上次确认的 UTC 时间戳 }
         rule_missing: { type: boolean }
+        locked: { type: boolean, description: 已锁定版本，禁止确认更新 }
         status:
           $ref: "#/components/schemas/RuleStatus"
     CheckResponse:

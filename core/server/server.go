@@ -157,6 +157,7 @@ func (s *Server) registerRoutes() {
 
 	s.mux.HandleFunc("POST /api/check", s.handleCheck)
 	s.mux.HandleFunc("POST /api/check/confirm", s.handleCheckConfirm)
+	s.mux.HandleFunc("POST /api/check/edit", s.handleCheckEdit)
 	s.mux.HandleFunc("GET /api/check/result/{tracker_id}", s.handleCheckResult)
 	s.mux.HandleFunc("GET /api/progress/{task_id}", handleProgressSSE)
 	s.mux.HandleFunc("POST /api/progress/cancel/{task_id}", handleProgressCancel)
