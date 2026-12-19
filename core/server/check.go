@@ -446,6 +446,16 @@ func checkableEntries(typ string, entries []store.TrackerEntry, rules map[string
 }
 
 // buildMissingCheckList 构造所有没有检查结果的可检查条目（用于 scope=missing）
+// hasValidCheckResult 判断缓存条目是否是真正完成过的结果；取消留下的空占位不算
+func hasValidCheckResult(r checker.CheckResponse) bool {
+	for _, p := range r.Platforms {
+		if p.Error != "" || p.LatestVersion != "" || !checker.URLEmpty(p.URL) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) buildMissingCheckList() []checkAllTracker {
 	infos, err := store.LoadAllTrackerInfo(s.home)
 	if err != nil {
@@ -470,7 +480,8 @@ func (s *Server) buildMissingCheckList() []checkAllTracker {
 		bucket := s.results[ti.ID]
 		missing := make([]store.TrackerEntry, 0, len(entries))
 		for _, e := range entries {
-			if _, ok := bucket[e.AppID]; !ok {
+			r, ok := bucket[e.AppID]
+			if !ok || !hasValidCheckResult(r) {
 				missing = append(missing, e)
 			}
 		}
@@ -647,6 +658,10 @@ func (s *Server) runAppTask(ctx context.Context, task checkTask) ([]checker.Chec
 			}
 			task.report(CheckError{Name: task.name, Message: fmt.Sprintf("%s: %v", task.name, err)})
 			continue
+		}
+		// checker 会把被取消的平台写成空占位结果而不是返回 err，这里必须按取消处理
+		if ctx.Err() != nil {
+			return results, context.Canceled
 		}
 		results = append(results, resp)
 	}

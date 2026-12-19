@@ -36,18 +36,29 @@ d_position = "(https://example\\.com/[^\"]+)"
 			t.Fatal(err)
 		}
 	}
-	tracker := "display_name = \"T\"\n[[tracker]]\napp_id = \"hasresult\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"missing\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"removed\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"norule\"\nplatforms = [\"windows\"]\n"
+	tracker := "display_name = \"T\"\n[[tracker]]\napp_id = \"hasresult\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"missing\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"removed\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"norule\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"placeholder\"\nplatforms = [\"windows\"]\n"
+	if err := os.WriteFile(filepath.Join(home, "rules", "src", "placeholder.toml"), []byte(ruleTpl("placeholder", false)), 0644); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(home, "tracker", "t.toml"), []byte(tracker), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
-	s.setCheckResults("t", []checker.CheckResponse{{AppID: "hasresult"}})
+	s.setCheckResults("t", []checker.CheckResponse{
+		{AppID: "hasresult", Platforms: map[string]checker.CheckPlatform{
+			"windows": {LatestVersion: "1.0", URL: "https://example.com/a"},
+		}},
+		// 取消留下的空占位不算有结果
+		{AppID: "placeholder", Platforms: map[string]checker.CheckPlatform{
+			"windows": {CurrentVersion: "0.9", DownloadMethod: "browser"},
+		}},
+	})
 	list := s.buildMissingCheckList()
 	if len(list) != 1 || list[0].id != "t" {
 		t.Fatalf("missing list=%+v", list)
 	}
-	if len(list[0].entries) != 1 || list[0].entries[0].AppID != "missing" {
-		t.Fatalf("只应包含 missing，实际 %+v", list[0].entries)
+	if len(list[0].entries) != 2 {
+		t.Fatalf("应包含 missing 与 placeholder，实际 %+v", list[0].entries)
 	}
 	// tracker/list/all 应返回相同的 missing 计数
 	rec2 := httptest.NewRecorder()
@@ -59,7 +70,7 @@ d_position = "(https://example\\.com/[^\"]+)"
 	if err := json.Unmarshal(rec2.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
 	}
-	if len(out) != 1 || out[0]["missing"] != float64(1) {
+	if len(out) != 1 || out[0]["missing"] != float64(2) {
 		t.Fatalf("missing count=%v", out)
 	}
 }
