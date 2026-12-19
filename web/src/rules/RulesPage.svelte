@@ -291,7 +291,7 @@
             <div class="flex min-h-[calc(100vh-97px)] items-center">
                 <div
                     id="welcome-view"
-                    class="text-sub text-sm max-w-[600px] w-full pl-2"
+                    class="text-sub text-sm max-w-[820px] w-full pl-2"
                 >
                     <h2 class="text-lg font-semibold text-text mb-3">
                         {window.t("rules.title")}

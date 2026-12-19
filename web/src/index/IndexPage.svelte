@@ -1027,7 +1027,7 @@
             <div class="flex min-h-[calc(100vh-97px)] items-center">
                 <div
                     id="multi-view"
-                    class="text-sub text-sm max-w-[600px] w-full pl-2"
+                    class="text-sub text-sm max-w-[820px] w-full pl-2"
                 >
                     <h2 class="text-lg font-semibold text-text mb-3">
                         {window.t("index.multiTitle")}
@@ -1037,7 +1037,7 @@
                     {/if}
                     <div
                         id="multi-list"
-                        class="flex flex-col gap-1 max-w-[320px]"
+                        class="flex flex-col gap-1 max-w-[420px]"
                     >
                         {#if selectedTrackers.length === 0}
                             <div class="text-sub">
@@ -1073,7 +1073,7 @@
             <div class="flex min-h-[calc(100vh-97px)] items-center">
                 <div
                     id="placeholder"
-                    class="text-sub text-sm max-w-[600px] w-full pl-2"
+                    class="text-sub text-sm max-w-[820px] w-full pl-2"
                 >
                     <h2 class="text-lg font-semibold text-text mb-3">
                         {window.t("index.emptyTrackerTitle")}
@@ -1092,7 +1092,7 @@
             <div class="flex min-h-[calc(100vh-97px)] items-center">
                 <div
                     id="placeholder"
-                    class="text-sub text-sm max-w-[600px] w-full pl-2"
+                    class="text-sub text-sm max-w-[820px] w-full pl-2"
                 >
                     <h2 class="text-lg font-semibold text-text mb-3">
                         {window.t("index.welcomeTitle")}
