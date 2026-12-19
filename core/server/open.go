@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // parseHTTPURL 只做校验，不改写输入
@@ -17,18 +19,18 @@ import (
 func parseHTTPURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return "", fmt.Errorf("url 为空")
+		return "", fmt.Errorf("%s", locales.Get("store.urlEmpty", nil))
 	}
 	// 协议相对：交给下游自己解析，这里只确认 host 部分非空
 	if strings.HasPrefix(raw, "//") {
 		if strings.Trim(raw[2:], "/") == "" {
-			return "", fmt.Errorf("only http/https URLs are allowed")
+			return "", fmt.Errorf("%s", locales.Get("store.urlOnlyHTTP", nil))
 		}
 		return raw, nil
 	}
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return "", fmt.Errorf("only http/https URLs are allowed")
+		return "", fmt.Errorf("%s", locales.Get("store.urlOnlyHTTP", nil))
 	}
 	return raw, nil
 }
@@ -60,7 +62,7 @@ func startDetached(c *exec.Cmd) error {
 
 func (s *Server) handleCallBrowser(w http.ResponseWriter, r *http.Request) {
 	if !isLoopback(r) {
-		writeError(w, http.StatusForbidden, "仅本机可用")
+		writeError(w, http.StatusForbidden, s.t("errors.onlyLocal", nil))
 		return
 	}
 	limitBody(w, r)
@@ -68,7 +70,7 @@ func (s *Server) handleCallBrowser(w http.ResponseWriter, r *http.Request) {
 		URL string `json:"url"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.URL == "" {
-		writeError(w, http.StatusBadRequest, "missing url")
+		writeError(w, http.StatusBadRequest, s.t("errors.missingUrl", nil))
 		return
 	}
 	u, err := parseHTTPURL(body.URL)

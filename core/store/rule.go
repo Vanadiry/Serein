@@ -17,6 +17,8 @@ import (
 	"github.com/vanadiry/serein/core/httpx"
 
 	"github.com/pelletier/go-toml/v2"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // 基础类型
@@ -147,7 +149,7 @@ func LoadRules(home string) (map[string]Rule, []RuleIssue, error) {
 		rule, ruleIssues, parseErr := ParseRuleFile(path, ruleValues)
 		issues = append(issues, ruleIssues...)
 		if parseErr != nil {
-			issues = append(issues, RuleIssue{Level: "error", Message: fmt.Sprintf("解析规则文件失败 %s: %v", path, parseErr)})
+			issues = append(issues, RuleIssue{Level: "error", Message: locales.Get("store.ruleParseFailed", map[string]any{"path": path, "detail": parseErr})})
 			return nil
 		}
 		rule.SourceID = sourceID
@@ -157,7 +159,7 @@ func LoadRules(home string) (map[string]Rule, []RuleIssue, error) {
 		return nil
 	})
 	if err != nil {
-		return nil, issues, fmt.Errorf("walk rule dir: %w", err)
+		return nil, issues, fmt.Errorf("%s: %w", locales.Get("store.walkRuleDirFailed", nil), err)
 	}
 	return rules, issues, nil
 }
@@ -214,7 +216,7 @@ func ParseRuleFile(path string, ruleValues map[string]map[string]string) (Rule, 
 	}
 	sort.Strings(missing)
 	for _, m := range missing {
-		issues = append(issues, RuleIssue{Level: "warn", Message: fmt.Sprintf("%s: 未配置规则变量 %s", label, m)})
+		issues = append(issues, RuleIssue{Level: "warn", Message: locales.Get("store.ruleMissingVar", map[string]any{"label": label, "var": m})})
 	}
 
 	var unknownTop []string
@@ -225,7 +227,7 @@ func ParseRuleFile(path string, ruleValues map[string]map[string]string) (Rule, 
 	}
 	if len(unknownTop) > 0 {
 		sort.Strings(unknownTop)
-		issues = append(issues, RuleIssue{Level: "warn", Message: fmt.Sprintf("%s: 未知段 %s", label, strings.Join(unknownTop, ", "))})
+		issues = append(issues, RuleIssue{Level: "warn", Message: locales.Get("store.ruleUnknownSection", map[string]any{"label": label, "sections": strings.Join(unknownTop, ", ")})})
 	}
 
 	rule := Rule{
@@ -259,7 +261,7 @@ func parseInfo(rule *Rule, raw map[string]any, label string, issues *[]RuleIssue
 	}
 	infoMap, ok := infoRaw.(map[string]any)
 	if !ok {
-		return fmt.Errorf("%s: info: 期望表结构", label)
+		return fmt.Errorf("%s", locales.Get("store.ruleExpectTable", map[string]any{"label": label, "section": "info"}))
 	}
 	*issues = append(*issues, validateSection("info", label+": info", infoMap)...)
 	info, _, err := decodeSection[RuleInfo](infoMap, label+": info")
@@ -270,7 +272,7 @@ func parseInfo(rule *Rule, raw map[string]any, label string, issues *[]RuleIssue
 	st, badLevel := ParseRuleStatus(info.Status)
 	rule.Status = st
 	if badLevel {
-		*issues = append(*issues, RuleIssue{Level: "warn", Message: fmt.Sprintf("%s: info: 未知状态等级 %q，按 warn 处理", label, info.Status[1])})
+		*issues = append(*issues, RuleIssue{Level: "warn", Message: locales.Get("store.ruleUnknownStatus", map[string]any{"label": label, "status": fmt.Sprintf("%q", info.Status[1])})})
 	}
 	return nil
 }
@@ -283,7 +285,7 @@ func parseConfig(rule *Rule, raw map[string]any, label string, issues *[]RuleIss
 	}
 	cfgMap, ok := cfgRaw.(map[string]any)
 	if !ok {
-		return fmt.Errorf("%s: config: 期望表结构", label)
+		return fmt.Errorf("%s", locales.Get("store.ruleExpectTable", map[string]any{"label": label, "section": "config"}))
 	}
 	// 共享基字段（排除平台子表）
 	base := make(map[string]any, len(cfgMap))
@@ -306,7 +308,7 @@ func parseConfig(rule *Rule, raw map[string]any, label string, issues *[]RuleIss
 		}
 		vm, ok := val.(map[string]any)
 		if !ok {
-			return fmt.Errorf("%s: config.%s: 期望表结构", label, key)
+			return fmt.Errorf("%s", locales.Get("store.ruleExpectTable", map[string]any{"label": label, "section": "config." + key}))
 		}
 		merged := make(map[string]any, len(base)+len(vm))
 		for k, v := range base {
@@ -333,13 +335,13 @@ func parsePreRequests(rule *Rule, raw map[string]any, label string, issues *[]Ru
 	}
 	prMap, ok := prRaw.(map[string]any)
 	if !ok {
-		return fmt.Errorf("%s: pre_request: 期望表结构", label)
+		return fmt.Errorf("%s", locales.Get("store.ruleExpectTable", map[string]any{"label": label, "section": "pre_request"}))
 	}
 	for id, val := range prMap {
 		steps := make(map[string]PreRequestStep)
 		stepMap, ok := val.(map[string]any)
 		if !ok {
-			return fmt.Errorf("%s: pre_request.%s: 期望表结构", label, id)
+			return fmt.Errorf("%s", locales.Get("store.ruleExpectTable", map[string]any{"label": label, "section": "pre_request." + id}))
 		}
 		hasPlatform := false
 		for k := range stepMap {
@@ -357,7 +359,7 @@ func parsePreRequests(rule *Rule, raw map[string]any, label string, issues *[]Ru
 				}
 				vm, ok := v.(map[string]any)
 				if !ok {
-					return fmt.Errorf("%s: pre_request.%s.%s: 期望表结构", label, id, k)
+					return fmt.Errorf("%s", locales.Get("store.ruleExpectTable", map[string]any{"label": label, "section": "pre_request." + id + "." + k}))
 				}
 				*issues = append(*issues, validateSection("pre_step", label+": pre_request."+id+"."+k, vm)...)
 				rs, _, err := decodeSection[PreRequestStep](vm, label+": pre_request."+id+"."+k)
@@ -368,7 +370,7 @@ func parsePreRequests(rule *Rule, raw map[string]any, label string, issues *[]Ru
 			}
 			if len(stray) > 0 {
 				sort.Strings(stray)
-				*issues = append(*issues, RuleIssue{Level: "warn", Message: fmt.Sprintf("%s: pre_request.%s: 未知字段 %s", label, id, strings.Join(stray, ", "))})
+				*issues = append(*issues, RuleIssue{Level: "warn", Message: locales.Get("store.ruleUnknownPreField", map[string]any{"label": label, "id": id, "fields": strings.Join(stray, ", ")})})
 			}
 		} else {
 			*issues = append(*issues, validateSection("pre_step", label+": pre_request."+id, stepMap)...)
@@ -445,7 +447,7 @@ func (r Rule) MergedConfig(os string) PlatConfig {
 func (r Rule) Validate() []RuleIssue {
 	var issues []RuleIssue
 	if len(r.Info.Platforms) == 0 {
-		issues = append(issues, RuleIssue{Level: "error", Message: "info: 至少需要一个平台"})
+		issues = append(issues, RuleIssue{Level: "error", Message: locales.Get("store.rulePlatformRequired", nil)})
 	}
 	// official_website 会被前端直接送进 openUrl，而 new URL() 对 "javascript:..." 不抛错
 	// 浏览器分支一旦无校验就会执行规则里带来的脚本，只能在这里校验，rule.schema.json 不存在
@@ -457,7 +459,7 @@ func (r Rule) Validate() []RuleIssue {
 	}
 	for _, p := range r.Info.Platforms {
 		if strings.TrimSpace(p) == "" {
-			issues = append(issues, RuleIssue{Level: "error", Message: "info: 平台名不能为空"})
+			issues = append(issues, RuleIssue{Level: "error", Message: locales.Get("store.rulePlatformEmpty", nil)})
 		}
 	}
 	for _, os := range r.Info.Platforms {
@@ -469,7 +471,7 @@ func (r Rule) Validate() []RuleIssue {
 		if id, ok := ParsePreRequestBaseURL(cfg.BaseURL); ok {
 			chain := r.PreRequestChain(os)
 			if len(chain) == 0 {
-				issues = append(issues, RuleIssue{Level: "error", Message: fmt.Sprintf("config.%s: baseurl 使用了 pre_request，但未配置前置请求", os)})
+				issues = append(issues, RuleIssue{Level: "error", Message: locales.Get("store.ruleBaseURLPreRequestMissing", map[string]any{"os": os})})
 			} else if id != "" {
 				found := false
 				for _, step := range chain {
@@ -479,7 +481,7 @@ func (r Rule) Validate() []RuleIssue {
 					}
 				}
 				if !found {
-					issues = append(issues, RuleIssue{Level: "error", Message: fmt.Sprintf("config.%s: baseurl 引用了不存在的 pre_request.%s", os, id)})
+					issues = append(issues, RuleIssue{Level: "error", Message: locales.Get("store.ruleBaseURLPreRequestUnknown", map[string]any{"os": os, "id": id})})
 				}
 			}
 		}
@@ -502,7 +504,7 @@ func checkURLScheme(field, u string, allowRelative bool) (level, msg string) {
 	if strings.HasPrefix(u, "//") {
 		parsed, err := url.Parse("http:" + u)
 		if err != nil || parsed.Host == "" {
-			return "warn", field + " 不是合法的 http(s) 链接"
+			return "warn", locales.Get("store.urlInvalidHTTP", map[string]any{"field": field})
 		}
 		return "", ""
 	}
@@ -510,7 +512,7 @@ func checkURLScheme(field, u string, allowRelative bool) (level, msg string) {
 	if scheme == "http" || scheme == "https" {
 		parsed, err := url.Parse(u)
 		if err != nil || parsed.Host == "" {
-			return "warn", field + " 不是合法的 http(s) 链接"
+			return "warn", locales.Get("store.urlInvalidHTTP", map[string]any{"field": field})
 		}
 		return "", ""
 	}
@@ -518,12 +520,12 @@ func checkURLScheme(field, u string, allowRelative bool) (level, msg string) {
 		if allowRelative {
 			return "", ""
 		}
-		return "warn", field + " 不是 http(s) 链接"
+		return "warn", locales.Get("store.urlNotHTTP", map[string]any{"field": field})
 	}
 	if scheme == "javascript" || scheme == "data" || scheme == "vbscript" || scheme == "file" {
-		return "error", field + " 使用了非 http(s) 协议（" + scheme + ":），可能被用于注入脚本"
+		return "error", locales.Get("store.urlDangerousScheme", map[string]any{"field": field, "scheme": scheme})
 	}
-	return "warn", field + " 不是 http(s) 链接"
+	return "warn", locales.Get("store.urlNotHTTP", map[string]any{"field": field})
 }
 
 // IsCommandValue 报告直通下载值是否为命令文本
@@ -582,22 +584,22 @@ func validatePlatConfig(name string, c PlatConfig) []RuleIssue {
 		dType = c.Type
 	}
 	if vType == "" {
-		add("error", "缺少 type（版本号解析器）")
+		add("error", locales.Get("store.missingTypeVersion", nil))
 	} else if !validParserTypes[vType] {
-		add("error", fmt.Sprintf("未知版本号解析器 %q，可选 %s", vType, parserTypeList()))
+		add("error", locales.Get("store.unknownVersionParser", map[string]any{"type": fmt.Sprintf("%q", vType), "options": parserTypeList()}))
 	}
 	if dType == "" {
-		add("error", "缺少 type（下载解析器）")
+		add("error", locales.Get("store.missingTypeDownload", nil))
 	} else if !validParserTypes[dType] {
-		add("error", fmt.Sprintf("未知下载解析器 %q，可选 %s", dType, parserTypeList()))
+		add("error", locales.Get("store.unknownDownloadParser", map[string]any{"type": fmt.Sprintf("%q", dType), "options": parserTypeList()}))
 	}
 
 	if c.Type == "github" {
 		if c.Owner == "" {
-			add("error", "github 规则缺少 owner")
+			add("error", locales.Get("store.githubMissingOwner", nil))
 		}
 		if c.Repo == "" {
-			add("error", "github 规则缺少 repo")
+			add("error", locales.Get("store.githubMissingRepo", nil))
 		}
 		// owner/repo 会被拼进 API 路径，字符集必须收紧
 		// owner = "a?per_page=100&" 就能重塑查询串
@@ -606,7 +608,7 @@ func validatePlatConfig(name string, c PlatConfig) []RuleIssue {
 			{"owner", c.Owner}, {"repo", c.Repo},
 		} {
 			if f.val != "" && !githubSlugRe.MatchString(f.val) {
-				add("error", fmt.Sprintf("github %s %q 含不合法字符，仅允许字母、数字、点、下划线和连字符", f.name, f.val))
+				add("error", locales.Get("store.githubInvalidSlug", map[string]any{"field": f.name, "value": fmt.Sprintf("%q", f.val)}))
 			}
 		}
 	}
@@ -690,39 +692,39 @@ func deadFields(c PlatConfig, vType, dType string) map[string]string {
 	}
 	if c.Type == "github" {
 		// 版本号隐式取 [release 序号, "tag_name"]，请求地址由 owner/repo 拼出
-		const tagOnly = "github 的版本号固定从 tag_name 提取，请求地址由 owner/repo 拼接"
+		tagOnly := locales.Get("store.deadGithubTagOnly", nil)
 		for _, f := range []string{"url", "v_url", "v_type", "v_position", "v_join"} {
 			kill(f, tagOnly)
 		}
-		kill("d_join", "github 的 d_position 是 asset 文件名正则，没有多路径拼接")
-		kill("baseurl", "github 不做相对地址拼接")
+		kill("d_join", locales.Get("store.deadGithubDJoin", nil))
+		kill("baseurl", locales.Get("store.deadGithubBaseURL", nil))
 		if dType != "direct" {
-			kill("d_url", "github 的下载链接取自 asset，只有 d_type=direct 时才读 d_url")
+			kill("d_url", locales.Get("store.deadGithubDUrl", nil))
 		}
 		return dead
 	}
-	const onlyGitHub = "仅 github 规则使用"
+	onlyGitHub := locales.Get("store.deadOnlyGithub", nil)
 	for _, f := range []string{"owner", "repo", "per_page", "allow_prerelease", "take"} {
 		kill(f, onlyGitHub)
 	}
 	if vType == "direct" {
-		kill("v_position", "v_type=direct，版本号直接取 v_url/url，不需要 v_position")
-		kill("v_join", "v_type=direct，不做多路径拼接")
+		kill("v_position", locales.Get("store.deadDirectVPosition", nil))
+		kill("v_join", locales.Get("store.deadDirectVJoin", nil))
 	}
 	if dType == "direct" {
-		kill("d_position", "d_type=direct，下载链接直接取 d_url/url，不需要 d_position")
-		kill("d_join", "d_type=direct，不做多路径拼接")
-		kill("baseurl", "baseurl 只用于拼接下载链接的相对地址，d_type=direct 时用不到")
+		kill("d_position", locales.Get("store.deadDirectDPosition", nil))
+		kill("d_join", locales.Get("store.deadDirectDJoin", nil))
+		kill("baseurl", locales.Get("store.deadDirectBaseURL", nil))
 	}
 	// url 是 v_url / d_url 的回落来源：两者都单独指定了，url 就不会被读到
 	if c.VURL != "" && c.DURL != "" {
-		kill("url", "v_url 与 d_url 都已单独指定，url 不会作为回落地址被读到")
+		kill("url", locales.Get("store.deadUrlShadowed", nil))
 	}
 	// ua / headers 只在真的要发请求时用得上
 	if (vType == "direct" || c.VPosition == nil) &&
 		(dType == "direct" || c.DPosition == nil) {
-		kill("ua", "本次检查不发请求（版本号与下载链接都不需要提取）")
-		kill("headers", "本次检查不发请求（版本号与下载链接都不需要提取）")
+		kill("ua", locales.Get("store.deadNoRequest", nil))
+		kill("headers", locales.Get("store.deadNoRequest", nil))
 	}
 	return dead
 }
@@ -739,16 +741,15 @@ func validateDeadFields(name string, c PlatConfig, vType, dType string) []RuleIs
 	sort.Strings(keys)
 	issues := make([]RuleIssue, 0, len(keys))
 	for _, f := range keys {
-		issues = append(issues, RuleIssue{Level: "warn", Message: fmt.Sprintf(
-			"%s: %s 在 type=%s / v_type=%s / d_type=%s 下不会被读取（%s）",
-			name, f, typeOrNone(c.Type), typeOrNone(vType), typeOrNone(dType), dead[f])})
+		issues = append(issues, RuleIssue{Level: "warn", Message: locales.Get("store.fieldUnused", map[string]any{
+			"name": name, "field": f, "type": typeOrNone(c.Type), "vtype": typeOrNone(vType), "dtype": typeOrNone(dType), "reason": dead[f]})})
 	}
 	return issues
 }
 
 func typeOrNone(s string) string {
 	if s == "" {
-		return "无"
+		return locales.Get("store.none", nil)
 	}
 	return s
 }
@@ -773,12 +774,12 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 		case map[string]any:
 			rawPath, ok := p["path"]
 			if !ok {
-				add("缺少 path")
+				add(locales.Get("store.posMissingPath", nil))
 				return issues
 			}
 			path, ok := rawPath.([]any)
 			if !ok {
-				add("path 应为数组")
+				add(locales.Get("store.posPathArray", nil))
 				return issues
 			}
 			checkPositionRegex(path, add)
@@ -786,39 +787,39 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 				validateTake(rawTake, field, add)
 			}
 		default:
-			add("应为数组或含 path 的表")
+			add(locales.Get("store.posArrayOrTable", nil))
 		}
 	case "regex":
 		switch p := pos.(type) {
 		case string:
 			if _, err := regexp.Compile(p); err != nil {
-				add("正则无法编译：" + err.Error())
+				add(locales.Get("store.posRegexCompile", map[string]any{"detail": err}))
 			}
 		case map[string]any:
 			pat, _ := p["regex"].(string)
 			if pat == "" {
-				add("缺少 regex")
+				add(locales.Get("store.posMissingRegex", nil))
 			} else if _, err := regexp.Compile(pat); err != nil {
-				add("正则无法编译：" + err.Error())
+				add(locales.Get("store.posRegexCompile", map[string]any{"detail": err}))
 			}
 			if rawTake, ok := p["take"]; ok {
 				validateTake(rawTake, field, add)
 			}
 		default:
-			add("应为正则字符串或含 regex 的表")
+			add(locales.Get("store.posRegexOrTable", nil))
 		}
 	case "html_selector":
 		m, ok := pos.(map[string]any)
 		if !ok {
-			add("应为对象（含 selector / attr / regex）")
+			add(locales.Get("store.posObject", nil))
 			return issues
 		}
 		if sel, _ := m["selector"].(string); sel == "" {
-			add("缺少 selector")
+			add(locales.Get("store.posMissingSelector", nil))
 		}
 		if re, _ := m["regex"].(string); re != "" {
 			if _, err := regexp.Compile(re); err != nil {
-				add("regex 无法编译：" + err.Error())
+				add(locales.Get("store.posRegexCompilePrefix", map[string]any{"detail": err}))
 			}
 		}
 		if rawTake, ok := m["take"]; ok {
@@ -827,11 +828,11 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 	case "github":
 		s, ok := pos.(string)
 		if !ok {
-			add("应为匹配文件名用的正则字符串")
+			add(locales.Get("store.posFilenameRegex", nil))
 			return issues
 		}
 		if _, err := regexp.Compile(s); err != nil {
-			add("正则无法编译：" + err.Error())
+			add(locales.Get("store.posRegexCompile", map[string]any{"detail": err}))
 		}
 	}
 	return issues
@@ -840,7 +841,7 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 func validateTake(raw any, field string, add func(string)) string {
 	v, ok := raw.(string)
 	if !ok {
-		add("take 应为字符串")
+		add(locales.Get("store.posTakeString", nil))
 		return ""
 	}
 	switch v {
@@ -848,11 +849,11 @@ func validateTake(raw any, field string, add func(string)) string {
 		return v
 	case "all":
 		if field != "d_position" {
-			add(`take = "all" 仅支持 d_position`)
+			add(locales.Get("store.posTakeOnlyDPosition", nil))
 		}
 		return v
 	default:
-		add(fmt.Sprintf("take 值 %q 不合法，应当为 first、last、max、min 或 all", v))
+		add(locales.Get("store.posTakeInvalid", map[string]any{"value": fmt.Sprintf("%q", v)}))
 		return ""
 	}
 }
@@ -866,7 +867,7 @@ func checkPositionRegex(arr []any, add func(string)) {
 		case string:
 			if i := strings.Index(x, "~"); i >= 0 {
 				if _, err := regexp.Compile(x[i+1:]); err != nil {
-					add("内联正则无法编译（" + x + "）：" + err.Error())
+					add(locales.Get("store.posInlineRegex", map[string]any{"pattern": x, "detail": err}))
 				}
 			}
 		}
@@ -956,7 +957,7 @@ func ListSourceInfos(home string) ([]SourceSummary, error) {
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("walk rules: %w", err)
+		return nil, fmt.Errorf("%s: %w", locales.Get("store.walkRulesFailed", nil), err)
 	}
 	return result, nil
 }

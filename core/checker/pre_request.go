@@ -9,6 +9,8 @@ import (
 
 	"github.com/vanadiry/serein/core/httpx"
 	"github.com/vanadiry/serein/core/store"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // PreRequestResult 前置请求链的结果
@@ -31,12 +33,12 @@ func RunPreRequests(ctx context.Context, steps []store.PreRequestStep, client *h
 			url = nextURL
 		}
 		if url == "" {
-			return PreRequestResult{}, fmt.Errorf("pre_request %d: no url", i)
+			return PreRequestResult{}, fmt.Errorf("%s", locales.Get("checker.preRequestNoUrl", map[string]any{"step": i}))
 		}
 		switch step.Type {
 		case "json", "xml", "regex", "html_selector":
 		default:
-			return PreRequestResult{}, fmt.Errorf("pre_request 第 %d 步的 type %q 未知", i, step.Type)
+			return PreRequestResult{}, fmt.Errorf("%s", locales.Get("checker.preRequestUnknownType", map[string]any{"step": i, "type": step.Type}))
 		}
 
 		respBody, err := httpx.Request(ctx, client, url, step.UA, step.Headers)
@@ -50,7 +52,7 @@ func RunPreRequests(ctx context.Context, steps []store.PreRequestStep, client *h
 			return PreRequestResult{}, fmt.Errorf("pre_request %d: %w", i, err)
 		}
 		if _, ok := v.([]string); ok {
-			return PreRequestResult{}, fmt.Errorf("pre_request 第 %d 步不支持 take = \"all\"", i)
+			return PreRequestResult{}, fmt.Errorf("%s", locales.Get("checker.preRequestTakeAll", map[string]any{"step": i}))
 		}
 		nextURL = httpx.JoinURL(step.BaseURL, toString(v))
 		if step.ID != "" {

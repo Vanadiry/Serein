@@ -273,7 +273,9 @@
             '">' +
             '<button type="button" data-check-toggle-menu' +
             (hasUsable ? "" : ' data-check-menu-empty="1"') +
-            ' class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent whitespace-nowrap"><span class="check-more-label">更多<img src="/assets/svg/chevron-down.svg" alt="" draggable="false" class="check-more-chevron"></span></button>' +
+            ' class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent whitespace-nowrap"><span class="check-more-label">' +
+            window.t("index.more") +
+            '<img src="/assets/svg/chevron-down.svg" alt="" draggable="false" class="check-more-chevron"></span></button>' +
             (rendered && items.length
                 ? '<div class="check-menu ' +
                   (closing ? "check-menu-closing" : "check-menu-open") +
@@ -328,40 +330,55 @@
             actions: {
                 all: {
                     action: "all",
-                    label: "检查全部",
+                    label: window.t("check.all"),
                     enabled: totalCheckable > 0,
-                    title: "检查所有 Tracker 中所有软件的更新"
+                    title: window.t("check.allTitle")
                 },
                 tracker: {
                     action: "tracker",
-                    label: "检查当前 Tracker",
+                    label: window.t("check.current"),
                     enabled: !!cur && checkableCount(cur) > 0,
-                    title: "检查当前 Tracker 中所有软件的更新"
+                    title: window.t("check.currentTitle")
                 },
                 trackerMissing: {
                     action: "tracker-missing",
-                    label: "检查当前 Tracker 无结果项 (" + cc.missing + ")",
+                    label: window.t("check.currentMissing", {
+                        count: cc.missing
+                    }),
                     enabled: !!cur && cc.missing > 0,
-                    title: "检查当前 Tracker 中 " + cc.missing + " 个无结果项目"
+                    title: window.t("check.currentMissingTitle", {
+                        count: cc.missing
+                    })
                 },
                 trackerFailed: {
                     action: "tracker-failed",
-                    label: "检查当前 Tracker 失败项 (" + cc.failed + ")",
+                    label: window.t("check.currentFailed", {
+                        count: cc.failed
+                    }),
                     enabled: !!cur && cc.failed > 0,
-                    title: "检查当前 Tracker 中 " + cc.failed + " 个失败应用"
+                    title: window.t("check.currentFailedTitle", {
+                        count: cc.failed
+                    })
                 },
                 allMissing: {
                     action: "all-missing",
-                    label: "检查全部无结果项 (" + total.missing + ")",
+                    label: window.t("check.allMissing", {
+                        count: total.missing
+                    }),
                     enabled: total.missing > 0,
-                    title:
-                        "检查所有 Tracker 中 " + total.missing + " 个无结果项目"
+                    title: window.t("check.allMissingTitle", {
+                        count: total.missing
+                    })
                 },
                 allFailed: {
                     action: "all-failed",
-                    label: "检查全部失败项 (" + total.failed + ")",
+                    label: window.t("check.allFailed", {
+                        count: total.failed
+                    }),
                     enabled: total.failed > 0,
-                    title: "检查所有 Tracker 中 " + total.failed + " 个失败应用"
+                    title: window.t("check.allFailedTitle", {
+                        count: total.failed
+                    })
                 }
             }
         };
@@ -382,18 +399,22 @@
             parts.push(
                 checkBtnHtml(
                     "selected-all",
-                    "检查已选 Tracker（" + n + "）",
+                    window.t("check.selectedAll", { count: n }),
                     n === 0,
-                    "检查已选定 Tracker 中所有软件的更新"
+                    window.t("check.selectedAllTitle")
                 )
             );
             if (hasAnyChecked && sc.missing > 0) {
                 parts.push(
                     checkBtnHtml(
                         "selected-missing",
-                        "检查无结果的项目（" + sc.missing + "）",
+                        window.t("check.selectedMissing", {
+                            count: sc.missing
+                        }),
                         false,
-                        "检查已选定 Tracker 中 " + sc.missing + " 个无结果项目"
+                        window.t("check.selectedMissingTitle", {
+                            count: sc.missing
+                        })
                     )
                 );
             }
@@ -401,9 +422,13 @@
                 parts.push(
                     checkBtnHtml(
                         "selected-failed",
-                        "检查失败的项目（" + sc.failed + "）",
+                        window.t("check.selectedFailed", {
+                            count: sc.failed
+                        }),
                         false,
-                        "重新检查已选定 Tracker 中 " + sc.failed + " 个失败应用"
+                        window.t("check.selectedFailedTitle", {
+                            count: sc.failed
+                        })
                     )
                 );
             }
@@ -472,8 +497,8 @@
             }
             if (toggle.hasAttribute("data-check-menu-empty")) {
                 window._makeToast(
-                    "更多检查",
-                    "当前没有可检查的项目",
+                    window.t("check.moreTitle"),
+                    window.t("check.moreEmpty"),
                     "bg-warn",
                     "bg-warn/80",
                     3
@@ -513,7 +538,10 @@
             window.confirmDialog(
                 confirmMsg,
                 () => window.asyncCheck("/api/check", body, done),
-                { title: "检查更新", okText: "开始检查" }
+                {
+                    title: window.t("check.dialogTitle"),
+                    okText: window.t("check.start")
+                }
             );
         } else {
             window.asyncCheck("/api/check", body, done);
@@ -554,22 +582,19 @@
         var counts = sumCounts(ids);
         var msg;
         if (scope === "missing") {
-            msg =
-                "将检查已选定的 " +
-                ids.length +
-                " 个 Tracker 中 " +
-                counts.missing +
-                " 个无结果项目";
+            msg = window.t("check.confirmSelectedMissing", {
+                trackers: ids.length,
+                count: counts.missing
+            });
         } else if (scope === "failed") {
-            msg =
-                "将重新检查已选定的 " +
-                ids.length +
-                " 个 Tracker 中 " +
-                counts.failed +
-                " 个失败应用";
+            msg = window.t("check.confirmSelectedFailed", {
+                trackers: ids.length,
+                count: counts.failed
+            });
         } else {
-            msg =
-                "将检查已选定的 " + ids.length + " 个 Tracker 中所有软件的更新";
+            msg = window.t("check.confirmSelectedAll", {
+                trackers: ids.length
+            });
         }
         runCheck(
             { scope: scope || "trackers", tracker_ids: ids },
@@ -593,11 +618,15 @@
         var counts = countsForTracker(t);
         var msg;
         if (scope === "missing") {
-            msg = "将检查当前 Tracker 中 " + counts.missing + " 个无结果项目";
+            msg = window.t("check.confirmCurrentMissing", {
+                count: counts.missing
+            });
         } else if (scope === "failed") {
-            msg = "将重新检查当前 Tracker 中 " + counts.failed + " 个失败应用";
+            msg = window.t("check.confirmCurrentFailed", {
+                count: counts.failed
+            });
         } else {
-            msg = "将检查当前 Tracker 中所有软件的更新";
+            msg = window.t("check.confirmCurrentAll");
         }
         runCheck(
             { scope: scope || "trackers", tracker_ids: [currentTracker] },
@@ -629,7 +658,7 @@
                 }
                 afterCheckJump(null);
             },
-            "将检查所有 Tracker 中所有软件的更新"
+            window.t("check.confirmAll")
         );
     }
 
@@ -654,7 +683,7 @@
                 }
                 afterCheckJump(null);
             },
-            "将检查所有 Tracker 中 " + total.missing + " 个无结果项目"
+            window.t("check.confirmAllMissing", { count: total.missing })
         );
     }
 
@@ -674,7 +703,7 @@
                 }
                 loadTrackers();
             },
-            "将重新检查所有 Tracker 中 " + total.failed + " 个失败应用"
+            window.t("check.confirmAllFailed", { count: total.failed })
         );
     }
 
@@ -718,11 +747,11 @@
     function showNewTrackerModal() {
         var modal = window.showModal(`
       <div>
-        <div class="text-base font-bold mb-4">新建 Tracker</div>
-        <input id="new-tracker-name" class="input w-full mb-3" placeholder="Tracker 名称">
+        <div class="text-base font-bold mb-4">${window.t("index.newTracker")}</div>
+        <input id="new-tracker-name" class="input w-full mb-3" placeholder="${window.t("index.trackerNamePlaceholder")}">
         <div class="flex gap-2">
-          <button onclick="closeModal(this.closest('.fixed'))" class="flex-1 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">取消</button>
-          <button id="btn-create-tracker" class="flex-1 px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default">创建</button>
+          <button onclick="closeModal(this.closest('.fixed'))" class="flex-1 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">${window.t("common.cancel")}</button>
+          <button id="btn-create-tracker" class="flex-1 px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default">${window.t("common.create")}</button>
         </div>
       </div>`);
         var createBtn = modal.querySelector("#btn-create-tracker");
@@ -732,7 +761,7 @@
             if (!name) return;
             var label = createBtn.textContent;
             createBtn.disabled = true;
-            createBtn.textContent = "创建中…";
+            createBtn.textContent = window.t("common.creating");
             var res;
             try {
                 res = await window.apiPost("/api/tracker/new", { id: name });
@@ -778,7 +807,9 @@
         var originalLocked = !!(entry && entry.locked);
         var appName = (entry && entry.name) || appId;
         var subtitle =
-            appName === appId ? appName : appName + "（" + appId + "）";
+            appName === appId
+                ? appName
+                : window.t("index.nameWithId", { name: appName, id: appId });
         var rows = platforms
             .map(function (os) {
                 var cur = originalVersions[os] || "";
@@ -795,12 +826,14 @@
                     '" title="' +
                     window.escapeAttr(cur) +
                     '">' +
-                    window.escapeHtml(cur || "未记录") +
+                    window.escapeHtml(cur || window.t("common.notRecorded")) +
                     "</span>" +
                     '<span class="shrink-0 text-sub text-sm font-ui">→</span>' +
                     '<input class="input input-compact flex-1 min-w-0" value="' +
                     window.escapeAttr(cur) +
-                    '" placeholder="输入版本" data-os="' +
+                    '" placeholder="' +
+                    window.escapeAttr(window.t("index.versionPlaceholder")) +
+                    '" data-os="' +
                     window.escapeAttr(os) +
                     '">' +
                     "</span>" +
@@ -810,18 +843,24 @@
             .join("");
         if (!rows) {
             rows =
-                '<div class="text-xs text-sub px-2 py-1.5">没有可编辑的平台版本</div>';
+                '<div class="text-xs text-sub px-2 py-1.5">' +
+                window.escapeHtml(window.t("index.noEditablePlatforms")) +
+                "</div>";
         }
         var modal = window.showModal(
             '<div class="flex flex-col max-h-[72vh]">' +
                 '<div class="flex items-center justify-between gap-4 pl-2 pb-2 mb-2 border-b border-bord-light shrink-0">' +
                 '<div class="min-w-0">' +
-                '<div class="text-base font-bold">编辑</div>' +
+                '<div class="text-base font-bold">' +
+                window.escapeHtml(window.t("index.edit")) +
+                "</div>" +
                 '<div class="text-xs text-sub truncate mt-0.5">' +
                 window.escapeHtml(subtitle) +
                 "</div>" +
                 "</div>" +
-                '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="关闭" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
+                '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="' +
+                window.escapeAttr(window.t("common.close")) +
+                '" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
                 "</div>" +
                 '<div id="edit-platforms" class="flex flex-col gap-1 overflow-y-auto min-h-0">' +
                 rows +
@@ -833,18 +872,26 @@
                 "</span>" +
                 '<span class="flex-1 min-w-0">' +
                 '<span class="flex items-center gap-2">' +
-                '<span class="text-sm text-text">锁定版本</span>' +
+                '<span class="text-sm text-text">' +
+                window.escapeHtml(window.t("index.lockVersion")) +
+                "</span>" +
                 '<span class="ml-auto flex items-center gap-2 shrink-0">' +
                 '<span id="edit-lock-state" class="text-xs text-sub">' +
-                (originalLocked ? "已锁定" : "") +
+                (originalLocked
+                    ? window.escapeHtml(window.t("index.locked"))
+                    : "") +
                 "</span>" +
                 window.switchHtml("edit-locked", originalLocked) +
                 "</span>" +
                 "</span>" +
-                '<span class="block text-xs text-sub mt-0.5 leading-relaxed">锁定后将仅检查并展示版本变化，不再计入更新提示，也无法确认更新</span>' +
+                '<span class="block text-xs text-sub mt-0.5 leading-relaxed">' +
+                window.escapeHtml(window.t("index.lockHint")) +
+                "</span>" +
                 "</span>" +
                 "</label>" +
-                '<button id="btn-save-version" class="w-full px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">保存</button>' +
+                '<button id="btn-save-version" class="w-full px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">' +
+                window.escapeHtml(window.t("common.save")) +
+                "</button>" +
                 "</div>" +
                 "</div>"
         );
@@ -854,7 +901,7 @@
             lockedInput.addEventListener("change", function () {
                 if (lockedState) {
                     lockedState.textContent = lockedInput.checked
-                        ? "已锁定"
+                        ? window.t("index.locked")
                         : "";
                 }
                 var sw = modal.querySelector("#edit-locked + .switch");
@@ -886,7 +933,7 @@
             if (lockChanged) body.locked = locked;
             var label = saveBtn.textContent;
             saveBtn.disabled = true;
-            saveBtn.textContent = "保存中…";
+            saveBtn.textContent = window.t("common.saving");
             var res;
             try {
                 res = await window.apiPost("/api/check/edit", body);
@@ -911,7 +958,7 @@
     }
 
     onMount(function () {
-        window.renderTopbar("应用");
+        window.renderTopbar(window.t("nav.apps"));
         window.loadTrackers = loadTrackers;
         var slot = document.getElementById("index-check-actions");
         if (slot) slot.addEventListener("click", onTopbarActionsClick);
@@ -980,22 +1027,22 @@
             <div class="flex min-h-[calc(100vh-97px)] items-center">
                 <div
                     id="multi-view"
-                    class="text-sub text-sm max-w-[600px] w-full pl-2"
+                    class="text-sub text-sm max-w-[820px] w-full pl-2"
                 >
                     <h2 class="text-lg font-semibold text-text mb-3">
-                        多选模式
+                        {window.t("index.multiTitle")}
                     </h2>
                     {#if selectedTrackers.length === 0}
-                        <p class="mb-4">
-                            点击左侧 Tracker 来选中，再次点击它可取消选中。
-                        </p>
+                        <p class="mb-4">{window.t("index.multiHint")}</p>
                     {/if}
                     <div
                         id="multi-list"
-                        class="flex flex-col gap-1 max-w-[320px]"
+                        class="flex flex-col gap-1 max-w-[420px]"
                     >
                         {#if selectedTrackers.length === 0}
-                            <div class="text-sub">尚未选择任何 Tracker。</div>
+                            <div class="text-sub">
+                                {window.t("index.multiEmpty")}
+                            </div>
                         {:else}
                             <ul class="list-disc pl-5 space-y-0.5">
                                 {#each selectedTrackers as id (id)}
@@ -1026,18 +1073,18 @@
             <div class="flex min-h-[calc(100vh-97px)] items-center">
                 <div
                     id="placeholder"
-                    class="text-sub text-sm max-w-[600px] w-full pl-2"
+                    class="text-sub text-sm max-w-[820px] w-full pl-2"
                 >
                     <h2 class="text-lg font-semibold text-text mb-3">
-                        空的 Tracker
+                        {window.t("index.emptyTrackerTitle")}
                     </h2>
                     <p class="mb-2">
-                        这个 Tracker 尚未添加任何软件。前往<a
+                        {window.t("index.emptyTrackerPrefix")}<a
                             href="/rules"
                             class="text-accent hover:underline"
                         >
-                            规则页
-                        </a>搜索并添加软件。
+                            {window.t("search.rulesPage")}
+                        </a>{window.t("index.emptyTrackerSuffix")}
                     </p>
                 </div>
             </div>
@@ -1045,35 +1092,36 @@
             <div class="flex min-h-[calc(100vh-97px)] items-center">
                 <div
                     id="placeholder"
-                    class="text-sub text-sm max-w-[600px] w-full pl-2"
+                    class="text-sub text-sm max-w-[820px] w-full pl-2"
                 >
                     <h2 class="text-lg font-semibold text-text mb-3">
-                        欢迎使用 Serein
+                        {window.t("index.welcomeTitle")}
                     </h2>
-                    <p class="mb-2">
-                        在左侧栏选择一个 Tracker 来查看对应列表中追踪的软件。
-                    </p>
-                    <p class="mb-2">
-                        按 / 或顶栏“搜索”，可全局搜索应用与规则。
-                    </p>
+                    <p class="mb-2">{window.t("index.welcomeTrackerHint")}</p>
+                    <p class="mb-2">{window.t("index.welcomeSearchHint")}</p>
                     <p class="mb-8">
-                        若是你第一次启动，请前往<a
+                        {window.t("index.welcomeRulesPrefix")}<a
                             href="/rules"
                             class="text-accent hover:underline"
                         >
-                            规则页
-                        </a>，点击右上角的“拉取规则”来拉取内置的规则表。
+                            {window.t("search.rulesPage")}
+                        </a>{window.t("index.welcomeRulesSuffix")}
                     </p>
-                    <h2 class="text-lg font-semibold text-text mb-3">下载器</h2>
+                    <h2 class="text-lg font-semibold text-text mb-3">
+                        {window.t("index.downloader")}
+                    </h2>
                     <p id="downloader-info" class="mb-8 text-sub text-sm">
-                        当前使用：{#if typeof window.SEREIN_DOWNLOADER !== "undefined"}{@html window.formatArrowHtml(
+                        {window.t(
+                            "index.currentDownloader"
+                        )}{#if typeof window.SEREIN_DOWNLOADER !== "undefined"}{@html window.formatArrowHtml(
                                 window.SEREIN_DOWNLOADER
-                            )}{:else}无{/if}
+                            )}{:else}{window.t("common.none")}{/if}
                     </p>
-                    <h2 class="text-lg font-semibold text-text mb-3">关于</h2>
+                    <h2 class="text-lg font-semibold text-text mb-3">
+                        {window.t("index.about")}
+                    </h2>
                     <p class="mb-2">
-                        Serein 在{" "}
-                        <a
+                        {window.t("index.aboutPrefix")}<a
                             href="https://github.com/Vanadiry/Serein/"
                             onclick={(e) => {
                                 e.preventDefault();
@@ -1084,11 +1132,10 @@
                             class="text-accent hover:underline"
                         >
                             GitHub
-                        </a>{" "}
-                        开源。前后端分离，你可以在 GitHub 项目中查看 API 文档。
+                        </a>{window.t("index.aboutSuffix")}
                     </p>
                     <p>
-                        规则表也依赖社区贡献，内置的规则源项目：<a
+                        {window.t("index.rulesSourcePrefix")}<a
                             href="https://github.com/Vanadiry/SereinRulesList/"
                             onclick={(e) => {
                                 e.preventDefault();
@@ -1099,7 +1146,7 @@
                             class="text-accent hover:underline"
                         >
                             SereinRulesList
-                        </a>。
+                        </a>{window.t("index.rulesSourceSuffix")}
                     </p>
                 </div>
             </div>

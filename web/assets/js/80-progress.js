@@ -47,7 +47,9 @@ function showProgressModal(title, cancel, opts) {
         '<h3 id="prog-title" class="text-lg font-bold text-text mb-3">' +
         escapeHtml(title) +
         "</h3>" +
-        '<p id="prog-status" class="text-xs text-sub mb-3">准备中...</p>' +
+        '<p id="prog-status" class="text-xs text-sub mb-3">' +
+        escapeHtml(t("progress.preparing")) +
+        "</p>" +
         '<div class="w-full bg-[rgba(128,128,128,.2)] rounded-pill h-2 overflow-hidden">' +
         '<div id="prog-bar" class="bg-accent h-full rounded-pill transition-all duration-300" style="width:0%"></div>' +
         "</div>" +
@@ -58,7 +60,9 @@ function showProgressModal(title, cancel, opts) {
         "</div>" +
         '<div id="prog-active" class="grid gap-x-3 gap-y-1.5 content-start pr-3 text-left"></div>' +
         "</div>" +
-        '<button id="prog-cancel" class="mt-5 h-10 px-5 rounded-control border border-[rgba(220,38,38,.45)] bg-transparent text-[#dc2626] text-sm cursor-pointer hover:bg-[rgba(220,38,38,.1)]">终止</button>';
+        '<button id="prog-cancel" class="mt-5 h-10 px-5 rounded-control border border-[rgba(220,38,38,.45)] bg-transparent text-[#dc2626] text-sm cursor-pointer hover:bg-[rgba(220,38,38,.1)]">' +
+        escapeHtml(t("progress.terminate")) +
+        "</button>";
     overlay.appendChild(card);
     document.body.appendChild(overlay);
     lockScroll();
@@ -115,8 +119,10 @@ function showProgressModal(title, cancel, opts) {
             cancelling = true;
             var bar = card.querySelector("#prog-bar");
             bar.style.background = "var(--c-warn)";
-            card.querySelector("#prog-title").textContent =
-                title + " - 正在终止...";
+            card.querySelector("#prog-title").textContent = t(
+                "progress.terminating",
+                { title: title }
+            );
             card.querySelector("#prog-status").textContent = "";
             var activeWrap = card.querySelector("#prog-active-wrap");
             if (activeWrap) activeWrap.classList.add("hidden");
@@ -128,14 +134,13 @@ function showProgressModal(title, cancel, opts) {
             cancelTimer = setTimeout(function () {
                 cancelTimer = null;
                 var status = card.querySelector("#prog-status");
-                if (status)
-                    status.textContent = "终止请求无响应，任务可能仍在后台运行";
+                if (status) status.textContent = t("progress.cancelNoResponse");
                 var activeWrap = card.querySelector("#prog-active-wrap");
                 if (activeWrap) activeWrap.classList.add("hidden");
                 var actions = document.createElement("div");
                 actions.className = "mt-3 flex justify-center";
                 var btn = document.createElement("button");
-                btn.textContent = "关闭";
+                btn.textContent = t("progress.close");
                 btn.className =
                     "px-3 py-1 rounded-control border border-bord bg-transparent text-sub text-xs cursor-pointer hover:bg-active hover:text-text";
                 btn.onclick = close;
@@ -200,8 +205,10 @@ function showProgressModal(title, cancel, opts) {
         setProgress: function (done, total) {
             var pct = total > 0 ? Math.round((done / total) * 100) : 0;
             if (!cancelling) {
-                card.querySelector("#prog-title").textContent =
-                    title + "（" + done + "/" + total + "）";
+                card.querySelector("#prog-title").textContent = t(
+                    "progress.titleProgress",
+                    { title: title, done: done, total: total }
+                );
             }
             card.querySelector("#prog-bar").style.width = pct + "%";
         },
@@ -227,10 +234,14 @@ function showProgressModal(title, cancel, opts) {
             if (!wrap || !listEl || !count || !statusEl) return;
             statusEl.classList.add("hidden");
             wrap.classList.remove("hidden");
-            count.textContent = "正在执行 " + list.length + " 个任务";
+            count.textContent = t("progress.runningCount", {
+                count: list.length
+            });
             if (!list.length) {
                 listEl.innerHTML =
-                    '<div class="text-xs text-sub">正在收尾...</div>';
+                    '<div class="text-xs text-sub">' +
+                    escapeHtml(t("progress.finishing")) +
+                    "</div>";
                 return;
             }
             listEl.innerHTML = list
@@ -266,7 +277,10 @@ function showProgressModal(title, cancel, opts) {
         setElapsed: function (seconds) {
             if (cancelling || closed) return;
             var el = card.querySelector("#prog-elapsed");
-            if (el) el.textContent = "已用 " + formatElapsed(seconds);
+            if (el)
+                el.textContent = t("progress.elapsed", {
+                    time: formatElapsed(seconds)
+                });
         },
         close: close
     };
@@ -293,7 +307,7 @@ async function asyncCheck(apiPath, body, onDone) {
     }
     var taskId = res.task_id;
     var pm = showProgressModal(
-        "检查更新",
+        t("progress.checkTitle"),
         API + "/api/progress/cancel/" + taskId,
         { wide: true }
     );
@@ -424,7 +438,7 @@ function startSyncProgress(taskId) {
         filesTotal = 0,
         fileErrors = 0;
     var pm = showProgressModal(
-        "拉取规则",
+        t("progress.syncTitle"),
         API + "/api/progress/cancel/" + taskId
     );
     var settled = false;
@@ -438,8 +452,8 @@ function startSyncProgress(taskId) {
         evt.close();
         pm.close();
         _makeToast(
-            "错误",
-            "进度连接中断，规则拉取可能仍在后台继续",
+            t("progress.errorTitle"),
+            t("progress.syncLostBody"),
             "bg-err",
             "bg-err/80",
             0
@@ -462,8 +476,8 @@ function startSyncProgress(taskId) {
             pm.close();
             if (d.cancelled) {
                 _makeToast(
-                    "已终止",
-                    "取消拉取，规则未被替换",
+                    t("progress.cancelled"),
+                    t("progress.syncCancelledBody"),
                     "bg-warn",
                     "bg-warn/80",
                     5
@@ -483,19 +497,24 @@ function startSyncProgress(taskId) {
                 var lines = [];
                 if (updated > 0) {
                     lines.push(
-                        "已更新 " + updated + " 个源，共 " + files + " 条规则"
+                        t("progress.syncUpdated", {
+                            updated: updated,
+                            files: files
+                        })
                     );
                 }
                 if (skipped > 0) {
                     lines.push(
                         updated > 0
-                            ? "另有 " + skipped + " 个源已是最新，跳过"
-                            : "所有规则源已是最新，无需更新"
+                            ? t("progress.syncSkippedOthers", {
+                                  skipped: skipped
+                              })
+                            : t("progress.syncAllLatest")
                     );
                 }
-                if (!lines.length) lines.push("同步完成");
+                if (!lines.length) lines.push(t("progress.syncDone"));
                 _makeToast(
-                    "拉取规则",
+                    t("progress.syncTitle"),
                     lines.map(escapeHtml).join("<br>"),
                     "bg-ok",
                     "bg-ok/80",
@@ -521,16 +540,21 @@ function startSyncProgress(taskId) {
                 var resultLines = [];
                 if (updated > 0) {
                     resultLines.push(
-                        "已更新 " + updated + " 个源，共 " + files + " 条规则"
+                        t("progress.syncUpdated", {
+                            updated: updated,
+                            files: files
+                        })
                     );
                 }
                 if (skipped > 0) {
-                    resultLines.push(skipped + " 个源已是最新，跳过");
+                    resultLines.push(
+                        t("progress.syncSkipped", { skipped: skipped })
+                    );
                 }
                 if (resultLines.length) {
                     body +=
                         '<div class="check-error-section">' +
-                        heading("结果") +
+                        heading(t("progress.resultHeading")) +
                         resultLines
                             .map(function (text) {
                                 return line(escapeHtml(text));
@@ -541,16 +565,24 @@ function startSyncProgress(taskId) {
                 if (failures.length) {
                     body +=
                         '<div class="check-error-section">' +
-                        heading("失败", failures.length + " 条") +
+                        heading(
+                            t("progress.failureHeading"),
+                            t("progress.failureCount", {
+                                count: failures.length
+                            })
+                        ) +
                         failures
                             .map(function (f) {
                                 var where =
                                     escapeHtml(f.source || "") +
                                     (f.file ? "/" + escapeHtml(f.file) : "");
                                 return line(
-                                    where +
-                                        "：" +
-                                        escapeHtml(cleanSyncError(f.error))
+                                    escapeHtml(
+                                        t("progress.whereError", {
+                                            where: where,
+                                            error: cleanSyncError(f.error)
+                                        })
+                                    )
                                 );
                             })
                             .join("") +
@@ -558,13 +590,17 @@ function startSyncProgress(taskId) {
                 } else {
                     body +=
                         '<div class="check-error-section">' +
-                        heading("失败") +
-                        line(fileErrors + " 条规则下载失败") +
+                        heading(t("progress.failureHeading")) +
+                        line(
+                            t("progress.fileErrors", {
+                                count: fileErrors
+                            })
+                        ) +
                         "</div>";
                 }
                 var failCount = failures.length || fileErrors;
                 _makeToast(
-                    "拉取规则完成（" + failCount + " 条失败）",
+                    t("progress.syncDoneFailTitle", { count: failCount }),
                     body,
                     "bg-err",
                     "toast-error-body",
@@ -575,33 +611,36 @@ function startSyncProgress(taskId) {
             return;
         }
         if (d.step === "error") {
-            pm.setStatus(d.name + " 获取失败");
+            pm.setStatus(t("progress.sourceFetchFailed", { name: d.name }));
             return;
         }
         if (d.step === "list") {
-            pm.setStatus("正在拉取规则源 " + d.name);
+            pm.setStatus(t("progress.sourceFetching", { name: d.name }));
             return;
         }
         if (d.step === "skip") {
             sourcesSkipped++;
-            pm.setStatus(d.name + "，已是最新，跳过");
+            pm.setStatus(t("progress.sourceLatest", { name: d.name }));
             return;
         }
         if (d.step === "source") {
             sourcesUpdated++;
-            pm.setStatus(d.name + " 开始拉取");
+            pm.setStatus(t("progress.sourceStart", { name: d.name }));
             return;
         }
         if (d.step === "file") {
             if (d.done) pm.setProgress(d.done, d.total);
-            if (d.name.indexOf("(失败)") >= 0) {
+            if (
+                d.name.indexOf("(失败)") >= 0 ||
+                d.name.indexOf("(failed)") >= 0
+            ) {
                 fileErrors++;
             }
             pm.setStatus(d.name);
         }
         if (d.step === "write") {
             // 落盘阶段：进度条已满，只换状态文案
-            pm.setStatus(d.name || "正在写入磁盘");
+            pm.setStatus(d.name || t("progress.writingDisk"));
         }
         if (d.step === "start" && d.total) {
             pm.setProgress(0, d.total);

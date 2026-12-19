@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // JSON 解析
@@ -20,7 +22,7 @@ func parseJSON(body []byte) (any, error) {
 	d := json.NewDecoder(bytes.NewReader(body))
 	d.UseNumber()
 	if err := d.Decode(&root); err != nil {
-		return nil, fmt.Errorf("json: %w", err)
+		return nil, fmt.Errorf("%s: %w", locales.Get("checker.jsonPrefix", nil), err)
 	}
 	// 将 json.Number 转换，方便后续处理
 	root = convertNumbers(root)
@@ -78,7 +80,7 @@ func parseXML(body []byte) (any, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(body))
 	root, err := decodeXMLElement(decoder, "", 0, &xmlBudget{})
 	if err != nil {
-		return nil, fmt.Errorf("xml: %w", err)
+		return nil, fmt.Errorf("%s: %w", locales.Get("checker.xmlPrefix", nil), err)
 	}
 	return root, nil
 }
@@ -87,7 +89,7 @@ func parseXML(body []byte) (any, error) {
 // b 为整篇文档共享的配额。超限返回错误而非继续递归
 func decodeXMLElement(decoder *xml.Decoder, stopAt string, depth int, b *xmlBudget) (any, error) {
 	if depth > xmlMaxDepth {
-		return nil, fmt.Errorf("嵌套深度超过上限 %d", xmlMaxDepth)
+		return nil, fmt.Errorf("%s", locales.Get("checker.xmlDepthLimit", map[string]any{"limit": xmlMaxDepth}))
 	}
 	var children []any
 	attrs := make(map[string]any)
@@ -105,7 +107,7 @@ func decodeXMLElement(decoder *xml.Decoder, stopAt string, depth int, b *xmlBudg
 		case xml.StartElement:
 			b.nodes++
 			if b.nodes > xmlMaxNodes {
-				return nil, fmt.Errorf("元素总数超过上限 %d", xmlMaxNodes)
+				return nil, fmt.Errorf("%s", locales.Get("checker.xmlNodeLimit", map[string]any{"limit": xmlMaxNodes}))
 			}
 			// 收集属性，以 "-" 前缀存储
 			elAttrs := make(map[string]any)
@@ -212,7 +214,7 @@ func buildXMLResult(children []any, attrs map[string]any) any {
 func parseHTML(body []byte) (*goquery.Document, error) {
 	doc, err := goquery.NewDocumentFromReader(bytes.NewReader(body))
 	if err != nil {
-		return nil, fmt.Errorf("html: %w", err)
+		return nil, fmt.Errorf("%s: %w", locales.Get("checker.htmlPrefix", nil), err)
 	}
 	return doc, nil
 }
@@ -222,11 +224,11 @@ func parseHTML(body []byte) (*goquery.Document, error) {
 func matchRegex(body, pattern string) (string, error) {
 	re, err := regexp.Compile(pattern)
 	if err != nil {
-		return "", fmt.Errorf("regex: %w", err)
+		return "", fmt.Errorf("%s: %w", locales.Get("checker.regexPrefix", nil), err)
 	}
 	matches := re.FindStringSubmatch(body)
 	if len(matches) < 2 {
-		return "", fmt.Errorf("regex %q no match", pattern)
+		return "", fmt.Errorf("%s", locales.Get("checker.regexNoMatch", map[string]any{"pattern": fmt.Sprintf("%q", pattern)}))
 	}
 	return matches[1], nil
 }

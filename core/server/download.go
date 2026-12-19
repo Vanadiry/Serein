@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,7 +22,7 @@ var openBrowser = OpenBrowser
 
 func (s *Server) handleCallDownloader(w http.ResponseWriter, r *http.Request) {
 	if !isLoopback(r) {
-		writeError(w, http.StatusForbidden, "仅本机可用")
+		writeError(w, http.StatusForbidden, s.t("errors.onlyLocal", nil))
 		return
 	}
 	limitBody(w, r)
@@ -29,7 +30,7 @@ func (s *Server) handleCallDownloader(w http.ResponseWriter, r *http.Request) {
 		URL string `json:"url"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.URL == "" {
-		writeError(w, http.StatusBadRequest, "missing url")
+		writeError(w, http.StatusBadRequest, s.t("errors.missingUrl", nil))
 		return
 	}
 	u, err := parseHTTPURL(body.URL)
@@ -50,48 +51,54 @@ func (s *Server) dispatchDownload(targetURL string) (string, string) {
 		switch method {
 		case "browser":
 			openBrowser(targetURL)
-			return "ok", "已在浏览器中打开"
+			return "ok", s.t("download.openedInBrowser", nil)
 
 		case "ndm":
 			if err := sendToNDM(targetURL); err != nil {
 				log.LogfWarn("[download] ndm: %v", err)
-				failures = append(failures, "Neat Download Manager 未运行")
+				failures = append(failures, s.t("download.ndmNotRunning", nil))
 				continue
 			}
-			return "ok", "已发送到 Neat Download Manager"
+			return "ok", s.t("download.sentNdm", nil)
 
 		case "aria2":
-			if err := sendToAria2(s.config.Downloader.Aria2, targetURL); err != nil {
+			if err := s.sendToAria2(s.config.Downloader.Aria2, targetURL); err != nil {
 				log.LogfWarn("[download] aria2: %v", err)
-				failures = append(failures, "aria2 RPC 调用失败")
+				failures = append(failures, s.t("download.aria2Failed", nil))
 				continue
 			}
-			return "ok", "已发送到 aria2"
+			return "ok", s.t("download.sentAria2", nil)
 
 		case "command":
-			program, err := runDownloadCommand(s.config.Downloader.Command, targetURL)
+			program, err := s.runDownloadCommand(s.config.Downloader.Command, targetURL)
 			if err != nil {
 				log.LogfWarn("[download] command: %v", err)
 				failures = append(failures, err.Error())
 				continue
 			}
-			return "ok", "已调用 " + program
+			return "ok", s.t("download.commandInvoked", map[string]any{"program": program})
 
 		default:
 			log.LogfWarn("[download] unknown downloader %q", method)
-			failures = append(failures, fmt.Sprintf("未识别下载器 %q", method))
+			failures = append(failures, s.t("download.unknownDownloader", map[string]any{"method": method}))
 		}
 	}
 	openBrowser(targetURL)
 	if len(failures) > 0 {
-		return "ok", strings.Join(failures, "；") + "，已在浏览器中打开"
+		return "ok", s.t("download.fallback", map[string]any{
+			"failures": strings.Join(failures, s.t("common.failureSeparator", nil)),
+		})
 	}
-	return "ok", "已在浏览器中打开"
+	return "ok", s.t("download.openedInBrowser", nil)
 }
 
 func runDownloadCommand(cfg store.CommandDownloadConfig, targetURL string) (string, error) {
+	return (&Server{}).runDownloadCommand(cfg, targetURL)
+}
+
+func (s *Server) runDownloadCommand(cfg store.CommandDownloadConfig, targetURL string) (string, error) {
 	if len(cfg.Args) == 0 {
-		return "", fmt.Errorf("下载器命令为空")
+		return "", errors.New(s.t("download.commandEmpty", nil))
 	}
 	args := append([]string(nil), cfg.Args...)
 	for i := range args {
@@ -99,20 +106,24 @@ func runDownloadCommand(cfg store.CommandDownloadConfig, targetURL string) (stri
 	}
 	program := args[0]
 	if _, err := exec.LookPath(program); err != nil {
-		return "", fmt.Errorf("%s 未找到", program)
+		return "", errors.New(s.t("download.programNotFound", map[string]any{"program": program}))
 	}
 	if err := startDetached(exec.Command(program, args[1:]...)); err != nil {
 		log.LogfWarn("[download] 启动 %s 失败: %v", program, err)
-		return "", fmt.Errorf("无法启动 %s", program)
+		return "", errors.New(s.t("download.programStartFailed", map[string]any{"program": program}))
 	}
 	return program, nil
 }
 
 func sendToAria2(cfg store.Aria2DownloadConfig, targetURL string) error {
+	return (&Server{}).sendToAria2(cfg, targetURL)
+}
+
+func (s *Server) sendToAria2(cfg store.Aria2DownloadConfig, targetURL string) error {
 	endpoint := cfg.EffectiveEndpoint()
 	parsed, err := url.Parse(endpoint)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return fmt.Errorf("downloader.aria2.endpoint 不合法")
+		return errors.New(s.t("download.aria2EndpointInvalid", nil))
 	}
 	payload := map[string]any{
 		"jsonrpc": "2.0",
@@ -127,13 +138,13 @@ func sendToAria2(cfg store.Aria2DownloadConfig, targetURL string) error {
 	client := &http.Client{Timeout: 2 * time.Second}
 	resp, err := client.Post(endpoint, "application/json", bytes.NewReader(data))
 	if err != nil {
-		return fmt.Errorf("连接失败: %w", err)
+		return fmt.Errorf("%s: %w", s.t("download.aria2ConnectPrefix", nil), err)
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	if err != nil {
-		return fmt.Errorf("读取响应失败: %w", err)
+		return fmt.Errorf("%s: %w", s.t("download.aria2ReadPrefix", nil), err)
 	}
 	var result struct {
 		Result string `json:"result"`
@@ -145,16 +156,16 @@ func sendToAria2(cfg store.Aria2DownloadConfig, targetURL string) error {
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			return fmt.Errorf("HTTP %d", resp.StatusCode)
 		}
-		return fmt.Errorf("响应不合法")
+		return errors.New(s.t("download.aria2InvalidResponse", nil))
 	}
 	if result.Error != nil {
-		return fmt.Errorf("RPC 错误：%s", result.Error.Message)
+		return errors.New(s.t("download.aria2RpcError", map[string]any{"detail": result.Error.Message}))
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	if strings.TrimSpace(result.Result) == "" {
-		return fmt.Errorf("响应缺少 result")
+		return errors.New(s.t("download.aria2MissingResult", nil))
 	}
 	return nil
 }

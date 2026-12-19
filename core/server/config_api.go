@@ -16,8 +16,12 @@ var (
 )
 
 func formatSourceURL(url string) string {
+	return (&Server{}).formatSourceURL(url)
+}
+
+func (s *Server) formatSourceURL(url string) string {
 	if strings.Contains(url, "Vanadiry/SereinRulesList") {
-		return "Serein 官方源"
+		return s.t("config.sourceOfficial", nil)
 	}
 	if m := reGitHubURL.FindStringSubmatch(url); m != nil {
 		return m[1] + " (GitHub)"
@@ -40,55 +44,58 @@ func formatCommandArgs(args []string) string {
 	return strings.Join(parts, " ")
 }
 
-func buildConfigKV(cfg store.Config) map[string]string {
+func (s *Server) buildConfigKV(cfg store.Config) map[string]string {
+	configured := s.t("config.configured", nil)
+	notConfigured := s.t("config.notConfigured", nil)
+	unconfigured := s.t("config.unconfigured", nil)
 	kv := map[string]string{
-		"监听地址": fmt.Sprintf("%s:%d", cfg.Serein.Host, cfg.Serein.Port),
-		"下载器":  formatDownloaderChain(cfg.Downloader),
-		"拉取并发": fmt.Sprintf("%d", cfg.Serein.FetchConcurrency),
-		"默认平台": strings.Join(cfg.Serein.Platforms, ", "),
+		"listen_address":    fmt.Sprintf("%s:%d", cfg.Serein.Host, cfg.Serein.Port),
+		"downloader":        s.formatDownloaderChain(cfg.Downloader),
+		"fetch_concurrency": fmt.Sprintf("%d", cfg.Serein.FetchConcurrency),
+		"default_platforms": strings.Join(cfg.Serein.Platforms, ", "),
 	}
 	if downloaderUses(cfg.Downloader, "aria2") {
-		kv["aria2 端点"] = cfg.Downloader.Aria2.EffectiveEndpoint()
+		kv["aria2_endpoint"] = cfg.Downloader.Aria2.EffectiveEndpoint()
 		if strings.TrimSpace(cfg.Downloader.Aria2.Secret) != "" {
-			kv["aria2 密钥"] = "已设置"
+			kv["aria2_secret"] = configured
 		} else {
-			kv["aria2 密钥"] = "未设置"
+			kv["aria2_secret"] = notConfigured
 		}
 	}
 	if downloaderUses(cfg.Downloader, "command") {
-		kv["命令参数"] = formatCommandArgs(cfg.Downloader.Command.Args)
+		kv["command_args"] = formatCommandArgs(cfg.Downloader.Command.Args)
 	}
 
 	if len(cfg.Sources.Rules) > 0 {
 		var labels []string
 		for _, url := range cfg.Sources.Rules {
-			labels = append(labels, formatSourceURL(url))
+			labels = append(labels, s.formatSourceURL(url))
 		}
-		kv["规则源"] = strings.Join(labels, "\n")
+		kv["rule_sources"] = strings.Join(labels, "\n")
 	} else {
-		kv["规则源"] = "未配置"
+		kv["rule_sources"] = unconfigured
 	}
 
 	if len(cfg.Sources.Profiles) > 0 {
 		var labels []string
 		for _, url := range cfg.Sources.Profiles {
-			labels = append(labels, formatSourceURL(url))
+			labels = append(labels, s.formatSourceURL(url))
 		}
-		kv["动态配置"] = strings.Join(labels, "\n")
+		kv["profile_sources"] = strings.Join(labels, "\n")
 	} else {
-		kv["动态配置"] = "未配置"
+		kv["profile_sources"] = unconfigured
 	}
 
 	if cfg.Proxy.Host != "" && cfg.Proxy.Port > 0 {
-		kv["代理"] = fmt.Sprintf("%s:%d", cfg.Proxy.Host, cfg.Proxy.Port)
+		kv["proxy"] = fmt.Sprintf("%s:%d", cfg.Proxy.Host, cfg.Proxy.Port)
 	} else {
-		kv["代理"] = "未配置"
+		kv["proxy"] = unconfigured
 	}
 	return kv
 }
 
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
-	kv := buildConfigKV(s.config)
+	kv := s.buildConfigKV(s.config)
 
 	profileData := map[string]any{}
 	if p, ok := s.getProfile(); ok {

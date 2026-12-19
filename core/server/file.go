@@ -72,11 +72,11 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 	rawURL := q.Get("url")
 	name := q.Get("name")
 	if rawURL == "" {
-		writeError(w, http.StatusBadRequest, "missing url")
+		writeError(w, http.StatusBadRequest, s.t("errors.missingUrl", nil))
 		return
 	}
 	if !s.verifyProxy(rawURL, name, q.Get("exp"), q.Get("sig")) {
-		writeError(w, http.StatusForbidden, "invalid or expired signature")
+		writeError(w, http.StatusForbidden, s.t("errors.invalidSignature", nil))
 		return
 	}
 	rawURL, err := parseHTTPURL(rawURL)
@@ -85,13 +85,13 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := httpx.BlockPrivate(rawURL); err != nil {
-		writeError(w, http.StatusForbidden, "url not allowed")
+		writeError(w, http.StatusForbidden, s.t("errors.urlNotAllowed", nil))
 		return
 	}
 
 	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, rawURL, nil)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "bad request")
+		writeError(w, http.StatusBadRequest, s.t("errors.badRequest", nil))
 		return
 	}
 	// 显式 identity：避免 Go 自动解压破坏 Content-Length / Content-Range
@@ -109,12 +109,12 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 			return // 客户端已断开
 		}
 		log.LogfWarn("[file] fetch %s: %v", rawURL, err)
-		writeError(w, http.StatusBadGateway, "failed to fetch upstream")
+		writeError(w, http.StatusBadGateway, s.t("errors.fetchUpstreamFailed", nil))
 		return
 	}
 	defer resp.Body.Close()
 
-	if !writeUpstream(w, resp, name, rawURL) {
+	if !s.writeUpstream(w, resp, name, rawURL) {
 		return
 	}
 	if _, err := io.Copy(w, resp.Body); err != nil && r.Context().Err() == nil {
@@ -125,6 +125,10 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 // writeUpstream 写上游响应的状态与响应头，成功返回 true 由调用方继续转发响应体
 // 返回 false 表示已自行应答，调用方不要再写任何东西
 func writeUpstream(w http.ResponseWriter, resp *http.Response, name, rawURL string) bool {
+	return (&Server{}).writeUpstream(w, resp, name, rawURL)
+}
+
+func (s *Server) writeUpstream(w http.ResponseWriter, resp *http.Response, name, rawURL string) bool {
 	// 上游 4xx/5xx 的响应体是错误页面（HTML 错误页、JSON 报错）而非 VSIX
 	// 原样透传的话浏览器会照着 Content-Disposition 把它存下来，用户得到一个
 	// 几百字节的损坏 .vsix，装的时候才报错，还以为是扩展本身有问题
@@ -133,14 +137,17 @@ func writeUpstream(w http.ResponseWriter, resp *http.Response, name, rawURL stri
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		log.LogfWarn("[file] 上游返回 %d: %s", resp.StatusCode, rawURL)
 		writeError(w, proxyErrorStatus(resp.StatusCode),
-			fmt.Sprintf("文件未能下载，因为上游返回 %d", resp.StatusCode))
+			s.t("errors.fileDownloadFailed", map[string]any{"status": resp.StatusCode}))
 		// 拿这个 URL 的要么是浏览器标签页、要么是下载器（浏览器扩展拦截），两者都不经过前端的 api()
 		// Serein 窗口只能靠事件总线知道出事了，少了这条用户点了下载之后界面毫无反应
 		label := sanitizeFilename(name)
 		if label == "" {
 			label = rawURL
 		}
-		events.Emit("error", "[下载]", fmt.Sprintf("%s 下载失败：上游返回 %d", label, resp.StatusCode))
+		events.Emit("error", s.t("events.contextDownload", nil), s.t("errors.downloadEventFailed", map[string]any{
+			"label":  label,
+			"status": resp.StatusCode,
+		}))
 		return false
 	}
 

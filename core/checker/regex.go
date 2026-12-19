@@ -4,6 +4,8 @@ package checker
 import (
 	"fmt"
 	"regexp"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 func extractRegexValue(body []byte, pos any) (any, error) {
@@ -15,19 +17,19 @@ func extractRegexValue(body []byte, pos any) (any, error) {
 		pattern, _ = p["regex"].(string)
 		take, _ = p["take"].(string)
 		if pattern == "" {
-			return nil, fmt.Errorf("regex 的 position 缺少 regex")
+			return nil, fmt.Errorf("%s", locales.Get("checker.regexMissing", nil))
 		}
 	default:
-		return nil, fmt.Errorf("regex 的 position 值为 %T，不合法，应当为字符串或含 regex 的表", pos)
+		return nil, fmt.Errorf("%s", locales.Get("checker.regexPositionInvalid", map[string]any{"type": fmt.Sprintf("%T", pos)}))
 	}
 
 	re, err := regexp.Compile(pattern)
 	if err != nil {
-		return nil, fmt.Errorf("regex: %w", err)
+		return nil, fmt.Errorf("%s: %w", locales.Get("checker.regexPrefix", nil), err)
 	}
 	matches := re.FindAllStringSubmatch(string(body), -1)
 	if len(matches) == 0 || len(matches[0]) < 2 {
-		return nil, fmt.Errorf("regex %q no match", pattern)
+		return nil, fmt.Errorf("%s", locales.Get("checker.regexNoMatch", map[string]any{"pattern": fmt.Sprintf("%q", pattern)}))
 	}
 	values := make([]string, len(matches))
 	for i, m := range matches {

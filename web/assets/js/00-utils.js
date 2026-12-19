@@ -118,9 +118,10 @@ function openUrl(url) {
     var abs = absoluteUrl(url);
     if (!isAllowedUrl(abs)) {
         _makeToast(
-            "无法打开",
-            "已阻止非 http/https 协议的链接：" +
-                escapeHtml(String(url).slice(0, 120)),
+            t("errors.openBlockedTitle"),
+            t("errors.openBlockedScheme", {
+                url: escapeHtml(String(url).slice(0, 120))
+            }),
             "bg-warn",
             "bg-warn/80",
             5

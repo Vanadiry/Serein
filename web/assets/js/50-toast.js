@@ -6,9 +6,9 @@ var _toastVisRaf = 0;
 
 // 各 level 的配色与默认标题
 var TOAST_STYLE = {
-    ok: { head: "bg-ok", body: "bg-ok/80", title: "成功" },
-    warn: { head: "bg-warn", body: "bg-warn/80", title: "警告" },
-    err: { head: "bg-err", body: "bg-err/80", title: "错误" }
+    ok: { head: "bg-ok", body: "bg-ok/80", titleKey: "common.success" },
+    warn: { head: "bg-warn", body: "bg-warn/80", titleKey: "common.warning" },
+    err: { head: "bg-err", body: "bg-err/80", titleKey: "common.error" }
 };
 // 各 level 的默认消失时间（秒）。0 = 常驻。
 // 需要非默认行为时在调用点显式传第三个参数，不在此处按 context 分支。
@@ -204,7 +204,9 @@ function _makeToast(title, body, titleBg, bodyBg, autoCloseSec) {
     el.style.opacity = "0";
     el.style.transform = "translateY(8px)";
     el.innerHTML =
-        '<div><span class="truncate min-w-0 flex-1"></span><button type="button" data-toast-close aria-label="关闭" class="cursor-pointer text-white opacity-60 hover:opacity-100 text-base leading-none border-0 bg-transparent p-0 shrink-0 w-6 h-6 -my-1 flex items-center justify-center">✕</button><div class="toast-bar" aria-hidden="true"><div class="toast-bar-fill"></div></div></div>' +
+        '<div><span class="truncate min-w-0 flex-1"></span><button type="button" data-toast-close aria-label="' +
+        t("common.close") +
+        '" class="cursor-pointer text-white opacity-60 hover:opacity-100 text-base leading-none border-0 bg-transparent p-0 shrink-0 w-6 h-6 -my-1 flex items-center justify-center">✕</button><div class="toast-bar" aria-hidden="true"><div class="toast-bar-fill"></div></div></div>' +
         "<div></div>";
     updateToastEl(el, title, body, titleBg, bodyBg);
     var bar = el.querySelector(".toast-bar");
@@ -409,7 +411,7 @@ function _makeToast(title, body, titleBg, bodyBg, autoCloseSec) {
             var style = TOAST_STYLE[level] || TOAST_STYLE.ok;
             var secs =
                 ttl === undefined || ttl === null ? TOAST_TTL[level] : ttl;
-            var tt = title || style.title;
+            var tt = title || t(style.titleKey);
             if (closed) {
                 _makeToast(tt, body, style.head, style.body, secs);
                 return;
@@ -440,7 +442,7 @@ function _makeToast(title, body, titleBg, bodyBg, autoCloseSec) {
 
 function showLoading(title, body) {
     return _makeToast(
-        title || "加载中",
+        title || t("common.loading"),
         body || "",
         "bg-warn",
         "bg-warn/80",

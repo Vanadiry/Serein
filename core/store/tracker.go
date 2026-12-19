@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // DefaultTrackerID 默认 Tracker 的文件名（不含 .toml）
@@ -58,7 +60,7 @@ func decodeTrackerFile(path string) (trackerMeta, []TrackerEntry, error) {
 			} `toml:"tracker"`
 		}
 		if err := decodeTOML(path, &v); err != nil {
-			return meta, nil, fmt.Errorf("%s：VSIX Tracker 需使用 [tracker] app_id = [...] 格式", filepath.Base(path))
+			return meta, nil, fmt.Errorf("%s", locales.Get("store.trackerVsixFormat", map[string]any{"file": filepath.Base(path)}))
 		}
 		entries := make([]TrackerEntry, 0, len(v.Tracker.AppID))
 		for _, id := range v.Tracker.AppID {
@@ -86,7 +88,7 @@ func LoadAllTrackerInfo(home string) ([]TrackerInfo, error) {
 		if os.IsNotExist(err) {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("read tracker dir: %w", err)
+		return nil, fmt.Errorf("%s: %w", locales.Get("store.readTrackerDirFailed", nil), err)
 	}
 
 	var list []TrackerInfo
@@ -172,7 +174,7 @@ func trackerPath(home, name string) (string, error) {
 	p := filepath.Join(dir, name+".toml")
 	rel, err := filepath.Rel(dir, p)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("tracker 名称 %q 不合法", name)
+		return "", fmt.Errorf("%s", locales.Get("store.invalidTrackerName", map[string]any{"name": fmt.Sprintf("%q", name)}))
 	}
 	return p, nil
 }
@@ -223,7 +225,7 @@ func AddToTracker(home, name string, entry TrackerEntry) error {
 	var tf trackerFile
 	if _, err := os.Stat(path); err == nil {
 		if decErr := decodeTOML(path, &tf); decErr != nil {
-			return fmt.Errorf("解析 tracker 文件失败 %s: %w", path, decErr)
+			return fmt.Errorf("%s: %w", locales.Get("store.trackerParsePrefix", map[string]any{"path": path}), decErr)
 		}
 	} else {
 		// 新文件：套用默认模板（含 display_name 等），避免生成裸文件

@@ -59,7 +59,7 @@ func (s *Server) handleRulesCheck(w http.ResponseWriter, r *http.Request) {
 
 	if body.Dev {
 		if len(s.config.Sources.SourceDev) == 0 {
-			writeError(w, http.StatusBadRequest, "未配置 source_dev")
+			writeError(w, http.StatusBadRequest, s.t("errors.sourceDevNotConfigured", nil))
 			return
 		}
 		issues := []store.RuleIssue{}

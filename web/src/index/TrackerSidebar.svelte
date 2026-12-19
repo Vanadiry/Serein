@@ -36,9 +36,9 @@
                 class="text-xs cursor-pointer border rounded-chip bg-transparent px-2 py-0.5 transition-colors {multiSelect
                     ? 'text-accent font-semibold border-accent'
                     : 'text-sub hover:text-text border-bord'}"
-                title="多选 Tracker"
+                title={window.t("sidebar.multiTitle")}
             >
-                多选
+                {window.t("sidebar.multi")}
             </button>
         </div>
         <div class="flex-1 min-h-0 overflow-y-auto scrollbar-hidden pb-6">
@@ -86,7 +86,7 @@
                 onclick={onNewTracker}
                 class="mt-3 w-full text-center text-xs text-sub hover:text-text border border-dashed border-bord-strong rounded-control py-1.5 cursor-pointer hover:border-accent transition-colors"
             >
-                新建 Tracker
+                {window.t("index.newTracker")}
             </button>
         </div>
     </div>

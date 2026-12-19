@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 
 	"github.com/vanadiry/serein/core/log"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // 目录与配置文件的权限，config.toml 里有 GitHub token，只需保证仅当前用户可读
@@ -26,11 +28,11 @@ func Init(home string) error {
 	}
 	for _, d := range dirs {
 		if err := os.MkdirAll(d, dirPerm); err != nil {
-			return fmt.Errorf("mkdir %s: %w", d, err)
+			return fmt.Errorf("%s: %w", locales.Get("store.mkdirFailed", map[string]any{"path": d}), err)
 		}
 		// 目录已存在时 MkdirAll 不会改权限，补一次
 		if err := os.Chmod(d, dirPerm); err != nil {
-			return fmt.Errorf("chmod %s: %w", d, err)
+			return fmt.Errorf("%s: %w", locales.Get("store.chmodFailed", map[string]any{"path": d}), err)
 		}
 	}
 
