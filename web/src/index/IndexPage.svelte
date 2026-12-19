@@ -412,9 +412,14 @@
                 "</div>" +
                 '<div class="pt-3 shrink-0 flex flex-col gap-3">' +
                 '<label class="flex items-start gap-2 px-2 py-1.5 rounded-control cursor-pointer hover:bg-active transition-colors">' +
-                '<input id="edit-locked" type="checkbox" class="rule-cb accent-accent shrink-0 mt-0.5"' +
+                '<input id="edit-locked" type="checkbox" class="sr-only"' +
                 (originalLocked ? " checked" : "") +
                 ">" +
+                '<span class="icon-bg inline-flex shrink-0">' +
+                '<img id="edit-lock-icon" src="/assets/svg/' +
+                (originalLocked ? "lock" : "lock-open") +
+                '.svg" class="w-4 h-4 inline-block" alt="锁定版本" draggable="false">' +
+                "</span>" +
                 '<span class="min-w-0">' +
                 '<span class="block text-sm text-text">锁定版本</span>' +
                 '<span class="block text-xs text-sub mt-0.5 leading-relaxed">锁定后仍会检查更新并显示下载链接，但禁止确认更新</span>' +
@@ -431,6 +436,15 @@
                 firstInput.select();
             }
         });
+        var lockedInput = modal.querySelector("#edit-locked");
+        var lockedIcon = modal.querySelector("#edit-lock-icon");
+        if (lockedInput && lockedIcon) {
+            lockedInput.addEventListener("change", function () {
+                lockedIcon.src = lockedInput.checked
+                    ? "/assets/svg/lock.svg"
+                    : "/assets/svg/lock-open.svg";
+            });
+        }
         var saveBtn = modal.querySelector("#btn-save-version");
         saveBtn.onclick = async function () {
             if (saveBtn.disabled) return;

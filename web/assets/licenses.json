@@ -14,7 +14,7 @@
             "license": "Apache-2.0",
             "source": "https://github.com/Templarian/MaterialDesign",
             "licenseText": ["Pictogrammers-Free-License", "Apache-2.0"],
-            "subline": "使用图标：android、apple、extra、firmware、font、ios、key、link、lock、plugin、release、windows、yes（经过修改）"
+            "subline": "使用图标：android、apple、extra、firmware、font、ios、key、link、lock、lock-open、plugin、release、windows、yes（经过修改）"
         },
         {
             "name": "Carbon",
