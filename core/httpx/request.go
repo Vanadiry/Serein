@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // defaultUA 程序默认 User-Agent
@@ -83,7 +85,7 @@ func Request(ctx context.Context, client *http.Client, rawURL, ua string, header
 		return nil, err
 	}
 	if len(body) > maxRespBytes {
-		return nil, fmt.Errorf("response exceeds limit of %d bytes", maxRespBytes)
+		return nil, fmt.Errorf("%s", locales.Get("httpx.responseTooLarge", map[string]any{"limit": maxRespBytes}))
 	}
 
 	cacheMu.Lock()

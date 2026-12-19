@@ -6,12 +6,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // ValidateDevDir 校验本地开发目录下的 _source.json 与 profile.json
 func ValidateDevDir(dir string, ruleValues map[string]map[string]string) ([]RuleIssue, error) {
 	if l := strings.ToLower(dir); strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://") {
-		return nil, fmt.Errorf("source_dev 只支持本地目录，不支持远端地址：%s", dir)
+		return nil, fmt.Errorf("%s", locales.Get("store.sourceDevRemoteUnsupported", map[string]any{"path": dir}))
 	}
 	root, err := expandHome(dir)
 	if err != nil {
@@ -19,10 +21,10 @@ func ValidateDevDir(dir string, ruleValues map[string]map[string]string) ([]Rule
 	}
 	fi, err := os.Stat(root)
 	if err != nil {
-		return nil, fmt.Errorf("读取 %s 失败：%w", dir, err)
+		return nil, fmt.Errorf("%s: %w", locales.Get("store.readFailedPrefix", map[string]any{"path": dir}), err)
 	}
 	if !fi.IsDir() {
-		return nil, fmt.Errorf("%s 不是目录", dir)
+		return nil, fmt.Errorf("%s", locales.Get("store.notDirectory", map[string]any{"path": dir}))
 	}
 	issues := []RuleIssue{}
 	found := false
@@ -50,7 +52,7 @@ func ValidateDevDir(dir string, ruleValues map[string]map[string]string) ([]Rule
 		}
 	}
 	if !found {
-		return nil, fmt.Errorf("%s 下未找到 %s 或 profile.json", dir, sourceFileName)
+		return nil, fmt.Errorf("%s", locales.Get("store.sourceProfileMissing", map[string]any{"dir": dir, "file": sourceFileName}))
 	}
 	return issues, nil
 }
@@ -71,7 +73,7 @@ func ValidateDevSource(path string, ruleValues map[string]map[string]string) ([]
 	// 只支持本地路径。远端 dev 源不会工作：规则子源地址用 filepath.Join 拼接
 	// 会把 "http://" 压成 "http:/"，请求发不出去。远端地址在这里直接拒绝，避免事后出现难懂的报错
 	if l := strings.ToLower(path); strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://") {
-		return nil, fmt.Errorf("只支持本地路径，不支持远端地址：%s", path)
+		return nil, fmt.Errorf("%s", locales.Get("store.sourceDevLocalOnly", map[string]any{"path": path}))
 	}
 	p, err := expandHome(path)
 	if err != nil {
@@ -79,7 +81,7 @@ func ValidateDevSource(path string, ruleValues map[string]map[string]string) ([]
 	}
 	info, err := loadSourceJSONFile(p)
 	if err != nil {
-		return nil, fmt.Errorf("读取 %s 失败：%w", path, err)
+		return nil, fmt.Errorf("%s: %w", locales.Get("store.readFailedPrefix", map[string]any{"path": path}), err)
 	}
 	var issues []RuleIssue
 	validateSourceDir(filepath.Dir(p), "", info, ruleValues, &issues)
@@ -135,12 +137,12 @@ func validateSourceDir(dir, display string, s *SourceInfo, ruleValues map[string
 			}
 			full := filepath.Join(dir, filepath.FromSlash(f))
 			if !fileExists(full) {
-				*issues = append(*issues, RuleIssue{Level: "error", Message: filepath.ToSlash(filepath.Join(display, rel)) + ": 文件不存在"})
+				*issues = append(*issues, RuleIssue{Level: "error", Message: filepath.ToSlash(filepath.Join(display, rel)) + ": " + locales.Get("store.fileNotFound", nil)})
 				continue
 			}
 			sub, err := loadSourceJSONFile(full)
 			if err != nil {
-				*issues = append(*issues, RuleIssue{Level: "error", Message: filepath.ToSlash(filepath.Join(display, rel)) + ": 解析失败 " + err.Error()})
+				*issues = append(*issues, RuleIssue{Level: "error", Message: filepath.ToSlash(filepath.Join(display, rel)) + ": " + locales.Get("store.parseFailed", map[string]any{"detail": err})})
 				continue
 			}
 			validateSourceDir(filepath.Dir(full), child, sub, ruleValues, issues)
@@ -155,12 +157,12 @@ func validateSourceDir(dir, display string, s *SourceInfo, ruleValues map[string
 		mp := filepath.ToSlash(filepath.Join(display, f))
 		full := filepath.Join(dir, f)
 		if !fileExists(full) {
-			*issues = append(*issues, RuleIssue{Level: "error", Message: mp + ": 文件不存在"})
+			*issues = append(*issues, RuleIssue{Level: "error", Message: mp + ": " + locales.Get("store.fileNotFound", nil)})
 			continue
 		}
 		_, is, err := ParseRuleFile(full, ruleValues)
 		if err != nil {
-			*issues = append(*issues, RuleIssue{Level: "error", Message: mp + ": 解析失败 " + err.Error()})
+			*issues = append(*issues, RuleIssue{Level: "error", Message: mp + ": " + locales.Get("store.parseFailed", map[string]any{"detail": err})})
 			continue
 		}
 		for _, x := range is {
@@ -178,7 +180,7 @@ func validateSourceDir(dir, display string, s *SourceInfo, ruleValues map[string
 			continue
 		}
 		if !listed[e.Name()] {
-			*issues = append(*issues, RuleIssue{Level: "warn", Message: filepath.ToSlash(filepath.Join(display, e.Name())) + ": 未在该规则源中列出"})
+			*issues = append(*issues, RuleIssue{Level: "warn", Message: filepath.ToSlash(filepath.Join(display, e.Name())) + ": " + locales.Get("store.notListedInSource", nil)})
 		}
 	}
 }

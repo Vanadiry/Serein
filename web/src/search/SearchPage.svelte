@@ -75,11 +75,13 @@
             .forEach(function (os) {
                 parts.push(os + " " + cv[os]);
             });
-        return parts.length ? parts.join(" · ") : "未记录版本";
+        return parts.length
+            ? parts.join(" · ")
+            : window.t("common.notRecorded");
     }
 
     onMount(function () {
-        window.renderTopbar("搜索");
+        window.renderTopbar(window.t("nav.search"));
         var q = new URLSearchParams(location.search).get("q");
         if (q) {
             query = q;
@@ -108,7 +110,7 @@
             value={query}
             oninput={onInput}
             onkeydown={onKeydown}
-            placeholder="搜索应用或规则..."
+            placeholder={window.t("search.placeholder")}
             class="flex-1 px-4 py-3 bg-transparent text-base outline-none border-0 min-w-0"
         />
     </div>
@@ -117,21 +119,27 @@
 <div id="results" class="mt-6">
     {#if !active}
         <div class="text-sub text-sm text-center py-16">
-            <h2 class="text-lg font-semibold text-text mb-3">搜索应用与规则</h2>
-            <p class="mb-2">输入关键词搜索，在任意页面按 / 可唤起搜索框</p>
+            <h2 class="text-lg font-semibold text-text mb-3">
+                {window.t("search.title")}
+            </h2>
+            <p class="mb-2">{window.t("search.hint")}</p>
         </div>
     {:else if loading}
-        <div class="text-center py-10 text-sub">搜索中...</div>
+        <div class="text-center py-10 text-sub">
+            {window.t("search.searching")}
+        </div>
     {:else if searched && apps.length === 0 && rules.length === 0}
         <div class="text-sub text-sm text-center py-16">
-            <h2 class="text-lg font-semibold text-text mb-3">未找到结果</h2>
+            <h2 class="text-lg font-semibold text-text mb-3">
+                {window.t("search.emptyTitle")}
+            </h2>
             <p class="mb-2">
-                试试其他关键词，或前往<a
+                {window.t("search.emptyTry")}<a
                     href="/rules"
                     class="text-accent hover:underline"
                 >
-                    规则页
-                </a>拉取规则。
+                    {window.t("search.rulesPage")}
+                </a>{window.t("search.emptySuffix")}
             </p>
         </div>
     {:else}
@@ -140,7 +148,9 @@
                 <div class="flex items-center gap-2 mb-3">
                     <span class="w-[3px] h-[18px] bg-accent rounded-chip"
                     ></span>
-                    <span class="font-bold text-sm">应用</span>
+                    <span class="font-bold text-sm">
+                        {window.t("search.apps")}
+                    </span>
                     <span class="text-xs text-sub">({apps.length})</span>
                 </div>
                 <div class="flex flex-col gap-1">
@@ -177,7 +187,9 @@
                 <div class="flex items-center gap-2 mb-3">
                     <span class="w-[3px] h-[18px] bg-accent rounded-chip"
                     ></span>
-                    <span class="font-bold text-sm">规则</span>
+                    <span class="font-bold text-sm">
+                        {window.t("search.rules")}
+                    </span>
                     <span class="text-xs text-sub">({rules.length})</span>
                 </div>
                 <div class="flex flex-col gap-1">
@@ -194,7 +206,8 @@
                                     {it.name || it.app_id}
                                 </div>
                                 <div class="text-xs text-sub truncate mt-0.5">
-                                    {it.description || "无简介"}
+                                    {it.description ||
+                                        window.t("search.noDescription")}
                                 </div>
                             </div>
                             {#if it.source_name}

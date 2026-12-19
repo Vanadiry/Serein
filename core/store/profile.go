@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/vanadiry/serein/core/log"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 const DefaultProfileID = "official"
@@ -19,10 +21,10 @@ var profileIDRe = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 
 func profileIDProblem(id string) string {
 	if id == "" {
-		return "缺少 profile_id"
+		return locales.Get("store.profileMissingId", nil)
 	}
 	if !profileIDRe.MatchString(id) {
-		return "profile_id 不合法"
+		return locales.Get("store.profileInvalidId", nil)
 	}
 	return ""
 }
@@ -59,7 +61,7 @@ func loadProfileFile(path string) (ProfileSource, error) {
 	}
 	var p ProfileSource
 	if err := json.Unmarshal(data, &p); err != nil {
-		return ProfileSource{}, fmt.Errorf("解析 profile.json: %w", err)
+		return ProfileSource{}, fmt.Errorf("%s: %w", locales.Get("store.profileParsePrefix", nil), err)
 	}
 	return p, nil
 }
@@ -86,7 +88,7 @@ func LoadProfile(home string) (Profile, error) {
 		valid++
 	}
 	if valid == 0 {
-		return Profile{}, fmt.Errorf("未找到可用 profile")
+		return Profile{}, fmt.Errorf("%s", locales.Get("store.profileNoneFound", nil))
 	}
 	return merged, nil
 }
@@ -131,12 +133,12 @@ func SyncProfiles(ctx context.Context, home string, sources []string) (Profile, 
 		}
 		body, err := readURLOrFile(ctx, src, maxFetchBytes)
 		if err != nil {
-			addWarn("读取 %s 失败：%s", src, syncErrorText(err))
+			addWarn("%s", locales.Get("store.profileReadFailed", map[string]any{"src": src, "detail": syncErrorText(err)}))
 			continue
 		}
 		var remote ProfileSource
 		if err := json.Unmarshal(body, &remote); err != nil {
-			addWarn("解析 %s 失败：%v", src, err)
+			addWarn("%s", locales.Get("store.profileParseSourceFailed", map[string]any{"src": src, "detail": err}))
 			continue
 		}
 		if problem := profileIDProblem(remote.ProfileID); problem != "" {
@@ -144,7 +146,7 @@ func SyncProfiles(ctx context.Context, home string, sources []string) (Profile, 
 			continue
 		}
 		if claimed[remote.ProfileID] {
-			addWarn("忽略重复的 profile_id %q：%s", remote.ProfileID, src)
+			addWarn("%s", locales.Get("store.profileDuplicateId", map[string]any{"id": remote.ProfileID, "src": src}))
 			continue
 		}
 		claimed[remote.ProfileID] = true
@@ -156,16 +158,16 @@ func SyncProfiles(ctx context.Context, home string, sources []string) (Profile, 
 			continue
 		}
 		if err != nil && !os.IsNotExist(err) {
-			addWarn("读取本地 profile %s 失败：%v", remote.ProfileID, err)
+			addWarn("%s", locales.Get("store.profileLocalReadFailed", map[string]any{"id": remote.ProfileID, "detail": err}))
 		}
 		if err := os.WriteFile(localPath, body, 0644); err != nil {
-			addWarn("写入 profile %s 失败：%v", remote.ProfileID, err)
+			addWarn("%s", locales.Get("store.profileWriteFailed", map[string]any{"id": remote.ProfileID, "detail": err}))
 			continue
 		}
 		updated = true
 	}
 	if valid == 0 && len(sources) > 0 {
-		return Profile{}, false, warnings, fmt.Errorf("profile 更新失败：%s", strings.Join(warnings, "；"))
+		return Profile{}, false, warnings, fmt.Errorf("%s", locales.Get("store.profileUpdateFailed", map[string]any{"detail": strings.Join(warnings, locales.Get("common.failureSeparator", nil))}))
 	}
 	merged, err := LoadProfile(home)
 	if err != nil {

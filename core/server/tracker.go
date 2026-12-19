@@ -104,7 +104,7 @@ func hasActionableUpdate(resp checker.CheckResponse, locked map[string]bool) boo
 func (s *Server) handleTrackerListByID(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("tracker_id")
 	if id == "" {
-		writeError(w, http.StatusBadRequest, "missing tracker_id")
+		writeError(w, http.StatusBadRequest, s.t("errors.missingTrackerId", nil))
 		return
 	}
 
@@ -205,15 +205,15 @@ func (s *Server) handleTrackerNew(w http.ResponseWriter, r *http.Request) {
 		ID string `json:"id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ID == "" {
-		writeError(w, http.StatusBadRequest, "missing id")
+		writeError(w, http.StatusBadRequest, s.t("errors.missingId", nil))
 		return
 	}
 	if !store.ValidTrackerName(body.ID) {
-		writeError(w, http.StatusBadRequest, "id contains invalid characters")
+		writeError(w, http.StatusBadRequest, s.t("errors.invalidTrackerName", nil))
 		return
 	}
 	if store.TrackerExists(s.home, body.ID) {
-		writeError(w, http.StatusConflict, "tracker already exists")
+		writeError(w, http.StatusConflict, s.t("errors.trackerExists", nil))
 		return
 	}
 	if err := store.CreateTrackerFile(s.home, body.ID); err != nil {
@@ -231,11 +231,11 @@ func (s *Server) handleTrackerAdd(w http.ResponseWriter, r *http.Request) {
 		Platforms []string `json:"platforms"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid body")
+		writeError(w, http.StatusBadRequest, s.t("errors.invalidBody", nil))
 		return
 	}
 	if body.AppID == "" {
-		writeError(w, http.StatusBadRequest, "missing app_id")
+		writeError(w, http.StatusBadRequest, s.t("errors.missingAppId", nil))
 		return
 	}
 

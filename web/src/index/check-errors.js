@@ -11,13 +11,15 @@ export function formatCheckErrors(errs) {
     var out = [];
     errs.forEach(function (e) {
         var rawMsg = cleanGitHubError(String(e.message || ""));
+        var lowerMsg = rawMsg.toLowerCase();
         if (
-            rawMsg.indexOf("私网地址") !== -1 &&
-            rawMsg.indexOf("已拦截") !== -1
+            (rawMsg.indexOf("私网地址") !== -1 &&
+                rawMsg.indexOf("已拦截") !== -1) ||
+            (lowerMsg.indexOf("private address") !== -1 &&
+                lowerMsg.indexOf("blocked") !== -1)
         ) {
             window._hasPrivateBlocked = true;
         }
-        var lowerMsg = rawMsg.toLowerCase();
         if (
             lowerMsg.indexOf("reset by peer") !== -1 ||
             lowerMsg.indexOf("connection reset") !== -1 ||
@@ -88,8 +90,8 @@ export function formatCheckErrors(errs) {
 export function showCheckDone(cancelled, errs, overflow, empty, lost) {
     if (lost) {
         window._makeToast(
-            "错误",
-            "进度连接中断，检查可能仍在后台继续",
+            window.t("check.lostTitle"),
+            window.t("check.lostBody"),
             "bg-err",
             "bg-err/80",
             0
@@ -97,16 +99,22 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
         return;
     }
     if (empty) {
-        window.showLoading("检查更新", "").done("没有可检查的内容");
+        window
+            .showLoading(window.t("check.dialogTitle"), "")
+            .done(window.t("check.emptyBody"));
         return;
     }
     var items = formatCheckErrors(errs);
-    var title = cancelled ? "检查已终止" : "检查完成";
+    var title = cancelled
+        ? window.t("check.cancelledTitle")
+        : window.t("check.doneTitle");
     if (!items.length) {
         window
             .showLoading(title, "")
             .done(
-                cancelled ? "已终止，未发现问题" : "检查完成",
+                cancelled
+                    ? window.t("check.cancelledNoIssues")
+                    : window.t("check.doneBody"),
                 "ok",
                 undefined,
                 title
@@ -120,26 +128,13 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
         return e.raw.indexOf("abuse detection") >= 0;
     });
     var tips = [];
-    if (hasRateLimit)
-        tips.push(
-            "你似乎达到了 GitHub 请求速率限制，查看 Serein 文档获取更多信息。"
-        );
-    if (hasAbuse)
-        tips.push(
-            "你似乎在短时间大量请求 GitHub API 导致被暂时封禁。请降低并发，不要频繁操作，稍等片刻再继续尝试。"
-        );
-    if (window._hasChallenge)
-        tips.push("似乎触发了人机验证，请尝试手动访问页面。");
+    if (hasRateLimit) tips.push(window.t("check.tipRateLimit"));
+    if (hasAbuse) tips.push(window.t("check.tipAbuse"));
+    if (window._hasChallenge) tips.push(window.t("check.tipChallenge"));
     window._hasChallenge = false;
-    if (window._hasPrivateBlocked)
-        tips.push(
-            "部分请求因解析到私网地址被拦截。若确认当前网络环境安全，可将配置中 allow_private 设置为 true 放行私网与保留地址。"
-        );
+    if (window._hasPrivateBlocked) tips.push(window.t("check.tipPrivate"));
     window._hasPrivateBlocked = false;
-    if (window._hasNetworkError)
-        tips.push(
-            "部分请求出现连接被重置、超时或 DNS 解析失败，可能是网络环境或代理问题。"
-        );
+    if (window._hasNetworkError) tips.push(window.t("check.tipNetwork"));
     window._hasNetworkError = false;
 
     var heading = function (title, count) {
@@ -163,7 +158,7 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
     if (tips.length) {
         body +=
             '<div class="check-error-section">' +
-            heading("提示") +
+            heading(window.t("check.tipHeading")) +
             lines(tips) +
             "</div>";
     }
@@ -181,13 +176,19 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
         body +=
             '<div class="check-error-section">' +
             (g.name
-                ? heading(window.escapeHtml(g.name), g.lines.length + " 条")
+                ? heading(
+                      window.escapeHtml(g.name),
+                      window.t("check.groupCount", { count: g.lines.length })
+                  )
                 : "") +
             lines(g.lines) +
             "</div>";
     });
     window._makeToast(
-        title + "（" + items.length + " 个错误）",
+        window.t("check.errorCountTitle", {
+            title: title,
+            count: items.length
+        }),
         body,
         "bg-err",
         "toast-error-body",

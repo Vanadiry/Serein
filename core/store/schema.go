@@ -4,12 +4,13 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"sync"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 //go:embed rule.schema.json
@@ -88,7 +89,7 @@ func collectSchemaIssues(e *jsonschema.ValidationError, section string, out *[]R
 	}
 	// oneOf 等只报一条，避免展开各分支的噪声
 	if strings.HasPrefix(kw, "oneOf") || strings.HasPrefix(kw, "anyOf") || strings.HasPrefix(kw, "not") {
-		*out = append(*out, schemaIssue(section, e.InstanceLocation, "warn", "结构不合法"))
+		*out = append(*out, schemaIssue(section, e.InstanceLocation, "warn", locales.Get("schema.invalidStructure", nil)))
 		return
 	}
 	if len(e.Causes) > 0 {
@@ -103,22 +104,22 @@ func collectSchemaIssues(e *jsonschema.ValidationError, section string, out *[]R
 	switch k := e.ErrorKind.(type) {
 	case *kind.Required:
 		level = "error"
-		msg = "缺少必填字段 " + strings.Join(k.Missing, ", ")
+		msg = locales.Get("schema.required", map[string]any{"fields": strings.Join(k.Missing, ", ")})
 	case *kind.AdditionalProperties:
-		msg = "未知字段 " + strings.Join(k.Properties, ", ")
+		msg = locales.Get("schema.unknownFields", map[string]any{"fields": strings.Join(k.Properties, ", ")})
 	case *kind.Enum:
-		msg = fmt.Sprintf("取值 %v 不在允许范围内", k.Got)
+		msg = locales.Get("schema.enumInvalid", map[string]any{"value": k.Got})
 	case *kind.Type:
-		msg = "类型不符，期望 " + strings.Join(k.Want, " 或 ")
+		msg = locales.Get("schema.typeMismatch", map[string]any{"types": strings.Join(k.Want, " / ")})
 	case *kind.MinItems:
 		level = "error"
-		msg = fmt.Sprintf("至少需要 %d 项", k.Want)
+		msg = locales.Get("schema.minItems", map[string]any{"count": k.Want})
 	case *kind.Minimum:
-		msg = fmt.Sprintf("不能小于 %v", k.Want)
+		msg = locales.Get("schema.minimum", map[string]any{"value": k.Want})
 	case *kind.Maximum:
-		msg = fmt.Sprintf("不能大于 %v", k.Want)
+		msg = locales.Get("schema.maximum", map[string]any{"value": k.Want})
 	default:
-		msg = kw + " 校验失败"
+		msg = locales.Get("schema.keywordFailed", map[string]any{"keyword": kw})
 	}
 	*out = append(*out, schemaIssue(section, e.InstanceLocation, level, msg))
 }

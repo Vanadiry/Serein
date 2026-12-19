@@ -6,12 +6,12 @@ function platformLabel(os) {
         linux: "Linux",
         android: "Android",
         ios: "iOS",
-        extra: "额外",
-        firmware: "固件",
-        font: "字体",
-        key: "密钥",
-        code: "代码",
-        release: "发布",
+        extra: t("platform.extra"),
+        firmware: t("platform.firmware"),
+        font: t("platform.font"),
+        key: t("platform.key"),
+        code: t("platform.code"),
+        release: t("platform.release"),
         msvsix: "VSIX",
         openvsx: "Open VSX"
     };

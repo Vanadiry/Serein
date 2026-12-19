@@ -40,7 +40,9 @@
             var style = TOAST_STYLE[d.level];
             if (style) {
                 _makeToast(
-                    style.title + ": " + (d.context || "后端"),
+                    t(style.titleKey) +
+                        ": " +
+                        (d.context || t("events.contextBackend")),
                     body,
                     style.head,
                     style.body,

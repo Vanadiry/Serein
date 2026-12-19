@@ -13,6 +13,8 @@ import (
 
 	"github.com/vanadiry/serein/core/events"
 	"github.com/vanadiry/serein/core/log"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // UserData 用户追踪数据，按应用、平台、版本号三层组织
@@ -33,7 +35,7 @@ func LoadUserData(home string) (UserData, error) {
 		if os.IsNotExist(err) {
 			return ud, nil
 		}
-		return ud, fmt.Errorf("read user data: %w", err)
+		return ud, fmt.Errorf("%s: %w", locales.Get("store.userReadPrefix", nil), err)
 	}
 
 	info, _ := f.Stat()
@@ -50,12 +52,12 @@ func LoadUserData(home string) (UserData, error) {
 		err := decodeErr
 		backup, qerr := quarantineUserData(path)
 		if qerr != nil {
-			reportBroken(fmt.Sprintf("已确认版本数据无法解析，且无法留档：%v", err))
-			return ud, fmt.Errorf("software.json 不合法，且无法留档：%w；留档失败：%v", err, qerr)
+			reportBroken(locales.Get("store.userUnparseable", map[string]any{"detail": err}))
+			return ud, fmt.Errorf("%s", locales.Get("store.userQuarantineFailed", map[string]any{"detail": err, "qerr": qerr}))
 		}
 		// 原文件已移走，下次读不会再走到这里，所以这条提示天然只报一次
-		reportBroken(fmt.Sprintf("已确认版本数据无法解析，已留档为 %s，原文件可从该路径取回", backup))
-		return ud, fmt.Errorf("software.json 不合法，已留档为 %s：%w", backup, err)
+		reportBroken(locales.Get("store.userQuarantined", map[string]any{"backup": backup}))
+		return ud, fmt.Errorf("%s: %w", locales.Get("store.userQuarantinedPrefix", map[string]any{"backup": backup}), err)
 	}
 
 	var bad []string
@@ -80,10 +82,9 @@ func LoadUserData(home string) (UserData, error) {
 	}
 	if len(bad) > 0 {
 		sort.Strings(bad)
-		log.LogfWarn("[user] software.json 有 %d 个条目格式不对，已忽略：%s",
+		log.LogfWarn("[user] software.json has %d malformed entries that were ignored: %s",
 			len(bad), strings.Join(bad, ", "))
-		return ud, fmt.Errorf("software.json 有 %d 个条目格式不对，已忽略：%s",
-			len(bad), strings.Join(bad, ", "))
+		return ud, fmt.Errorf("%s", locales.Get("store.userInvalidEntries", map[string]any{"count": len(bad), "entries": strings.Join(bad, ", ")}))
 	}
 	return ud, nil
 }
@@ -113,7 +114,7 @@ func quarantineUserData(path string) (string, error) {
 			return filepath.Base(dst), nil
 		}
 	}
-	return "", fmt.Errorf("留档文件名连续冲突")
+	return "", fmt.Errorf("%s", locales.Get("store.userQuarantineConflict", nil))
 }
 
 // SaveUserData 写入已确认版本号。数据在调用前已在内存里拼好，直接覆盖写

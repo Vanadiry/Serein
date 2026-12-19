@@ -10,6 +10,8 @@ import (
 	"regexp"
 
 	"github.com/vanadiry/serein/core/httpx"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 const (
@@ -58,7 +60,7 @@ func CheckGitHub(ctx context.Context, cfg GitHubConfig, client *http.Client) (Pl
 				return PlatformResult{}, fmt.Errorf("github: %s", msg)
 			}
 		}
-		return PlatformResult{}, fmt.Errorf("github: unexpected response format")
+		return PlatformResult{}, fmt.Errorf("%s", locales.Get("checker.githubUnexpectedFormat", nil))
 	}
 
 	return pickLatestRelease(root, arr, cfg, perPage)
@@ -97,22 +99,22 @@ func pickLatestRelease(root any, arr []any, cfg GitHubConfig, perPage int) (Plat
 	if len(versions) == 0 {
 		// 版本号与下载链接同时取不到时根因唯一，即没有可用的 release
 		// 拆成“未能提取版本”与“未能提取链接”两条会让用户以为是两个问题
-		reason := "仓库没有任何 release"
+		reason := locales.Get("checker.githubNoRelease", nil)
 		if len(arr) > 0 {
 			if cfg.AllowPrerelease {
-				reason = fmt.Sprintf("前 %d 个 release 都取不到 tag_name", perPage)
+				reason = locales.Get("checker.githubNoTag", map[string]any{"count": perPage})
 			} else {
-				reason = fmt.Sprintf("前 %d 个 release 全是预发布版，可增大 per_page", perPage)
+				reason = locales.Get("checker.githubOnlyPrerelease", map[string]any{"count": perPage})
 			}
 		}
 		var latest PlatformResult
 		latest.Warnings = warns
-		return latest, fmt.Errorf("未找到可用的 release：%s", reason)
+		return latest, fmt.Errorf("%s", locales.Get("checker.githubNoUsableRelease", map[string]any{"reason": reason}))
 	}
 
 	idx, ok := selectIndex(versions, cfg.Take)
 	if !ok {
-		return PlatformResult{Warnings: warns}, fmt.Errorf("github: take 值 %q 不合法，应当为 first、last、max、min", cfg.Take)
+		return PlatformResult{Warnings: warns}, fmt.Errorf("%s", locales.Get("checker.githubInvalidTake", map[string]any{"take": cfg.Take}))
 	}
 	selected := indexes[idx]
 	latest := PlatformResult{LatestVersion: versions[idx]}
@@ -121,9 +123,9 @@ func pickLatestRelease(root any, arr []any, cfg GitHubConfig, perPage int) (Plat
 	// 取到版本号但没有下载链接：同样算失败。否则 UI 会显示“有更新”
 	// 用户点确认后版本落盘，软件却永远装不上，且没有任何提示
 	if urlEmpty(latest.URL) {
-		why := "未能匹配到 d_position 的下载链接"
+		why := locales.Get("checker.githubNoAssetMatch", nil)
 		if cfg.DPosition == nil {
-			why = "规则缺少 d_position"
+			why = locales.Get("checker.githubMissingDPosition", nil)
 		}
 		latest.Warnings = warns
 		return latest, errors.New(why)
@@ -151,13 +153,13 @@ func extractGitHubAssets(root any, idx int, dPosition any, warn func(string)) an
 	}
 	assetRe, err := regexp.Compile(assetReStr)
 	if err != nil {
-		warn(fmt.Sprintf("规则正则表达式编译失败：%v", err))
+		warn(locales.Get("checker.githubRegexCompileFailed", map[string]any{"detail": err}))
 		return nil
 	}
 
 	assets, err := stepJSON(root, []any{int64(idx), "assets"}, "")
 	if err != nil {
-		warn(fmt.Sprintf("GitHub assets JSON 解析失败：%v", err))
+		warn(locales.Get("checker.githubAssetsParseFailed", map[string]any{"detail": err}))
 		return nil
 	}
 	assetArr, ok := assets.([]any)
@@ -190,7 +192,7 @@ func extractGitHubAssets(root any, idx int, dPosition any, warn func(string)) an
 func isGitHubPrerelease(root any, idx int, warn func(string)) bool {
 	pr, err := stepJSON(root, []any{int64(idx), "prerelease"}, "")
 	if err != nil {
-		warn(fmt.Sprintf("无法判断 release #%d 是否为预发布：%v", idx, err))
+		warn(locales.Get("checker.githubPrereleaseFailed", map[string]any{"index": idx, "detail": err}))
 		return false
 	}
 	b, ok := pr.(bool)

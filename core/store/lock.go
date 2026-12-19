@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // lockFileName 锁文件名，位于 home 下（与 rules/ 同级，不参与规则遍历）
@@ -33,14 +35,14 @@ func AcquireFileLock(ctx context.Context, home string, timeout, retry time.Durat
 	path := filepath.Join(home, lockFileName)
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0600)
 	if err != nil {
-		return nil, fmt.Errorf("打开锁文件失败：%w", err)
+		return nil, fmt.Errorf("%s: %w", locales.Get("store.lockOpenPrefix", nil), err)
 	}
 	deadline := time.Now().Add(timeout)
 	for {
 		locked, err := tryLockFile(f)
 		if err != nil {
 			f.Close()
-			return nil, fmt.Errorf("加锁失败：%w", err)
+			return nil, fmt.Errorf("%s: %w", locales.Get("store.lockAcquirePrefix", nil), err)
 		}
 		if locked {
 			return &FileLock{f: f, path: path}, nil
@@ -51,7 +53,7 @@ func AcquireFileLock(ctx context.Context, home string, timeout, retry time.Durat
 		}
 		if !time.Now().Before(deadline) {
 			f.Close()
-			return nil, fmt.Errorf("另一个 Serein 实例正在写入 %s，本次未做任何修改", home)
+			return nil, fmt.Errorf("%s", locales.Get("store.lockInstanceBusy", map[string]any{"home": home}))
 		}
 		select {
 		case <-ctx.Done():

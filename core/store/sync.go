@@ -19,6 +19,8 @@ import (
 	"github.com/vanadiry/serein/core/httpx"
 	"github.com/vanadiry/serein/core/log"
 	"github.com/vanadiry/serein/core/progress"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // 单次抓取的体积上限（每个文件各自计算）
@@ -93,13 +95,13 @@ func fetchSourceInfo(ctx context.Context, url string) (*SourceInfo, []byte, erro
 
 	var s SourceInfo
 	if err := json.Unmarshal(body, &s); err != nil {
-		return nil, nil, fmt.Errorf("解析 %s: %w", sourceFileName, err)
+		return nil, nil, fmt.Errorf("%s: %w", locales.Get("store.syncParsePrefix", map[string]any{"file": sourceFileName}), err)
 	}
 	if s.ID == "" {
-		return nil, nil, fmt.Errorf("%s 缺少 source_id", sourceFileName)
+		return nil, nil, fmt.Errorf("%s", locales.Get("store.syncMissingSourceId", map[string]any{"file": sourceFileName}))
 	}
 	if !regexp.MustCompile(`^[a-zA-Z0-9_-]+$`).MatchString(s.ID) {
-		return nil, nil, fmt.Errorf("source_id %q 包含不合法字符，仅允许大小写字母、数字、下划线和连字符", s.ID)
+		return nil, nil, fmt.Errorf("%s", locales.Get("store.syncInvalidSourceId", map[string]any{"id": fmt.Sprintf("%q", s.ID)}))
 	}
 	issues, rejected := validateSourceFiles(&s)
 	for _, is := range issues {
@@ -111,7 +113,7 @@ func fetchSourceInfo(ctx context.Context, url string) (*SourceInfo, []byte, erro
 		log.LogfWarn("[sync] %s", is.Message)
 	}
 	if rejected {
-		return nil, nil, fmt.Errorf("源被拒绝：%s", issues[len(issues)-1].Message)
+		return nil, nil, fmt.Errorf("%s", locales.Get("store.syncSourceRejected", map[string]any{"detail": issues[len(issues)-1].Message}))
 	}
 	return &s, body, nil
 }
@@ -157,7 +159,7 @@ func readLeafFile(ctx context.Context, base string, isWeb bool, rel string) ([]b
 	url := strings.TrimSuffix(base, "/") + "/" + filepath.ToSlash(rel)
 	body, err := getHTTP(ctx, url, maxFetchBytes)
 	if err != nil {
-		return nil, fmt.Errorf("下载 %s: %w", url, err)
+		return nil, fmt.Errorf("%s: %w", locales.Get("store.syncDownloadPrefix", map[string]any{"url": url}), err)
 	}
 	return body, nil
 }
@@ -244,8 +246,8 @@ func SyncAllSourcesAsync(home string, sources []string, concurrency int, p *prog
 		}
 		info, raw, err := fetchSourceInfo(ctx, src)
 		if err != nil {
-			p.Send("error", src+" 获取失败", 0, 0)
-			log.LogfWarn("[sync] 获取 %s 失败: %v", src, err)
+			p.Send("error", src, 0, 0)
+			log.LogfWarn("[sync] fetch %s failed: %v", src, err)
 			st.total++
 			st.failed++
 			st.failures = append(st.failures, syncFailure{Source: src, Error: syncErrorText(err)})
@@ -371,14 +373,14 @@ func walkSource(ctx context.Context, s *SourceInfo, rawBody []byte, sourceURL, d
 			}
 			subInfo, subRaw, err := fetchSourceInfo(ctx, subURL)
 			if err != nil {
-				p.Send("error", subURL+" 获取失败", 0, 0)
-				log.LogfWarn("[sync] 获取 %s 失败: %v", subURL, err)
+				p.Send("error", subURL, 0, 0)
+				log.LogfWarn("[sync] fetch %s failed: %v", subURL, err)
 				resultFails[i] = []syncFailure{{Source: subURL, Error: syncErrorText(err)}}
 				return
 			}
 			// 目录名即该规则子源的 ID，不一致则无法确定落盘位置
 			if subInfo.ID != subDir {
-				msg := fmt.Sprintf("规则子源 %s 的 source_id %s 与目录名 %s 不一致，已忽略", subURL, subInfo.ID, subDir)
+				msg := locales.Get("store.syncSubSourceIdMismatch", map[string]any{"url": subURL, "id": subInfo.ID, "dir": subDir})
 				log.LogfWarn("[sync] %s", msg)
 				resultFails[i] = []syncFailure{{Source: subURL, Error: msg}}
 				return
@@ -457,7 +459,7 @@ func syncLeaves(ctx context.Context, rulesDir, home string, root *sourceNode, le
 		// 上游返回截断的 manifest、临时故障、正在重建的站点都会走到这里
 		// 提交等于用空树替换整棵目录，规则会被静默清光。保留旧规则并报错损失更小
 		if len(l.files) == 0 && dirHasRuleFiles(dest) {
-			msg := "上游未列出任何规则文件，已保留本地现有规则不做替换（请检查该源的 _source.json）"
+			msg := locales.Get("store.syncEmptyManifest", nil)
 			log.LogfWarn("[sync] %s %s", l.id, msg)
 			st.failures = append(st.failures, syncFailure{Source: l.id, Error: msg})
 			st.failed++
@@ -528,7 +530,7 @@ func syncLeaves(ctx context.Context, rulesDir, home string, root *sourceNode, le
 	lock, err := AcquireFileLock(ctx, home, commitLockTimeout, commitLockRetry)
 	if err != nil {
 		st.failed += len(leaves)
-		st.failures = append(st.failures, syncFailure{Source: "文件锁", Error: err.Error()})
+		st.failures = append(st.failures, syncFailure{Source: locales.Get("store.syncFileLock", nil), Error: err.Error()})
 		return false
 	}
 	defer lock.Release()
@@ -545,7 +547,7 @@ func syncLeaves(ctx context.Context, rulesDir, home string, root *sourceNode, le
 		}
 		return updated > 0
 	}
-	p.SendMap(map[string]any{"step": "write", "name": fmt.Sprintf("正在写入 %d 个源", len(leaves))})
+	p.SendMap(map[string]any{"step": "write", "name": locales.Get("store.syncWritingSources", map[string]any{"count": len(leaves)})})
 	var removedDirs []string
 	if root != nil {
 		removedDirs = pruneOrphanSubSources(rulesDir, root)
@@ -612,7 +614,7 @@ func downloadLeaves(ctx context.Context, rulesDir string, leaves []leafSrc, conc
 					leafFailed[task.leaf] = true
 					fileErrors++
 					failures = append(failures, syncFailure{Source: task.id, File: task.rel, Error: syncErrorText(err)})
-					name += " (失败)"
+					name += locales.Get("store.syncFileFailedSuffix", nil)
 				case overBudget[task.leaf]:
 					// 已在别处判定超预算，这里不再保留内容
 				default:
@@ -621,7 +623,7 @@ func downloadLeaves(ctx context.Context, rulesDir string, leaves []leafSrc, conc
 						overBudget[task.leaf] = true
 						leafFailed[task.leaf] = true
 						fileErrors++
-						msg := fmt.Sprintf("本轮下载体积超过上限 %d 字节，已放弃该源，本地现有规则保留", maxSourceBytes)
+						msg := locales.Get("store.syncSourceBudgetExceeded", map[string]any{"limit": maxSourceBytes})
 						failures = append(failures, syncFailure{Source: task.id, Error: msg})
 						events.Emit("warn", "[sync]", msg)
 						log.LogfWarn("[sync] %s: %s", task.id, msg)
@@ -642,10 +644,10 @@ func downloadLeaves(ctx context.Context, rulesDir string, leaves []leafSrc, conc
 		for f := range l.need {
 			rel, ok := safeRelPath(base, f)
 			if !ok {
-				events.Emit("warn", "[sync]", fmt.Sprintf("跳过非法文件路径 %q，源 %s", f, l.id))
+				events.Emit("warn", "[sync]", locales.Get("store.syncSkipInvalidPath", map[string]any{"file": fmt.Sprintf("%q", f), "source": l.id}))
 				leafFailed[i] = true
 				fileErrors++
-				failures = append(failures, syncFailure{Source: l.id, File: f, Error: "非法文件路径"})
+				failures = append(failures, syncFailure{Source: l.id, File: f, Error: locales.Get("store.syncInvalidFilePath", nil)})
 				continue
 			}
 			mu.Lock()
@@ -691,8 +693,8 @@ func commitLeaves(rulesDir string, leaves []leafSrc, contents []map[string][]byt
 		dest := filepath.Join(rulesDir, l.destDir)
 		leafRemoved, err := commitLeafInPlaceTracked(dest, contents[i], l.files, l.rawBody)
 		if err != nil {
-			events.Emit("error", "[sync]", fmt.Sprintf("提交 %s 失败：%v", l.id, err))
-			log.LogfWarn("[sync] 提交 %s 失败: %v", l.id, err)
+			events.Emit("error", "[sync]", locales.Get("store.syncCommitFailed", map[string]any{"id": l.id, "detail": err}))
+			log.LogfWarn("[sync] commit %s failed: %v", l.id, err)
 			failures = append(failures, syncFailure{Source: l.id, Error: err.Error()})
 			continue
 		}
@@ -709,18 +711,18 @@ func commitLeafInPlace(dest string, files map[string][]byte, manifest map[string
 
 func commitLeafInPlaceTracked(dest string, files map[string][]byte, manifest map[string]string, rawBody []byte) ([]string, error) {
 	if err := os.MkdirAll(dest, 0755); err != nil {
-		return nil, fmt.Errorf("创建目录 %s: %w", dest, err)
+		return nil, fmt.Errorf("%s: %w", locales.Get("store.syncCreateDirPrefix", map[string]any{"path": dest}), err)
 	}
 	// 1. 规则文件
 	for name, body := range files {
 		if err := writeFileSync(filepath.Join(dest, name), body, 0644); err != nil {
-			return nil, fmt.Errorf("写入 %s: %w", name, err)
+			return nil, fmt.Errorf("%s: %w", locales.Get("store.syncWritePrefix", map[string]any{"path": name}), err)
 		}
 	}
 	// 2. 删除 manifest 未列出的规则文件（只删文件，不碰子目录，子目录归不变量 C 管）
 	entries, err := os.ReadDir(dest)
 	if err != nil {
-		return nil, fmt.Errorf("读取目录 %s: %w", dest, err)
+		return nil, fmt.Errorf("%s: %w", locales.Get("store.syncReadDirPrefix", map[string]any{"path": dest}), err)
 	}
 	var removed []string
 	for _, e := range entries {
@@ -731,14 +733,14 @@ func commitLeafInPlaceTracked(dest string, files map[string][]byte, manifest map
 			continue
 		}
 		if err := os.Remove(filepath.Join(dest, e.Name())); err != nil {
-			return nil, fmt.Errorf("删除未列出的 %s: %w", e.Name(), err)
+			return nil, fmt.Errorf("%s: %w", locales.Get("store.syncDeletePrefix", map[string]any{"name": e.Name()}), err)
 		}
 		log.Logf("[sync] 删除 %s/%s，因为上游已不再列出", l2a(dest), e.Name())
 		removed = append(removed, e.Name())
 	}
 	// 3. 版本标记最后写
 	if err := writeFileSync(filepath.Join(dest, sourceFileName), rawBody, 0644); err != nil {
-		return nil, fmt.Errorf("写入 %s: %w", sourceFileName, err)
+		return nil, fmt.Errorf("%s: %w", locales.Get("store.syncWritePrefix", map[string]any{"path": sourceFileName}), err)
 	}
 	return removed, nil
 }
@@ -794,24 +796,25 @@ func emitRemovalSummary(files, dirs []string) {
 	}
 	if len(dirs) == 0 {
 		if len(files) == 1 {
-			events.Emit("warn", "[sync]", fmt.Sprintf("已删除 %s，因为上游 manifest 不再列出", files[0]))
+			events.Emit("warn", "[sync]", locales.Get("store.syncRemovedFile", map[string]any{"file": files[0]}))
 			return
 		}
-		events.Emit("warn", "[sync]", fmt.Sprintf("已删除 %d 个规则文件，因为上游 manifest 不再列出：\n%s", len(files), strings.Join(files, "、")))
+		events.Emit("warn", "[sync]", locales.Get("store.syncRemovedFiles", map[string]any{"count": len(files), "files": strings.Join(files, locales.Get("common.listSeparator", nil))}))
 		return
 	}
 	if len(files) == 0 {
 		if len(dirs) == 1 {
-			events.Emit("warn", "[sync]", fmt.Sprintf("已删除孤立规则子源 %s，因为上游已不再列出", dirs[0]))
+			events.Emit("warn", "[sync]", locales.Get("store.syncRemovedSubSource", map[string]any{"dir": dirs[0]}))
 			return
 		}
-		events.Emit("warn", "[sync]", fmt.Sprintf("已删除 %d 个孤立规则子源，因为上游已不再列出：\n%s", len(dirs), strings.Join(dirs, "、")))
+		events.Emit("warn", "[sync]", locales.Get("store.syncRemovedSubSources", map[string]any{"count": len(dirs), "dirs": strings.Join(dirs, locales.Get("common.listSeparator", nil))}))
 		return
 	}
-	events.Emit("warn", "[sync]", fmt.Sprintf(
-		"已从上游移除 %d 项：\n规则文件：%s\n规则子源：%s",
-		len(files)+len(dirs), strings.Join(files, "、"), strings.Join(dirs, "、"),
-	))
+	events.Emit("warn", "[sync]", locales.Get("store.syncRemovedSummary", map[string]any{
+		"count": len(files) + len(dirs),
+		"files": strings.Join(files, locales.Get("common.listSeparator", nil)),
+		"dirs":  strings.Join(dirs, locales.Get("common.listSeparator", nil)),
+	}))
 }
 
 func dedupePreserveOrder(items []string) []string {

@@ -14,7 +14,13 @@ async function apiPost(path, body, signal) {
 }
 // fetch 本身失败（后端未启动、连接中断）不会走到 _handleResponse，单独提示一次
 function showRequestError() {
-    _makeToast("错误", "请求失败：无法连接后端", "bg-err", "bg-err/80", 0);
+    _makeToast(
+        t("common.error"),
+        t("errors.requestFailed"),
+        "bg-err",
+        "bg-err/80",
+        0
+    );
 }
 
 // 统一处理响应：非 2xx 弹一次错误提示
@@ -26,8 +32,16 @@ async function _handleResponse(r) {
         data = null;
     }
     if (!r.ok) {
-        var msg = (data && data.error) || "请求失败 (" + r.status + ")";
-        _makeToast("错误", escapeHtml(msg), "bg-err", "bg-err/80", 0);
+        var msg =
+            (data && data.error) ||
+            t("errors.requestStatus", { status: r.status });
+        _makeToast(
+            t("common.error"),
+            escapeHtml(msg),
+            "bg-err",
+            "bg-err/80",
+            0
+        );
     }
     return data;
 }

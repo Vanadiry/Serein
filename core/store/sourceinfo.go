@@ -16,6 +16,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+
+	"github.com/vanadiry/serein/locales"
 )
 
 // sourceFileName 规则源的版本标记文件名
@@ -65,12 +67,12 @@ func (s *SourceInfo) UnmarshalJSON(b []byte) error {
 	}
 	if a.Type == "list" {
 		if err := json.Unmarshal(a.Files, &s.SubSources); err != nil {
-			return fmt.Errorf("type=list 的 files 必须是字符串数组: %w", err)
+			return fmt.Errorf("%s: %w", locales.Get("source.listFilesArrayPrefix", nil), err)
 		}
 		return nil
 	}
 	if err := json.Unmarshal(a.Files, &s.Files); err != nil {
-		return fmt.Errorf("type=%s 的 files 必须是 \"文件名\": \"token\" 对象: %w", sourceTypeName(a.Type), err)
+		return fmt.Errorf("%s: %w", locales.Get("source.filesObjectPrefix", map[string]any{"type": sourceTypeName(a.Type)}), err)
 	}
 	return nil
 }
@@ -118,9 +120,7 @@ func validateSourceFiles(s *SourceInfo) ([]RuleIssue, bool) {
 		kept := s.SubSources[:0]
 		for _, f := range s.SubSources {
 			if !listEntryRe.MatchString(f) {
-				issues = append(issues, RuleIssue{Level: "warn", Message: fmt.Sprintf(
-					"%s: 规则子源条目 %q 不符合 <name>/%s，已忽略，规则子源只支持一层",
-					s.label(), f, sourceFileName)})
+				issues = append(issues, RuleIssue{Level: "warn", Message: locales.Get("source.listEntryInvalid", map[string]any{"source": s.label(), "entry": fmt.Sprintf("%q", f), "file": sourceFileName})})
 				continue
 			}
 			kept = append(kept, f)
@@ -132,13 +132,11 @@ func validateSourceFiles(s *SourceInfo) ([]RuleIssue, bool) {
 	kept := make(map[string]string, len(s.Files))
 	for name, token := range s.Files {
 		if !bareNameRe.MatchString(name) || name == "." || name == ".." {
-			issues = append(issues, RuleIssue{Level: "warn", Message: fmt.Sprintf(
-				"%s: 规则条目 %q 含路径分隔符，已忽略，files 只接受裸文件名", s.label(), name)})
+			issues = append(issues, RuleIssue{Level: "warn", Message: locales.Get("source.entryPathSeparator", map[string]any{"source": s.label(), "name": fmt.Sprintf("%q", name)})})
 			continue
 		}
 		if name == sourceFileName {
-			issues = append(issues, RuleIssue{Level: "warn", Message: fmt.Sprintf(
-				"%s: files 中出现 %s，已忽略，会覆盖本源的版本标记", s.label(), sourceFileName)})
+			issues = append(issues, RuleIssue{Level: "warn", Message: locales.Get("source.markerCollision", map[string]any{"source": s.label(), "file": sourceFileName})})
 			continue
 		}
 		kept[name] = token
@@ -147,9 +145,7 @@ func validateSourceFiles(s *SourceInfo) ([]RuleIssue, bool) {
 	if len(s.Files) > maxFilesPerSource {
 		// 直接拒绝而非报 warn，条目数本身就是攻击面，每个条目一次请求加一份内存
 		// 剔除一部分会让本源的规则集不完整，比整体失败更难排查
-		return append(issues, RuleIssue{Level: "error", Message: fmt.Sprintf(
-			"%s: 声明了 %d 个规则文件，超过上限 %d，已拒绝该源",
-			s.label(), len(s.Files), maxFilesPerSource)}), true
+		return append(issues, RuleIssue{Level: "error", Message: locales.Get("source.tooManyFiles", map[string]any{"source": s.label(), "count": len(s.Files), "limit": maxFilesPerSource})}), true
 	}
 	return issues, false
 }
@@ -160,5 +156,5 @@ func (s *SourceInfo) label() string {
 	if s.ID != "" {
 		return s.ID
 	}
-	return "(未命名源)"
+	return locales.Get("source.unnamed", nil)
 }
