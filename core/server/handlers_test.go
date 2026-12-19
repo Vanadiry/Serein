@@ -731,6 +731,35 @@ func TestHandleTrackerListAll(t *testing.T) {
 	}
 }
 
+func TestHandleTrackerListAllExcludesLockedFromUpdated(t *testing.T) {
+	home := t.TempDir()
+	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\n[[tracker]]\napp_id = \"b\"\n"
+	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveLockedApps(home, map[string]bool{"a": true}); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	s.setCheckResults("apps", []checker.CheckResponse{
+		{AppID: "a", Platforms: map[string]checker.CheckPlatform{"macos": {LatestVersion: "2", CurrentVersion: "1", VersionStatus: checker.VersionStatusUpdate}}},
+		{AppID: "b", Platforms: map[string]checker.CheckPlatform{"macos": {LatestVersion: "2", CurrentVersion: "1", VersionStatus: checker.VersionStatusUpdate}}},
+	})
+	rec := httptest.NewRecorder()
+	s.handleTrackerListAll(rec, httptest.NewRequest("GET", "/api/tracker/list/all", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code=%d", rec.Code)
+	}
+	var out []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || out[0]["updated"] != float64(1) {
+		t.Fatalf("锁定应用不应计入 updated，实际 %v", out)
+	}
+}
+
 func TestHandleTrackerListAllOlderNotUpdated(t *testing.T) {
 	home := t.TempDir()
 	os.MkdirAll(filepath.Join(home, "tracker"), 0755)

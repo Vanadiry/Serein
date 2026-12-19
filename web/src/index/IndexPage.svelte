@@ -3,7 +3,7 @@
     import TrackerSidebar from "./TrackerSidebar.svelte";
     import SoftwareRow from "./SoftwareRow.svelte";
     import { showCheckDone } from "./check-errors.js";
-    import { versionStatusOf } from "./version.js";
+    import { isActionableUpdate } from "./version.js";
 
     let trackers = $state([]);
     let currentTracker = $state(null);
@@ -65,12 +65,8 @@
         setCheckResults(next);
     }
 
-    function appVersionStatus(appId) {
-        return versionStatusOf(checkResults[appId]);
-    }
-
-    function hasAppUpdate(appId) {
-        return appVersionStatus(appId) === "update";
+    function hasAppUpdate(app) {
+        return isActionableUpdate(app, checkResults[app.app_id]);
     }
 
     function highlightRow(el) {
@@ -109,7 +105,7 @@
         loadTrackers();
         var data = await loadTrackerDetail(id);
         if (currentTracker !== id || !jumpToUpdate) return;
-        var first = (data || []).find((d) => hasAppUpdate(d.app_id));
+        var first = (data || []).find((d) => hasAppUpdate(d));
         if (!first) return;
         setTimeout(function () {
             var el = document.querySelector(
@@ -425,7 +421,7 @@
                 window.switchHtml("edit-locked", originalLocked) +
                 "</span>" +
                 "</span>" +
-                '<span class="block text-xs text-sub mt-0.5 leading-relaxed">锁定后仍会检查更新并显示下载链接，但禁止确认更新</span>' +
+                '<span class="block text-xs text-sub mt-0.5 leading-relaxed">锁定后将仅检查并展示版本变化，不再计入更新提示，也无法确认更新</span>' +
                 "</span>" +
                 "</label>" +
                 '<button id="btn-save-version" class="w-full px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">保存</button>' +

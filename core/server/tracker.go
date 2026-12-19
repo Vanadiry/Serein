@@ -24,6 +24,7 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 		Updated int  `json:"updated"`
 		Checked bool `json:"checked"`
 	}
+	lockedApps, _ := store.LoadLockedApps(s.home)
 	out := make([]item, 0, len(list))
 	s.resultsMu.RLock()
 	for _, ti := range list {
@@ -31,11 +32,8 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 		if bucket, ok := s.results[ti.ID]; ok {
 			it.Checked = true
 			for _, resp := range bucket {
-				for _, p := range resp.Platforms {
-					if p.VersionStatus == checker.VersionStatusUpdate {
-						it.Updated++
-						break
-					}
+				if hasActionableUpdate(resp, lockedApps) {
+					it.Updated++
 				}
 			}
 		}
@@ -43,6 +41,19 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 	}
 	s.resultsMu.RUnlock()
 	writeJSON(w, http.StatusOK, out)
+}
+
+// hasActionableUpdate 报告应用是否存在需要处理的更新；锁定应用不计入
+func hasActionableUpdate(resp checker.CheckResponse, locked map[string]bool) bool {
+	if locked[resp.AppID] {
+		return false
+	}
+	for _, p := range resp.Platforms {
+		if p.VersionStatus == checker.VersionStatusUpdate {
+			return true
+		}
+	}
+	return false
 }
 
 // GET /api/tracker/list/{id}

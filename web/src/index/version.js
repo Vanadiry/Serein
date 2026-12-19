@@ -5,3 +5,14 @@ export function versionStatusOf(checked) {
     if (platforms.some((p) => p.version_status === "older")) return "older";
     return "";
 }
+
+// 可行动更新：锁定应用仍展示版本变化，但不再算作需要处理的更新
+export function isActionableUpdate(app, checked) {
+    return !!app && !app.locked && versionStatusOf(checked) === "update";
+}
+
+// 行高亮状态：锁定应用不参与更新/较旧高亮
+export function highlightStatusOf(app, checked) {
+    if (app && app.locked) return "";
+    return versionStatusOf(checked);
+}

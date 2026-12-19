@@ -2,19 +2,20 @@
     import PlatformIcon from "../lib/PlatformIcon.svelte";
     import VersionDisplay from "./VersionDisplay.svelte";
     import { formatRelativeTime, formatLocalTime } from "./time.js";
-    import { versionStatusOf } from "./version.js";
+    import { highlightStatusOf, isActionableUpdate } from "./version.js";
 
     let { app, checked, onConfirm, onEdit, onOpenLinks, onRefresh } = $props();
 
-    let versionStatus = $derived(versionStatusOf(checked));
+    let highlightStatus = $derived(highlightStatusOf(app, checked));
+    let actionableUpdate = $derived(isActionableUpdate(app, checked));
     let st = $derived(window.statusInfo(app.status));
 
     let rowStyle = $derived.by(function () {
-        if (!window.highlightUpdatesEnabled()) return undefined;
-        if (versionStatus === "update") {
+        if (app.locked || !window.highlightUpdatesEnabled()) return undefined;
+        if (highlightStatus === "update") {
             return "border-color:var(--c-warn);background:color-mix(in srgb,var(--c-warn) 10%,var(--c-surface-alt))";
         }
-        if (versionStatus === "older") {
+        if (highlightStatus === "older") {
             return "border-color:var(--c-err);background:color-mix(in srgb,var(--c-err) 10%,var(--c-surface-alt))";
         }
         return undefined;
@@ -135,7 +136,7 @@
                         draggable="false"
                     />
                 </span>
-            {:else if versionStatus === "update"}
+            {:else if actionableUpdate}
                 <button
                     type="button"
                     onclick={() => onConfirm(app.app_id)}
