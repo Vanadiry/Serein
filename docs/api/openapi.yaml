@@ -240,7 +240,7 @@ paths:
                   files 为本轮实际下载的文件数，跳过的不计入。
 
                   检查任务的 active 事件为固定并发槽位的完整快照：
-                  data: {"step":"active","slots":[{"slot":0,"id":1,"tracker_id":"pc-developer","app_id":"Blender","label":"桌面：Blender"},null]}
+                  data: {"step":"active","slots":[{"slot":0,"id":1,"tracker_id":"pc-developer","tracker_name":"桌面","app_id":"Blender","label":"桌面：Blender"},null]}
                   slots 长度等于并发上限，空槽为 null；任务结束只清空自己的槽位。
 
                   检查任务的 app 事件为单个任务完成：

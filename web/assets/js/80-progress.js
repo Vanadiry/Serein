@@ -154,8 +154,10 @@ function showProgressModal(title, cancel) {
             var sec = times ? times[String(activeItems[i].id)] : undefined;
             el.textContent = sec === undefined || sec === null ? "" : sec + "s";
             var slow = sec !== undefined && sec !== null && sec >= 10;
-            var labelEl = rows[i].querySelector("[data-prog-label]");
-            if (labelEl) labelEl.classList.toggle("text-warn", slow);
+            var labels = rows[i].querySelectorAll("[data-prog-label]");
+            for (var j = 0; j < labels.length; j++) {
+                labels[j].classList.toggle("text-warn", slow);
+            }
             el.classList.toggle("text-warn", slow);
             el.classList.toggle("text-sub", !slow);
         }
@@ -221,15 +223,21 @@ function showProgressModal(title, cancel) {
             }
             listEl.innerHTML = list
                 .map(function (item) {
-                    var label = item.label || "";
+                    var tracker = item.tracker_name || "";
+                    var appId = item.app_id || item.label || "";
                     return (
-                        '<div class="flex items-center justify-between gap-3 min-w-0 text-sm text-text" data-prog-id="' +
+                        '<div class="grid grid-cols-[7em_minmax(0,1fr)_auto] items-center gap-3 min-w-0 text-sm text-text" data-prog-id="' +
                         escapeAttr(String(item.id)) +
                         '">' +
-                        '<span class="truncate" data-prog-label title="' +
-                        escapeAttr(label) +
+                        '<span class="truncate text-left" data-prog-label title="' +
+                        escapeAttr(tracker) +
                         '">' +
-                        escapeHtml(label) +
+                        escapeHtml(tracker) +
+                        "</span>" +
+                        '<span class="truncate text-left" data-prog-label title="' +
+                        escapeAttr(appId) +
+                        '">' +
+                        escapeHtml(appId) +
                         "</span>" +
                         '<span class="shrink-0 text-xs text-sub" data-prog-time></span>' +
                         "</div>"

@@ -1094,11 +1094,12 @@ func (s *Server) buildCheckList(trackerIDs []string, idFilter map[string][]strin
 }
 
 type activeTask struct {
-	Slot      int    `json:"slot"`
-	ID        int    `json:"id"`
-	TrackerID string `json:"tracker_id,omitempty"`
-	AppID     string `json:"app_id,omitempty"`
-	Label     string `json:"label"`
+	Slot        int    `json:"slot"`
+	ID          int    `json:"id"`
+	TrackerID   string `json:"tracker_id,omitempty"`
+	TrackerName string `json:"tracker_name,omitempty"`
+	AppID       string `json:"app_id,omitempty"`
+	Label       string `json:"label"`
 }
 
 type checkActive struct {
@@ -1121,11 +1122,12 @@ func (a *checkActive) start(task checkTask, slot int) {
 		return
 	}
 	a.slots[slot] = &activeTask{
-		Slot:      slot,
-		ID:        task.id,
-		TrackerID: task.trackerID,
-		AppID:     task.appID,
-		Label:     task.label(),
+		Slot:        slot,
+		ID:          task.id,
+		TrackerID:   task.trackerID,
+		TrackerName: task.trackerName,
+		AppID:       task.appID,
+		Label:       task.label(),
 	}
 	a.emitLocked()
 }
