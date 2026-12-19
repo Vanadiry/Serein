@@ -153,6 +153,11 @@ function showProgressModal(title, cancel) {
             if (!el) continue;
             var sec = times ? times[String(activeItems[i].id)] : undefined;
             el.textContent = sec === undefined || sec === null ? "" : sec + "s";
+            var slow = sec !== undefined && sec !== null && sec >= 10;
+            var labelEl = rows[i].querySelector("[data-prog-label]");
+            if (labelEl) labelEl.classList.toggle("text-warn", slow);
+            el.classList.toggle("text-warn", slow);
+            el.classList.toggle("text-sub", !slow);
         }
     }
     function close() {
@@ -221,7 +226,7 @@ function showProgressModal(title, cancel) {
                         '<div class="flex items-center justify-between gap-3 min-w-0 text-sm text-text" data-prog-id="' +
                         escapeAttr(String(item.id)) +
                         '">' +
-                        '<span class="truncate" title="' +
+                        '<span class="truncate" data-prog-label title="' +
                         escapeAttr(label) +
                         '">' +
                         escapeHtml(label) +
