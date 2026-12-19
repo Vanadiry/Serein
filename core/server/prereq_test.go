@@ -62,7 +62,7 @@ func buildPreReqTask(t *testing.T, s *Server, appID string) (checkTask, *checkEr
 	tasks := s.buildCheckTasks([]checkAllTracker{{
 		id: "T", name: "T", typ: "app",
 		entries: []store.TrackerEntry{{AppID: appID}},
-	}}, ce)
+	}}, ce, nil)
 	if len(tasks) != 1 {
 		t.Fatalf("应产生 1 个任务，实际 %d 个（错误：%+v）", len(tasks), ce.snapshot())
 	}

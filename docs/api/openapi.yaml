@@ -245,7 +245,9 @@ paths:
 
                   检查任务的 app 事件为单个任务完成：
                   data: {"step":"app","name":"桌面：Blender","done":1,"total":10}
-                  检查结束时 done 事件携带本次检查的全部 errors。
+                  检查结束时 done 事件携带本次检查的全部 errors，以及按 Tracker 分组的失败应用 failed：
+                  data: {"step":"done","errors":[],"failed":{"pc-developer":["Blender"]}}
+                  failed 仅包含明确失败的应用（不含 warnings），可直接作为 /api/check 的 scope=ids 请求体。
         "404": { description: 任务不存在或已过期 }
       parameters:
         - name: task_id

@@ -3,13 +3,17 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/vanadiry/serein/core/checker"
 	"github.com/vanadiry/serein/core/progress"
+	"github.com/vanadiry/serein/core/store"
 )
 
 // 错误必须随 done 事件返回，不另开接口、不写入结果缓存
@@ -19,7 +23,7 @@ func TestCheckErrorsRideOnDoneEvent(t *testing.T) {
 	report := ce.scoped(tracker)
 	report(CheckError{Name: "整条目失败", Message: "boom"})
 	// 结果里的 per-platform 错误与告警也要收进来
-	recordResultErrors(ce, tracker, []checker.CheckResponse{{
+	recordResultErrors(ce, nil, tracker, tracker, []checker.CheckResponse{{
 		AppID: "HMCL", Name: "HMCL",
 		Platforms: map[string]checker.CheckPlatform{
 			"windows": {Error: "HTTP 500"},
@@ -67,6 +71,70 @@ func TestCheckErrorsRideOnDoneEvent(t *testing.T) {
 	// 断线重连靠的就是这条，payload 必须带上错误列表
 	if !strings.Contains(raw, "errors") {
 		t.Error("错误列表不在结束事件里，重连就拿不到了")
+	}
+}
+
+// recordResultErrors 只把明确错误记为 failed，warnings 不算失败
+func TestRecordResultErrorsCollectsFailedApps(t *testing.T) {
+	ce := &checkErrs{}
+	failed := &checkFailed{}
+	recordResultErrors(ce, failed, "trk", "Tracker", []checker.CheckResponse{
+		{AppID: "bad", Name: "Bad", Platforms: map[string]checker.CheckPlatform{
+			"windows": {Error: "HTTP 500"},
+			"macos":   {LatestVersion: "1"},
+		}},
+		{AppID: "warn", Name: "Warn", Platforms: map[string]checker.CheckPlatform{
+			"windows": {LatestVersion: "1", Warnings: []string{"warning only"}},
+		}},
+	})
+	got := failed.snapshot()
+	if len(got) != 1 || len(got["trk"]) != 1 || got["trk"][0] != "bad" {
+		t.Fatalf("failed 应只含 bad，实际 %v", got)
+	}
+	if len(ce.snapshot()) != 2 {
+		t.Fatalf("错误与告警仍应展示，实际 %v", ce.snapshot())
+	}
+}
+
+// 任务通过 task.report 上报失败时，应自动补齐 tracker_id / app_id 并记入 failed
+func TestBuildCheckTasksReportCollectsFailed(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, "rules", "test")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	body := `[info]
+app_id = "a"
+name = "A"
+platforms = ["windows"]
+
+[config]
+type = "regex"
+url = "https://example.com"
+v_position = "(\\d+(?:\\.\\d+)*)"
+d_position = "(https://example\\.com/[^\"]+)"
+`
+	if err := os.WriteFile(filepath.Join(dir, "r.toml"), []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	ce := &checkErrs{}
+	failed := &checkFailed{}
+	tasks := s.buildCheckTasks([]checkAllTracker{{
+		id: "trk", name: "Tracker", typ: "app",
+		entries: []store.TrackerEntry{{AppID: "a"}},
+	}}, ce, failed)
+	if len(tasks) != 1 {
+		t.Fatalf("tasks=%+v", tasks)
+	}
+	tasks[0].reportError(errors.New("boom"))
+	got := failed.snapshot()
+	if len(got["trk"]) != 1 || got["trk"][0] != "a" {
+		t.Fatalf("failed 未记录任务失败: %v", got)
+	}
+	errs := ce.snapshot()
+	if len(errs) != 1 || errs[0].Tracker != "Tracker" || errs[0].AppID != "a" {
+		t.Fatalf("错误应补齐 Tracker/AppID: %+v", errs)
 	}
 }
 

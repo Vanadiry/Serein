@@ -301,13 +301,56 @@ func (c *checkErrs) snapshot() []CheckError {
 	return c.items
 }
 
+// checkFailed 收集本次检查中明确失败的应用，按 Tracker 分组；不含 warnings
+// 供 done 事件下发，前端用于“重新检查失败项”
+type checkFailed struct {
+	mu        sync.Mutex
+	seen      map[string]map[string]bool
+	byTracker map[string][]string
+}
+
+func (f *checkFailed) add(trackerID, appID string) {
+	if trackerID == "" || appID == "" {
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.seen == nil {
+		f.seen = make(map[string]map[string]bool)
+		f.byTracker = make(map[string][]string)
+	}
+	if f.seen[trackerID] == nil {
+		f.seen[trackerID] = make(map[string]bool)
+	}
+	if f.seen[trackerID][appID] {
+		return
+	}
+	f.seen[trackerID][appID] = true
+	f.byTracker[trackerID] = append(f.byTracker[trackerID], appID)
+}
+
+func (f *checkFailed) snapshot() map[string][]string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make(map[string][]string, len(f.byTracker))
+	for tracker, apps := range f.byTracker {
+		cp := append([]string(nil), apps...)
+		sort.Strings(cp)
+		out[tracker] = cp
+	}
+	return out
+}
+
 // recordResultErrors 把一次取数结果里的错误与告警收进收集器
 // 直接遍历内存里的 results 而非结果缓存，所以天然只含本次的错误
-func recordResultErrors(ce *checkErrs, tracker string, results []checker.CheckResponse) {
+func recordResultErrors(ce *checkErrs, failed *checkFailed, trackerID, tracker string, results []checker.CheckResponse) {
 	for _, r := range results {
 		for os, cp := range r.Platforms {
 			if cp.Error != "" {
 				ce.add(CheckError{Tracker: tracker, AppID: r.AppID, Name: r.Name, OS: os, Message: cp.Error})
+				if failed != nil {
+					failed.add(trackerID, r.AppID)
+				}
 			}
 			for _, w := range cp.Warnings {
 				ce.add(CheckError{Tracker: tracker, AppID: r.AppID, Name: r.Name, OS: os, Message: w})
@@ -387,7 +430,7 @@ func (s *Server) confirmVersionLocked(appID string, versions map[string]string) 
 
 // buildCheckTasks 将所有 Tracker 的检查条目展开为全局任务列表
 // 前置请求与真正的检查都在任务执行阶段完成，统一受并发池限制
-func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs) []checkTask {
+func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs, failed *checkFailed) []checkTask {
 	rules := s.getRules()
 	userData, udErr := s.loadUserDataErr()
 	if udErr != nil {
@@ -401,7 +444,20 @@ func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs) []checkT
 		tasks = append(tasks, t)
 	}
 	for _, tr := range list {
-		report := ce.scoped(tr.name)
+		reportFor := func(appID string) func(CheckError) {
+			return func(e CheckError) {
+				if e.Tracker == "" {
+					e.Tracker = tr.name
+				}
+				if e.AppID == "" {
+					e.AppID = appID
+				}
+				ce.add(e)
+				if failed != nil {
+					failed.add(tr.id, appID)
+				}
+			}
+		}
 		if tr.typ == "msvsix" || tr.typ == "openvsx" {
 			for _, entry := range tr.entries {
 				add(checkTask{
@@ -412,7 +468,7 @@ func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs) []checkT
 					typ:         tr.typ,
 					entry:       entry,
 					userData:    userData,
-					report:      report,
+					report:      reportFor(entry.AppID),
 				})
 			}
 			continue
@@ -430,7 +486,7 @@ func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs) []checkT
 				rule:        rule,
 				entry:       entry,
 				userData:    userData,
-				report:      report,
+				report:      reportFor(rule.Info.AppID),
 			})
 		}
 	}
@@ -1044,12 +1100,13 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 	// 错误随 done 事件一次性返回：收集器只是本次调用的局部状态
 	// 不注册、不出接口、不写入结果缓存
 	ce := &checkErrs{}
+	failed := &checkFailed{}
 	defer func() {
 		items := ce.snapshot()
 		if items == nil {
 			items = []CheckError{}
 		}
-		p.SetFinalEvent(map[string]any{"errors": items})
+		p.SetFinalEvent(map[string]any{"errors": items, "failed": failed.snapshot()})
 		p.Close()
 	}()
 	ctx := p.Context()
@@ -1059,7 +1116,7 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 	}
 	totalApps := p.Total
 
-	tasks := s.buildCheckTasks(list, ce)
+	tasks := s.buildCheckTasks(list, ce, failed)
 	active := newCheckActive(p, conc)
 	directClient := httpx.DefaultClient()
 
@@ -1112,7 +1169,7 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 		// per-platform 错误与告警在此收集，不能挂在提交阶段
 		// 取消时提交不执行，挂在那里会一条都收不上。遍历的是内存里的 results
 		// 遍历的是内存里的 results 而非结果缓存，所以天然只含本次的错误
-		recordResultErrors(ce, t.name, results)
+		recordResultErrors(ce, failed, t.id, t.name, results)
 
 		// savePartial：指定范围检查时，取消也保留已完成的部分；全部检查时不覆盖未完成的桶
 		// replace：整表检查整桶替换；单条/按 id 检查只 upsert（保留该桶其它 app 的结果）

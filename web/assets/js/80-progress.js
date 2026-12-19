@@ -319,7 +319,14 @@ async function asyncCheck(apiPath, body, onDone) {
         evt.close();
         pm.close();
         // 终止提示统一由 showCheckDone 展示，这里不再额外弹一个
-        onDone(!!d.cancelled, d.errors || [], d.overflow || 0, false, !!lost);
+        onDone(
+            !!d.cancelled,
+            d.errors || [],
+            d.overflow || 0,
+            false,
+            !!lost,
+            d.failed || {}
+        );
     }
 
     evt.onmessage = function (e) {

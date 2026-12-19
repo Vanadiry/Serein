@@ -13,6 +13,7 @@
     let multiSelect = $state(false);
     let selectedTrackers = $state([]);
 
+    let failedTargets = {};
     let prevMainView = "placeholder";
     let detailSeq = 0;
 
@@ -193,15 +194,72 @@
         window.showStatusToasts(detail);
     }
 
+    function updateFailedButton() {
+        var btn = document.getElementById("btn-check-failed");
+        if (!btn) return;
+        var count = 0;
+        Object.keys(failedTargets).forEach(function (k) {
+            count += failedTargets[k].length;
+        });
+        btn.style.display = count > 0 ? "" : "none";
+        btn.title = count > 0 ? "重新检查 " + count + " 个失败应用" : "";
+    }
+
+    function setFailedTargets(failed) {
+        var next = {};
+        if (failed && typeof failed === "object") {
+            Object.keys(failed).forEach(function (trackerId) {
+                var apps = Array.isArray(failed[trackerId])
+                    ? failed[trackerId].filter(function (id) {
+                          return typeof id === "string" && id;
+                      })
+                    : [];
+                if (apps.length) next[trackerId] = apps;
+            });
+        }
+        failedTargets = next;
+        updateFailedButton();
+    }
+
+    function retryFailed() {
+        var ids = {};
+        var count = 0;
+        Object.keys(failedTargets).forEach(function (trackerId) {
+            ids[trackerId] = failedTargets[trackerId].slice();
+            count += ids[trackerId].length;
+        });
+        if (!count) return;
+        runCheck(
+            { scope: "ids", ids: ids },
+            function (cancelled, errs, overflow, empty, lost) {
+                showCheckDone(cancelled, errs, overflow, empty, lost);
+                if (lost) {
+                    loadTrackers();
+                    return;
+                }
+                if (currentTracker) {
+                    reloadCheckResults();
+                    loadTrackerDetail(currentTracker);
+                }
+                loadTrackers();
+            },
+            null
+        );
+    }
+
     function runCheck(body, onDone, confirmMsg) {
+        var done = function (cancelled, errs, overflow, empty, lost, failed) {
+            if (!lost) setFailedTargets(failed || {});
+            if (onDone) onDone(cancelled, errs, overflow, empty, lost);
+        };
         if (confirmMsg) {
             window.confirmDialog(
                 confirmMsg,
-                () => window.asyncCheck("/api/check", body, onDone),
+                () => window.asyncCheck("/api/check", body, done),
                 { title: "检查更新", okText: "开始检查" }
             );
         } else {
-            window.asyncCheck("/api/check", body, onDone);
+            window.asyncCheck("/api/check", body, done);
         }
     }
 
@@ -511,6 +569,9 @@
     onMount(function () {
         window.renderTopbar("应用");
         window.loadTrackers = loadTrackers;
+        var btnCheckFailed = document.getElementById("btn-check-failed");
+        if (btnCheckFailed) btnCheckFailed.onclick = retryFailed;
+        updateFailedButton();
         var btnCheckAll = document.getElementById("btn-check-all");
         if (btnCheckAll) btnCheckAll.onclick = checkAll;
         var btnTrackerCheck = document.getElementById("btn-tracker-check");
@@ -539,6 +600,8 @@
 
     onDestroy(function () {
         detailSeq++;
+        var btnCheckFailed = document.getElementById("btn-check-failed");
+        if (btnCheckFailed) btnCheckFailed.onclick = null;
         var btnCheckAll = document.getElementById("btn-check-all");
         if (btnCheckAll) btnCheckAll.onclick = null;
         var btnTrackerCheck = document.getElementById("btn-tracker-check");
