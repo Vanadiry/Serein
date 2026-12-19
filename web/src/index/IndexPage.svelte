@@ -65,6 +65,22 @@
         setCheckResults(next);
     }
 
+    async function reloadCheckResults() {
+        if (!currentTracker) return;
+        var id = currentTracker;
+        var data;
+        try {
+            data = await window.api(
+                "/api/check/result/" + encodeURIComponent(id)
+            );
+        } catch (e) {
+            window.showRequestError(e);
+            return;
+        }
+        if (currentTracker !== id) return;
+        mergeCheckResults((data && data.results) || []);
+    }
+
     function hasAppUpdate(app) {
         return isActionableUpdate(app, checkResults[app.app_id]);
     }
@@ -276,7 +292,11 @@
         if (!cr) return;
         var body = { app_id: appId };
         for (const [os, p] of Object.entries(cr.platforms || {})) {
-            if (p.version_status === "update" && p.latest_version) {
+            if (
+                (p.version_status === "update" ||
+                    p.version_status === "older") &&
+                p.latest_version
+            ) {
                 body[os] = p.latest_version;
             }
         }
@@ -288,9 +308,7 @@
             return;
         }
         if (res && res.error) return;
-        var next = { ...checkResults };
-        delete next[appId];
-        setCheckResults(next);
+        await reloadCheckResults();
         await loadTrackerDetail(currentTracker);
         loadTrackers();
     }
@@ -483,9 +501,7 @@
             }
             window.closeModal(modal);
             if (versionsChanged) {
-                var next = { ...checkResults };
-                delete next[appId];
-                setCheckResults(next);
+                await reloadCheckResults();
             }
             await loadTrackerDetail(currentTracker);
             loadTrackers();

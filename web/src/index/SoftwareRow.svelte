@@ -2,12 +2,12 @@
     import PlatformIcon from "../lib/PlatformIcon.svelte";
     import VersionDisplay from "./VersionDisplay.svelte";
     import { formatRelativeTime, formatLocalTime } from "./time.js";
-    import { highlightStatusOf, isActionableUpdate } from "./version.js";
+    import { canConfirmUpdate, highlightStatusOf } from "./version.js";
 
     let { app, checked, onConfirm, onEdit, onOpenLinks, onRefresh } = $props();
 
     let highlightStatus = $derived(highlightStatusOf(app, checked));
-    let actionableUpdate = $derived(isActionableUpdate(app, checked));
+    let canConfirm = $derived(canConfirmUpdate(app, checked));
     let st = $derived(window.statusInfo(app.status));
 
     let rowStyle = $derived.by(function () {
@@ -136,16 +136,16 @@
                         draggable="false"
                     />
                 </span>
-            {:else if actionableUpdate}
+            {:else if canConfirm}
                 <button
                     type="button"
                     onclick={() => onConfirm(app.app_id)}
                     class="border-0 bg-transparent p-0 cursor-pointer w-7 h-7 shrink-0 inline-flex items-center justify-center"
-                    data-tip="确认这个更新"
-                    onmouseenter={(e) => window.showTooltip(e, "确认这个更新")}
+                    data-tip="确认这个版本"
+                    onmouseenter={(e) => window.showTooltip(e, "确认这个版本")}
                     onmouseleave={() => window.hideTooltip()}
                 >
-                    {@html window.iconYes("应用更新", "w-5 h-5")}
+                    {@html window.iconYes("确认版本", "w-5 h-5")}
                 </button>
             {/if}
         </span>

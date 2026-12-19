@@ -11,6 +11,13 @@ export function isActionableUpdate(app, checked) {
     return !!app && !app.locked && versionStatusOf(checked) === "update";
 }
 
+// 可确认版本变化：更新和较旧版本都允许手动确认（锁定后禁止）
+export function canConfirmUpdate(app, checked) {
+    if (!app || app.locked) return false;
+    var status = versionStatusOf(checked);
+    return status === "update" || status === "older";
+}
+
 // 行高亮状态：锁定应用不参与更新/较旧高亮
 export function highlightStatusOf(app, checked) {
     if (app && app.locked) return "";
