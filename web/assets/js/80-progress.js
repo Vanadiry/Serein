@@ -151,7 +151,7 @@ function showProgressModal(title, cancel) {
         for (var i = 0; i < rows.length && i < activeItems.length; i++) {
             var el = rows[i].querySelector("[data-prog-time]");
             if (!el) continue;
-            var sec = times ? times[activeItems[i]] : undefined;
+            var sec = times ? times[String(activeItems[i].id)] : undefined;
             el.textContent = sec === undefined || sec === null ? "" : sec + "s";
         }
     }
@@ -190,9 +190,16 @@ function showProgressModal(title, cancel) {
             if (cancelling || closed) return;
             card.querySelector("#prog-status").textContent = text || "";
         },
-        setActive: function (items, times) {
+        setActive: function (slots, times) {
             if (cancelling || closed) return;
-            var list = Array.isArray(items) ? items : [];
+            var raw = Array.isArray(slots) ? slots : [];
+            var list = raw
+                .filter(function (item) {
+                    return item && typeof item === "object";
+                })
+                .sort(function (a, b) {
+                    return (a.slot || 0) - (b.slot || 0);
+                });
             activeItems = list;
             var wrap = card.querySelector("#prog-active-wrap");
             var count = card.querySelector("#prog-active-count");
@@ -209,12 +216,15 @@ function showProgressModal(title, cancel) {
             }
             listEl.innerHTML = list
                 .map(function (item) {
+                    var label = item.label || "";
                     return (
-                        '<div class="flex items-center justify-between gap-3 min-w-0 text-sm text-text">' +
-                        '<span class="truncate" title="' +
-                        escapeAttr(item) +
+                        '<div class="flex items-center justify-between gap-3 min-w-0 text-sm text-text" data-prog-id="' +
+                        escapeAttr(String(item.id)) +
                         '">' +
-                        escapeHtml(item) +
+                        '<span class="truncate" title="' +
+                        escapeAttr(label) +
+                        '">' +
+                        escapeHtml(label) +
                         "</span>" +
                         '<span class="shrink-0 text-xs text-sub" data-prog-time></span>' +
                         "</div>"
@@ -280,8 +290,9 @@ async function asyncCheck(apiPath, body, onDone) {
         var times = {};
         for (var i = 0; i < lastActive.length; i++) {
             var item = lastActive[i];
-            var st = activeStarted.has(item) ? activeStarted.get(item) : now;
-            times[item] = Math.floor((now - st) / 1000);
+            var key = String(item.id);
+            var st = activeStarted.has(key) ? activeStarted.get(key) : now;
+            times[key] = Math.floor((now - st) / 1000);
         }
         return times;
     }
@@ -325,19 +336,23 @@ async function asyncCheck(apiPath, body, onDone) {
             return;
         }
         if (d.step === "active") {
-            var items = Array.isArray(d.items) ? d.items : [];
+            var slots = Array.isArray(d.slots) ? d.slots : [];
+            var items = slots.filter(function (item) {
+                return item && typeof item === "object";
+            });
             var now = Date.now();
             var nextStart = new Map();
             for (var i = 0; i < items.length; i++) {
                 var item = items[i];
+                var key = String(item.id);
                 nextStart.set(
-                    item,
-                    activeStarted.has(item) ? activeStarted.get(item) : now
+                    key,
+                    activeStarted.has(key) ? activeStarted.get(key) : now
                 );
             }
             activeStarted = nextStart;
             lastActive = items;
-            pendingActive = items;
+            pendingActive = slots;
             if (!activeRaf) activeRaf = requestAnimationFrame(flushActive);
             return;
         }

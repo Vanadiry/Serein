@@ -697,6 +697,80 @@ func runConcurrentHooked[T any, R any](
 	return results
 }
 
+// runConcurrentSlots 固定并发槽位模型：每个 worker 固定占有一个 slot 编号，
+// 任务结束后同一个 worker 取下一个任务补位，onStart 可拿到稳定的槽位号
+func runConcurrentSlots[T any, R any](
+	ctx context.Context,
+	items []T,
+	conc int,
+	run func(context.Context, T) (R, error),
+	onError func(T, error),
+	record func(T, R),
+	onStart func(T, int),
+	onFinish func(T, R, error),
+) []R {
+	if conc < 1 {
+		conc = 1
+	}
+	type job struct{ item T }
+	jobs := make(chan job)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	var results []R
+	for slot := 0; slot < conc; slot++ {
+		wg.Add(1)
+		go func(slot int) {
+			defer wg.Done()
+			for j := range jobs {
+				if ctx.Err() != nil {
+					continue
+				}
+				it := j.item
+				if onStart != nil {
+					onStart(it, slot)
+				}
+				var resp R
+				var err error
+				func() {
+					defer func() {
+						if r := recover(); r != nil {
+							log.LogfError("[check] 检查条目时 panic: %v\n%s", r, debug.Stack())
+							err = fmt.Errorf("panic: %v", r)
+						}
+					}()
+					resp, err = run(ctx, it)
+				}()
+				if err != nil {
+					if !errors.Is(err, context.Canceled) && onError != nil {
+						onError(it, err)
+					}
+				} else {
+					mu.Lock()
+					results = append(results, resp)
+					mu.Unlock()
+					if record != nil {
+						record(it, resp)
+					}
+				}
+				if onFinish != nil {
+					onFinish(it, resp, err)
+				}
+			}
+		}(slot)
+	}
+feed:
+	for _, it := range items {
+		select {
+		case jobs <- job{item: it}:
+		case <-ctx.Done():
+			break feed
+		}
+	}
+	close(jobs)
+	wg.Wait()
+	return results
+}
+
 func mergeResults(results []checker.CheckResponse) []checker.CheckResponse {
 	merged := make(map[string]*checker.CheckResponse)
 	for i := range results {
@@ -908,53 +982,62 @@ func (s *Server) buildCheckList(trackerIDs []string, idFilter map[string][]strin
 	return list
 }
 
+type activeTask struct {
+	Slot      int    `json:"slot"`
+	ID        int    `json:"id"`
+	TrackerID string `json:"tracker_id,omitempty"`
+	AppID     string `json:"app_id,omitempty"`
+	Label     string `json:"label"`
+}
+
 type checkActive struct {
 	mu    sync.Mutex
-	order []int
-	names map[int]string
+	slots []*activeTask
 	p     *progress.Progress
 }
 
-func newCheckActive(p *progress.Progress) *checkActive {
-	return &checkActive{names: make(map[int]string), p: p}
+func newCheckActive(p *progress.Progress, conc int) *checkActive {
+	if conc < 1 {
+		conc = 1
+	}
+	return &checkActive{slots: make([]*activeTask, conc), p: p}
 }
 
-func (a *checkActive) start(task checkTask) {
+func (a *checkActive) start(task checkTask, slot int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if _, ok := a.names[task.id]; !ok {
-		a.order = append(a.order, task.id)
+	if slot < 0 || slot >= len(a.slots) {
+		return
 	}
-	a.names[task.id] = task.label()
+	a.slots[slot] = &activeTask{
+		Slot:      slot,
+		ID:        task.id,
+		TrackerID: task.trackerID,
+		AppID:     task.appID,
+		Label:     task.label(),
+	}
 	a.emitLocked()
 }
 
 func (a *checkActive) finish(task checkTask) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if _, ok := a.names[task.id]; !ok {
-		return
-	}
-	delete(a.names, task.id)
-	next := make([]int, 0, len(a.order))
-	for _, id := range a.order {
-		if _, ok := a.names[id]; ok {
-			next = append(next, id)
+	for i, item := range a.slots {
+		if item != nil && item.ID == task.id {
+			a.slots[i] = nil
+			a.emitLocked()
+			return
 		}
 	}
-	a.order = next
-	a.emitLocked()
 }
 
 func (a *checkActive) emitLocked() {
 	if a.p == nil {
 		return
 	}
-	items := make([]string, 0, len(a.order))
-	for _, id := range a.order {
-		items = append(items, a.names[id])
-	}
-	a.p.SendMap(map[string]any{"step": "active", "items": items})
+	slots := make([]*activeTask, len(a.slots))
+	copy(slots, a.slots)
+	a.p.SendMap(map[string]any{"step": "active", "slots": slots})
 }
 
 func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, savePartial, replace bool) {
@@ -977,7 +1060,7 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 	totalApps := p.Total
 
 	tasks := s.buildCheckTasks(list, ce)
-	active := newCheckActive(p)
+	active := newCheckActive(p, conc)
 	directClient := httpx.DefaultClient()
 
 	var doneMu sync.Mutex
@@ -1003,13 +1086,13 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 		p.Send("app", task.label(), d, totalApps)
 	}
 
-	runConcurrentHooked(ctx, tasks, conc,
+	runConcurrentSlots(ctx, tasks, conc,
 		func(ctx context.Context, task checkTask) ([]checker.CheckResponse, error) {
 			return s.runCheckTask(ctx, task, directClient)
 		},
 		nil,
 		nil,
-		func(task checkTask) { active.start(task) },
+		func(task checkTask, slot int) { active.start(task, slot) },
 		func(task checkTask, results []checker.CheckResponse, err error) {
 			active.finish(task)
 			if errors.Is(err, context.Canceled) {

@@ -48,48 +48,88 @@ func TestRunConcurrentHookedStartsAfterSemaphore(t *testing.T) {
 	}
 }
 
-// 活动列表事件应为启动顺序的完整快照
-func TestCheckActiveSnapshots(t *testing.T) {
+// active 事件应为固定槽位快照：任务结束只清空自己的槽位，不移动其他槽位
+func TestCheckActiveSlotsSnapshots(t *testing.T) {
 	p := progress.NewProgress(0)
 	<-p.Channel // 排掉 NewProgress 的 start
-	active := newCheckActive(p)
-	a := checkTask{id: 0, trackerName: "桌面", name: "A"}
-	b := checkTask{id: 1, trackerName: "移动", name: "B"}
-	active.start(a)
-	active.start(b)
+	active := newCheckActive(p, 2)
+	a := checkTask{id: 0, trackerID: "t1", appID: "a", trackerName: "桌面", name: "A"}
+	b := checkTask{id: 1, trackerID: "t2", appID: "b", trackerName: "移动", name: "B"}
+	c := checkTask{id: 2, trackerID: "t3", appID: "c", trackerName: "移动", name: "C"}
+	active.start(a, 0)
+	active.start(b, 1)
 	active.finish(a)
+	active.start(c, 0)
 	active.finish(b)
+	active.finish(c)
+	active.finish(a)
 
-	want := [][]string{
-		{"桌面：A"},
-		{"桌面：A", "移动：B"},
-		{"移动：B"},
-		{},
+	type slot struct {
+		Slot      int    `json:"slot"`
+		ID        int    `json:"id"`
+		TrackerID string `json:"tracker_id"`
+		AppID     string `json:"app_id"`
+		Label     string `json:"label"`
 	}
-	for i, w := range want {
+	read := func() []*slot {
+		t.Helper()
 		select {
 		case data := <-p.Channel:
 			var evt struct {
-				Step  string   `json:"step"`
-				Items []string `json:"items"`
+				Step  string  `json:"step"`
+				Slots []*slot `json:"slots"`
 			}
 			if err := json.Unmarshal([]byte(data), &evt); err != nil {
-				t.Fatalf("事件 %d 解析失败: %v (%s)", i, err, data)
+				t.Fatalf("事件解析失败: %v (%s)", err, data)
 			}
 			if evt.Step != "active" {
-				t.Fatalf("事件 %d step=%q, want active", i, evt.Step)
+				t.Fatalf("step=%q, want active", evt.Step)
 			}
-			if len(evt.Items) != len(w) {
-				t.Fatalf("事件 %d items=%v, want %v", i, evt.Items, w)
-			}
-			for j := range w {
-				if evt.Items[j] != w[j] {
-					t.Fatalf("事件 %d items=%v, want %v", i, evt.Items, w)
-				}
-			}
+			return evt.Slots
 		case <-time.After(time.Second):
-			t.Fatalf("等待第 %d 条 active 事件超时", i)
+			t.Fatal("等待 active 事件超时")
+			return nil
 		}
+	}
+	check := func(got []*slot, want [2]int) {
+		t.Helper()
+		if len(got) != 2 {
+			t.Fatalf("槽位数量=%d, want 2", len(got))
+		}
+		for i, id := range want {
+			if id < 0 {
+				if got[i] != nil {
+					t.Fatalf("槽位 %d 应为空，实际 %+v", i, got[i])
+				}
+				continue
+			}
+			if got[i] == nil || got[i].ID != id || got[i].Slot != i {
+				t.Fatalf("槽位 %d 期望 id=%d，实际 %+v", i, id, got[i])
+			}
+		}
+	}
+
+	// start a slot0
+	got := read()
+	check(got, [2]int{0, -1})
+	if got[0].AppID != "a" || got[0].TrackerID != "t1" || got[0].Label != "桌面：A" {
+		t.Errorf("槽位任务字段不完整: %+v", got[0])
+	}
+	// start b slot1
+	check(read(), [2]int{0, 1})
+	// finish a -> slot0 empty，slot1 不动
+	check(read(), [2]int{-1, 1})
+	// start c slot0 -> 复用空出的槽位，slot1 不动
+	check(read(), [2]int{2, 1})
+	// finish b -> slot0 仍为 c
+	check(read(), [2]int{2, -1})
+	// finish c -> 全空
+	check(read(), [2]int{-1, -1})
+	// 重复 finish 不应发事件
+	select {
+	case data := <-p.Channel:
+		t.Fatalf("重复 finish 不应发送事件: %s", data)
+	default:
 	}
 }
 
