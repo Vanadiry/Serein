@@ -14,9 +14,11 @@
     let selectedTrackers = $state([]);
     let allChecked = $state(false);
     let checkMenuOpen = $state(false);
+    let checkMenuClosing = $state(false);
 
     let prevMainView = "placeholder";
     let detailSeq = 0;
+    let checkMenuTimer = 0;
 
     $effect(function () {
         window.checkResults = checkResults;
@@ -29,7 +31,8 @@
             multiSelect,
             selectedTrackers,
             allChecked,
-            checkMenuOpen
+            checkMenuOpen,
+            checkMenuClosing
         });
     });
 
@@ -259,22 +262,47 @@
         );
     }
 
-    function moreMenuHtml(items, open) {
+    function moreMenuHtml(items, open, closing) {
         var hasUsable = items.some(function (item) {
             return !item.disabled;
         });
+        var rendered = open || closing;
         return (
-            '<div class="check-menu-wrap">' +
+            '<div class="check-menu-wrap' +
+            (open ? " is-open" : "") +
+            '">' +
             '<button type="button" data-check-toggle-menu' +
             (hasUsable ? "" : ' data-check-menu-empty="1"') +
-            ' class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent whitespace-nowrap">更多检查 <span class="font-ui">▾</span></button>' +
-            (open && items.length
-                ? '<div class="check-menu">' +
+            ' class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent whitespace-nowrap"><span class="check-more-label">更多<img src="/assets/svg/chevron-down.svg" alt="" draggable="false" class="check-more-chevron"></span></button>' +
+            (rendered && items.length
+                ? '<div class="check-menu ' +
+                  (closing ? "check-menu-closing" : "check-menu-open") +
+                  '">' +
                   items.map(checkMenuItemHtml).join("") +
                   "</div>"
                 : "") +
             "</div>"
         );
+    }
+
+    function openCheckMenu() {
+        if (checkMenuTimer) {
+            clearTimeout(checkMenuTimer);
+            checkMenuTimer = 0;
+        }
+        checkMenuClosing = false;
+        checkMenuOpen = true;
+    }
+
+    function closeCheckMenu() {
+        if (!checkMenuOpen) return;
+        checkMenuOpen = false;
+        checkMenuClosing = true;
+        if (checkMenuTimer) clearTimeout(checkMenuTimer);
+        checkMenuTimer = setTimeout(function () {
+            checkMenuTimer = 0;
+            checkMenuClosing = false;
+        }, 120);
     }
 
     function renderCheckActions(st) {
@@ -365,7 +393,9 @@
                     )
                 );
             }
-            parts.push(moreMenuHtml(items, st.checkMenuOpen));
+            parts.push(
+                moreMenuHtml(items, st.checkMenuOpen, st.checkMenuClosing)
+            );
         } else if (cur && cur.checked) {
             var cc2 = countsForTracker(cur);
             if (cc2.missing > 0) {
@@ -399,7 +429,8 @@
             parts.push(
                 moreMenuHtml(
                     [checkMenuItem("tracker", "检查当前 Tracker")],
-                    st.checkMenuOpen
+                    st.checkMenuOpen,
+                    st.checkMenuClosing
                 )
             );
         } else if (cur) {
@@ -447,10 +478,12 @@
     function onTopbarActionsClick(e) {
         var slot = document.getElementById("index-check-actions");
         if (!slot || !slot.contains(e.target)) return;
+        // 阻止冒泡到 document，避免重绘替换按钮后全局点击监听误判为“点了外部”而立即关闭菜单
+        e.stopPropagation();
         var toggle = e.target.closest("[data-check-toggle-menu]");
         if (toggle) {
             if (checkMenuOpen) {
-                checkMenuOpen = false;
+                closeCheckMenu();
                 return;
             }
             if (toggle.hasAttribute("data-check-menu-empty")) {
@@ -463,24 +496,28 @@
                 );
                 return;
             }
-            checkMenuOpen = true;
+            openCheckMenu();
             return;
         }
         var btn = e.target.closest("[data-check-action]");
         if (!btn || btn.disabled) return;
-        if (checkMenuOpen) checkMenuOpen = false;
+        closeCheckMenu();
         executeCheckAction(btn.getAttribute("data-check-action"));
     }
 
     function onDocumentClick(e) {
         if (!checkMenuOpen) return;
-        var slot = document.getElementById("index-check-actions");
-        if (slot && slot.contains(e.target)) return;
-        checkMenuOpen = false;
+        if (
+            e.target &&
+            e.target.closest &&
+            e.target.closest("#index-check-actions")
+        )
+            return;
+        closeCheckMenu();
     }
 
     function onDocumentKeydown(e) {
-        if (e.key === "Escape" && checkMenuOpen) checkMenuOpen = false;
+        if (e.key === "Escape" && checkMenuOpen) closeCheckMenu();
     }
 
     function runCheck(body, onDone, confirmMsg) {
@@ -902,7 +939,8 @@
             multiSelect,
             selectedTrackers,
             allChecked,
-            checkMenuOpen
+            checkMenuOpen,
+            checkMenuClosing
         });
         loadCheckState();
         loadTrackers();
@@ -924,6 +962,10 @@
 
     onDestroy(function () {
         detailSeq++;
+        if (checkMenuTimer) {
+            clearTimeout(checkMenuTimer);
+            checkMenuTimer = 0;
+        }
         document.removeEventListener("click", onDocumentClick);
         document.removeEventListener("keydown", onDocumentKeydown);
         var slot = document.getElementById("index-check-actions");

@@ -452,6 +452,29 @@ html.light .modal-close img {
 #index-check-actions .check-menu-wrap {
     position: relative;
 }
+#index-check-actions .check-more-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+#index-check-actions .check-more-chevron {
+    display: block;
+    width: 16px;
+    height: 16px;
+    opacity: 0.55;
+    transition:
+        transform 0.16s ease,
+        opacity 0.15s ease;
+}
+html.light #index-check-actions .check-more-chevron {
+    filter: invert(1);
+}
+#index-check-actions .check-menu-wrap.is-open .check-more-chevron {
+    transform: rotate(180deg);
+}
+#index-check-actions [data-check-toggle-menu]:hover .check-more-chevron {
+    opacity: 0.9;
+}
 #index-check-actions .check-menu {
     position: absolute;
     right: 0;
@@ -460,11 +483,19 @@ html.light .modal-close img {
     display: flex;
     flex-direction: column;
     padding: 4px 0;
-    background: var(--c-surface-alt);
+    background: var(--c-surface-raised);
     border: 1px solid var(--c-bord);
     border-radius: 0.75rem;
-    box-shadow: var(--shadow-overlay);
+    box-shadow:
+        0 10px 15px -3px rgb(0 0 0 / 0.1),
+        0 4px 6px -4px rgb(0 0 0 / 0.1);
     z-index: 60;
+}
+#index-check-actions .check-menu-open {
+    animation: checkMenuIn 0.16s ease-out;
+}
+#index-check-actions .check-menu-closing {
+    animation: checkMenuOut 0.12s ease-in forwards;
 }
 #index-check-actions .check-menu-item {
     text-align: left;
@@ -483,6 +514,26 @@ html.light .modal-close img {
 #index-check-actions .check-menu-item:disabled {
     opacity: 0.45;
     cursor: not-allowed;
+}
+@keyframes checkMenuIn {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@keyframes checkMenuOut {
+    from {
+        opacity: 1;
+        transform: none;
+    }
+    to {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
 }
 
 /* 通用 switch 开关 */
