@@ -289,35 +289,39 @@
         if (st.multiSelect) {
             var n = st.selectedTrackers.length;
             var sc = sumCounts(st.selectedTrackers);
-            parts.push(
-                '<span class="text-sm text-sub whitespace-nowrap">已选定（' +
-                    n +
-                    "），检查：</span>"
-            );
+            var hasAnyChecked =
+                st.allChecked ||
+                st.trackers.some(function (t) {
+                    return !!t.checked;
+                });
             parts.push(
                 checkBtnHtml(
                     "selected-all",
-                    "所有",
+                    "检查已选 Tracker（" + n + "）",
                     n === 0,
                     "检查已选定 Tracker 中所有软件的更新"
                 )
             );
-            parts.push(
-                checkBtnHtml(
-                    "selected-missing",
-                    "无结果项 (" + sc.missing + ")",
-                    n === 0 || sc.missing === 0,
-                    "检查已选定 Tracker 中的无结果项目"
-                )
-            );
-            parts.push(
-                checkBtnHtml(
-                    "selected-failed",
-                    "失败项 (" + sc.failed + ")",
-                    n === 0 || sc.failed === 0,
-                    "重新检查已选定 Tracker 中的失败应用"
-                )
-            );
+            if (hasAnyChecked && sc.missing > 0) {
+                parts.push(
+                    checkBtnHtml(
+                        "selected-missing",
+                        "检查无结果的项目（" + sc.missing + "）",
+                        false,
+                        "检查已选定 Tracker 中 " + sc.missing + " 个无结果项目"
+                    )
+                );
+            }
+            if (hasAnyChecked && sc.failed > 0) {
+                parts.push(
+                    checkBtnHtml(
+                        "selected-failed",
+                        "检查失败的项目（" + sc.failed + "）",
+                        false,
+                        "重新检查已选定 Tracker 中 " + sc.failed + " 个失败应用"
+                    )
+                );
+            }
         } else if (st.allChecked) {
             var total = sumCounts(null);
             if (total.missing > 0) {
@@ -955,9 +959,11 @@
                     <h2 class="text-lg font-semibold text-text mb-3">
                         多选模式
                     </h2>
-                    <p class="mb-4">
-                        点击左侧 Tracker 来选中，再次点击它可取消选中。
-                    </p>
+                    {#if selectedTrackers.length === 0}
+                        <p class="mb-4">
+                            点击左侧 Tracker 来选中，再次点击它可取消选中。
+                        </p>
+                    {/if}
                     <div
                         id="multi-list"
                         class="flex flex-col gap-1 max-w-[320px]"
