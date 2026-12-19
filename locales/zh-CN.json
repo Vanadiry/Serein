@@ -587,5 +587,31 @@
         "unnamed": "(未命名源)",
         "listFilesArrayPrefix": "type=list 的 files 必须是字符串数组",
         "filesObjectPrefix": "type={type} 的 files 必须是 \"文件名\": \"token\" 对象"
+    },
+    "tauri": {
+        "menu": {
+            "about": "关于 {app}",
+            "hide": "隐藏 {app}",
+            "hideOthers": "隐藏其他",
+            "showAll": "全部显示",
+            "quit": "退出 {app}",
+            "edit": "编辑",
+            "undo": "撤销",
+            "redo": "重做",
+            "cut": "剪切",
+            "copy": "复制",
+            "paste": "粘贴",
+            "selectAll": "全选"
+        },
+        "error": {
+            "windowTitle": "{app}：{title}",
+            "startFailed": "后端启动失败",
+            "notStarted": "后端未能启动",
+            "backendMissingTitle": "未找到后端程序",
+            "backendMissingMessage": "{app} 后端程序缺失",
+            "startFailedTitle": "无法启动后端",
+            "exitingTitle": "正在退出",
+            "exitingMessage": "等待后端进程结束"
+        }
     }
 }

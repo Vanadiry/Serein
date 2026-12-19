@@ -8,6 +8,7 @@ version = "3.2.0"
 dependencies = [
  "tauri",
  "tauri-build",
+ "vdesktop",
 ]
 
 [[package]]
@@ -2658,6 +2659,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sys-locale"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8eab9a99a024a169fe8a903cf9d4a3b3601109bcc13bd9e3c6fff259138626c4"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "system-deps"
 version = "7.0.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3278,6 +3288,16 @@ dependencies = [
  "js-sys",
  "serde_core",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "vdesktop"
+version = "0.1.0"
+source = "git+https://github.com/Vanadiry/vDesktop?branch=main#5f61bc266dc76fedfdd59f8e7c3d9136bdc1517d"
+dependencies = [
+ "serde_json",
+ "sys-locale",
+ "tauri",
 ]
 
 [[package]]
