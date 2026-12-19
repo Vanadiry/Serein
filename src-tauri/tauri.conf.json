@@ -32,12 +32,12 @@
     },
     "windows": {
       "nsis": {
-        "languages": ["SimpChinese", "English"]
+        "languages": [
+          "SimpChinese",
+          "English"
+        ]
       }
     },
-    "longDescription": "软件更新追踪器",
-    "android": {
-      "debugApplicationIdSuffix": ".debug"
-    }
+    "longDescription": "软件更新追踪器"
   }
 }
