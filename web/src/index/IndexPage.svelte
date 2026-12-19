@@ -243,24 +243,35 @@
         );
     }
 
-    function checkMenuItemHtml(action, label, disabled) {
+    function checkMenuItem(action, label, disabled) {
+        return { action: action, label: label, disabled: !!disabled };
+    }
+
+    function checkMenuItemHtml(item) {
         return (
             '<button type="button" data-check-action="' +
-            action +
+            item.action +
             '"' +
-            (disabled ? " disabled" : "") +
+            (item.disabled ? " disabled" : "") +
             ' class="check-menu-item">' +
-            label +
+            item.label +
             "</button>"
         );
     }
 
     function moreMenuHtml(items, open) {
+        var hasUsable = items.some(function (item) {
+            return !item.disabled;
+        });
         return (
             '<div class="check-menu-wrap">' +
-            '<button type="button" data-check-toggle-menu class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent whitespace-nowrap">更多检查 <span class="font-ui">▾</span></button>' +
-            (open
-                ? '<div class="check-menu">' + items.join("") + "</div>"
+            '<button type="button" data-check-toggle-menu' +
+            (hasUsable ? "" : ' data-check-menu-empty="1"') +
+            ' class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent whitespace-nowrap">更多检查 <span class="font-ui">▾</span></button>' +
+            (open && items.length
+                ? '<div class="check-menu">' +
+                  items.map(checkMenuItemHtml).join("") +
+                  "</div>"
                 : "") +
             "</div>"
         );
@@ -331,19 +342,19 @@
                     )
                 );
             }
-            var items = [checkMenuItemHtml("all", "检查全部")];
+            var items = [checkMenuItem("all", "检查全部")];
             if (cur) {
                 var cc = countsForTracker(cur);
-                items.push(checkMenuItemHtml("tracker", "检查当前 Tracker"));
+                items.push(checkMenuItem("tracker", "检查当前 Tracker"));
                 items.push(
-                    checkMenuItemHtml(
+                    checkMenuItem(
                         "tracker-missing",
                         "当前 Tracker 无结果项 (" + cc.missing + ")",
                         cc.missing === 0
                     )
                 );
                 items.push(
-                    checkMenuItemHtml(
+                    checkMenuItem(
                         "tracker-failed",
                         "当前 Tracker 失败项 (" + cc.failed + ")",
                         cc.failed === 0
@@ -383,7 +394,7 @@
             );
             parts.push(
                 moreMenuHtml(
-                    [checkMenuItemHtml("tracker", "检查当前 Tracker")],
+                    [checkMenuItem("tracker", "检查当前 Tracker")],
                     st.checkMenuOpen
                 )
             );
@@ -432,8 +443,23 @@
     function onTopbarActionsClick(e) {
         var slot = document.getElementById("index-check-actions");
         if (!slot || !slot.contains(e.target)) return;
-        if (e.target.closest("[data-check-toggle-menu]")) {
-            checkMenuOpen = !checkMenuOpen;
+        var toggle = e.target.closest("[data-check-toggle-menu]");
+        if (toggle) {
+            if (checkMenuOpen) {
+                checkMenuOpen = false;
+                return;
+            }
+            if (toggle.hasAttribute("data-check-menu-empty")) {
+                window._makeToast(
+                    "更多检查",
+                    "当前没有可检查的项目",
+                    "bg-warn",
+                    "bg-warn/80",
+                    3
+                );
+                return;
+            }
+            checkMenuOpen = true;
             return;
         }
         var btn = e.target.closest("[data-check-action]");
