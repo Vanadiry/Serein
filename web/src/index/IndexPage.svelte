@@ -400,7 +400,7 @@
             '<div class="flex flex-col max-h-[72vh]">' +
                 '<div class="flex items-center justify-between gap-4 pl-2 pb-2 mb-2 border-b border-bord-light shrink-0">' +
                 '<div class="min-w-0">' +
-                '<div class="text-base font-bold">编辑版本</div>' +
+                '<div class="text-base font-bold">编辑</div>' +
                 '<div class="text-xs text-sub truncate mt-0.5">' +
                 window.escapeHtml(subtitle) +
                 "</div>" +
@@ -410,39 +410,28 @@
                 '<div id="edit-platforms" class="flex flex-col gap-1 overflow-y-auto min-h-0">' +
                 rows +
                 "</div>" +
-                '<div class="pt-3 shrink-0 flex flex-col gap-3">' +
-                '<label class="flex flex-col gap-1 px-2 py-1.5 rounded-control cursor-pointer hover:bg-active transition-colors">' +
-                '<span class="flex items-center gap-2 w-full">' +
-                '<span class="shrink-0 w-[96px] flex items-center gap-2 min-w-0">' +
+                '<div class="mt-1 pt-3 border-t border-bord-light shrink-0 flex flex-col gap-3">' +
+                '<label class="flex items-start gap-2 px-2 py-1.5 rounded-control cursor-pointer hover:bg-active transition-colors">' +
                 '<span class="icon-bg inline-flex shrink-0">' +
                 '<img src="/assets/svg/lock.svg" class="w-4 h-4 inline-block" alt="" draggable="false">' +
                 "</span>" +
-                '<span class="text-sm text-text truncate">锁定版本</span>' +
-                "</span>" +
-                '<span class="flex flex-1 items-center gap-2 min-w-0">' +
-                '<span id="edit-lock-state" class="shrink-0 w-28 text-right text-[13px] ' +
-                (originalLocked ? "text-accent" : "text-sub") +
-                '">' +
+                '<span class="flex-1 min-w-0">' +
+                '<span class="flex items-center gap-2">' +
+                '<span class="text-sm text-text">锁定版本</span>' +
+                '<span class="ml-auto flex items-center gap-2 shrink-0">' +
+                '<span id="edit-lock-state" class="text-xs text-sub">' +
                 (originalLocked ? "已锁定" : "") +
                 "</span>" +
-                '<span class="ml-auto shrink-0 inline-flex items-center">' +
                 window.switchHtml("edit-locked", originalLocked) +
                 "</span>" +
                 "</span>" +
+                '<span class="block text-xs text-sub mt-0.5 leading-relaxed">锁定后仍会检查更新并显示下载链接，但禁止确认更新</span>' +
                 "</span>" +
-                '<span class="pl-[104px] text-xs text-sub leading-relaxed">锁定后仍会检查更新并显示下载链接，但禁止确认更新</span>' +
                 "</label>" +
                 '<button id="btn-save-version" class="w-full px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">保存</button>' +
                 "</div>" +
                 "</div>"
         );
-        requestAnimationFrame(function () {
-            var firstInput = modal.querySelector("#edit-platforms input");
-            if (firstInput) {
-                firstInput.focus();
-                firstInput.select();
-            }
-        });
         var lockedInput = modal.querySelector("#edit-locked");
         var lockedState = modal.querySelector("#edit-lock-state");
         if (lockedInput) {
@@ -451,14 +440,6 @@
                     lockedState.textContent = lockedInput.checked
                         ? "已锁定"
                         : "";
-                    lockedState.classList.toggle(
-                        "text-accent",
-                        lockedInput.checked
-                    );
-                    lockedState.classList.toggle(
-                        "text-sub",
-                        !lockedInput.checked
-                    );
                 }
                 var sw = modal.querySelector("#edit-locked + .switch");
                 if (sw) sw.classList.toggle("is-on", lockedInput.checked);

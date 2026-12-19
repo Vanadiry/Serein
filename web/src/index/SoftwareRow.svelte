@@ -125,8 +125,7 @@
                     role="note"
                     class="lock-mark w-7 h-7 inline-flex items-center justify-center shrink-0"
                     data-tip="已锁定版本"
-                    onmouseenter={(e) =>
-                        window.showTooltip(e, "已锁定版本")}
+                    onmouseenter={(e) => window.showTooltip(e, "已锁定版本")}
                     onmouseleave={() => window.hideTooltip()}
                 >
                     <img
@@ -153,11 +152,11 @@
             type="button"
             onclick={() => onEdit(app.app_id)}
             class="border-0 bg-transparent p-0 cursor-pointer w-7 h-7 shrink-0 inline-flex items-center justify-center"
-            data-tip="修改已记录的版本号"
-            onmouseenter={(e) => window.showTooltip(e, "修改已记录的版本号")}
+            data-tip="编辑"
+            onmouseenter={(e) => window.showTooltip(e, "编辑")}
             onmouseleave={() => window.hideTooltip()}
         >
-            {@html window.iconImg("edit", "修改已记录的版本号", "w-5 h-5")}
+            {@html window.iconImg("edit", "编辑", "w-5 h-5")}
         </button>
         <button
             type="button"
