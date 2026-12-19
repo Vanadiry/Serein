@@ -622,6 +622,7 @@ components:
         count: { type: integer, description: 条目数 }
         updated: { type: integer, description: 有更新的条目数 }
         checked: { type: boolean, description: 是否检查过 }
+        checkable: { type: integer, description: 可检查条目数（规则可用且未移除） }
         missing:
           { type: integer, description: 没有可用结果的可检查条目数（含失败项） }
         failed:

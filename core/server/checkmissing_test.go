@@ -75,6 +75,9 @@ d_position = "(https://example\\.com/[^\"]+)"
 	if len(out) != 1 || out[0]["missing"] != float64(2) {
 		t.Fatalf("missing count=%v", out)
 	}
+	if out[0]["checkable"] != float64(3) {
+		t.Fatalf("checkable count=%v", out[0]["checkable"])
+	}
 }
 
 func TestBuildMissingCheckListIncludesFailed(t *testing.T) {

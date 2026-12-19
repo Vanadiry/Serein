@@ -22,14 +22,28 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 	// missing = 没有可用结果的可检查条目数（含失败项）；failed = 上次检查明确失败的应用
 	type item struct {
 		store.TrackerInfo
-		Updated int      `json:"updated"`
-		Checked bool     `json:"checked"`
-		Missing int      `json:"missing"`
-		Failed  []string `json:"failed,omitempty"`
+		Updated   int      `json:"updated"`
+		Checked   bool     `json:"checked"`
+		Checkable int      `json:"checkable"`
+		Missing   int      `json:"missing"`
+		Failed    []string `json:"failed,omitempty"`
 	}
 	missingCounts := make(map[string]int)
 	for _, mt := range s.buildMissingCheckList() {
 		missingCounts[mt.id] = len(mt.entries)
+	}
+	checkableCounts := make(map[string]int)
+	rules := s.getRules()
+	for _, ti := range list {
+		typ := ti.Type
+		if typ == "" {
+			typ = "app"
+		}
+		entries, err := store.LoadTrackerFile(s.home, ti.ID)
+		if err != nil {
+			continue
+		}
+		checkableCounts[ti.ID] = len(checkableEntries(typ, entries, rules))
 	}
 	failedState := s.getFailedState()
 	lockedApps, _ := store.LoadLockedApps(s.home)
@@ -54,7 +68,7 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 				failed = nil
 			}
 		}
-		it := item{TrackerInfo: ti, Missing: missingCounts[ti.ID], Failed: failed}
+		it := item{TrackerInfo: ti, Checkable: checkableCounts[ti.ID], Missing: missingCounts[ti.ID], Failed: failed}
 		if s.isTrackerChecked(ti.ID) {
 			it.Checked = true
 		}
