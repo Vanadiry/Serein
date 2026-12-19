@@ -25,7 +25,8 @@ function formatElapsed(sec) {
     return m + ":" + (s < 10 ? "0" : "") + s;
 }
 
-function showProgressModal(title, cancel) {
+function showProgressModal(title, cancel, opts) {
+    opts = opts || {};
     var prevFocus = document.activeElement;
     var overlay = document.createElement("div");
     overlay.className =
@@ -35,7 +36,9 @@ function showProgressModal(title, cancel) {
 
     var card = document.createElement("div");
     card.className =
-        "w-[440px] max-w-[90vw] flex flex-col items-center text-center transition-all duration-200";
+        "flex flex-col items-center text-center transition-all duration-200";
+    card.style.width = opts.wide ? "min(92vw, 960px)" : "440px";
+    card.style.maxWidth = opts.wide ? "92vw" : "90vw";
     card.tabIndex = -1;
     card.style.outline = "none";
     card.style.opacity = "0";
@@ -53,7 +56,7 @@ function showProgressModal(title, cancel) {
         '<span id="prog-active-count"></span>' +
         '<span id="prog-elapsed"></span>' +
         "</div>" +
-        '<div id="prog-active" class="flex flex-col gap-1.5 max-h-[38vh] overflow-y-auto text-left"></div>' +
+        '<div id="prog-active" class="grid gap-x-3 gap-y-1.5 content-start pr-3 text-left"></div>' +
         "</div>" +
         '<button id="prog-cancel" class="mt-5 h-10 px-5 rounded-control border border-[rgba(220,38,38,.45)] bg-transparent text-[#dc2626] text-sm cursor-pointer hover:bg-[rgba(220,38,38,.1)]">终止</button>';
     overlay.appendChild(card);
@@ -162,9 +165,18 @@ function showProgressModal(title, cancel) {
             el.classList.toggle("text-sub", !slow);
         }
     }
+    function updateActiveOverflow() {
+        var listEl = card.querySelector("#prog-active");
+        if (!listEl) return;
+        listEl.classList.toggle(
+            "is-scrollable",
+            listEl.scrollHeight > listEl.clientHeight + 1
+        );
+    }
     function close() {
         if (closed) return;
         closed = true;
+        window.removeEventListener("resize", updateActiveOverflow);
         if (cancelTimer) {
             clearTimeout(cancelTimer);
             cancelTimer = null;
@@ -245,6 +257,7 @@ function showProgressModal(title, cancel) {
                 })
                 .join("");
             applyActiveTimes(times);
+            updateActiveOverflow();
         },
         setActiveTimes: function (times) {
             if (cancelling || closed) return;
@@ -257,6 +270,7 @@ function showProgressModal(title, cancel) {
         },
         close: close
     };
+    window.addEventListener("resize", updateActiveOverflow);
 }
 
 // SSE 进度检查（批量）
@@ -280,7 +294,8 @@ async function asyncCheck(apiPath, body, onDone) {
     var taskId = res.task_id;
     var pm = showProgressModal(
         "检查更新",
-        API + "/api/progress/cancel/" + taskId
+        API + "/api/progress/cancel/" + taskId,
+        { wide: true }
     );
     var settled = false;
     var reconnects = 0;

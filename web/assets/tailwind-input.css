@@ -431,6 +431,23 @@ html.light .modal-close img {
     filter: invert(1);
 }
 
+/* 检查进度活跃任务：窄屏单列，宽屏双列；按可用视口高度决定是否滚动 */
+#prog-active {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: calc(100vh - 240px);
+    max-height: calc(100dvh - 240px);
+    overflow-y: hidden;
+    overscroll-behavior: contain;
+}
+#prog-active.is-scrollable {
+    overflow-y: auto;
+}
+@media (min-width: 900px) {
+    #prog-active {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 /* 通用 switch 开关 */
 .switch {
     position: relative;
