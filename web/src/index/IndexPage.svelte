@@ -353,16 +353,19 @@
             entry && entry.current_version
                 ? Object.keys(entry.current_version).sort(window.cmpPlatform)
                 : [];
+        var originalVersions = {};
+        platforms.forEach(function (os) {
+            originalVersions[os] =
+                (entry && entry.current_version && entry.current_version[os]) ||
+                "";
+        });
+        var originalLocked = !!(entry && entry.locked);
         var appName = (entry && entry.name) || appId;
         var subtitle =
             appName === appId ? appName : appName + "（" + appId + "）";
         var rows = platforms
-            .map(function (os, i) {
-                var cur =
-                    (entry &&
-                        entry.current_version &&
-                        entry.current_version[os]) ||
-                    "";
+            .map(function (os) {
+                var cur = originalVersions[os] || "";
                 return (
                     '<div class="flex items-center gap-2 rounded-control px-2 py-1.5 hover:bg-active transition-colors">' +
                     '<span class="shrink-0 w-[96px] flex items-center gap-2 min-w-0">' +
@@ -383,9 +386,7 @@
                     window.escapeAttr(cur) +
                     '" placeholder="输入版本" data-os="' +
                     window.escapeAttr(os) +
-                    '"' +
-                    (i === 0 ? " data-autofocus" : "") +
-                    ">" +
+                    '">' +
                     "</span>" +
                     "</div>"
                 );
@@ -409,8 +410,17 @@
                 '<div id="edit-platforms" class="flex flex-col gap-1 overflow-y-auto min-h-0">' +
                 rows +
                 "</div>" +
-                '<div class="pt-3 shrink-0">' +
-                '<button id="btn-save-version" class="w-full px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">确认</button>' +
+                '<div class="pt-3 shrink-0 flex flex-col gap-3">' +
+                '<label class="flex items-start gap-2 px-2 py-1.5 rounded-control cursor-pointer hover:bg-active transition-colors">' +
+                '<input id="edit-locked" type="checkbox" class="rule-cb accent-accent shrink-0 mt-0.5"' +
+                (originalLocked ? " checked" : "") +
+                ">" +
+                '<span class="min-w-0">' +
+                '<span class="block text-sm text-text">锁定版本</span>' +
+                '<span class="block text-xs text-sub mt-0.5 leading-relaxed">锁定后仍会检查更新并显示下载链接，但禁止确认更新</span>' +
+                "</span>" +
+                "</label>" +
+                '<button id="btn-save-version" class="w-full px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">保存</button>' +
                 "</div>" +
                 "</div>"
         );
@@ -425,17 +435,31 @@
         saveBtn.onclick = async function () {
             if (saveBtn.disabled) return;
             var body = { app_id: appId };
+            var changedVersions = {};
             modal
                 .querySelectorAll("#edit-platforms input")
                 .forEach(function (inp) {
-                    body[inp.dataset.os] = inp.value.trim();
+                    var os = inp.dataset.os;
+                    var val = inp.value.trim();
+                    var orig = (originalVersions[os] || "").trim();
+                    if (val !== orig) changedVersions[os] = val;
                 });
+            var lockedEl = modal.querySelector("#edit-locked");
+            var locked = !!(lockedEl && lockedEl.checked);
+            var versionsChanged = Object.keys(changedVersions).length > 0;
+            var lockChanged = locked !== originalLocked;
+            if (!versionsChanged && !lockChanged) {
+                window.closeModal(modal);
+                return;
+            }
+            if (versionsChanged) body.versions = changedVersions;
+            if (lockChanged) body.locked = locked;
             var label = saveBtn.textContent;
             saveBtn.disabled = true;
-            saveBtn.textContent = "确认中…";
+            saveBtn.textContent = "保存中…";
             var res;
             try {
-                res = await window.apiPost("/api/check/confirm", body);
+                res = await window.apiPost("/api/check/edit", body);
             } catch (e) {
                 saveBtn.disabled = false;
                 saveBtn.textContent = label;
@@ -448,9 +472,11 @@
                 return;
             }
             window.closeModal(modal);
-            var next = { ...checkResults };
-            delete next[appId];
-            setCheckResults(next);
+            if (versionsChanged) {
+                var next = { ...checkResults };
+                delete next[appId];
+                setCheckResults(next);
+            }
             await loadTrackerDetail(currentTracker);
             loadTrackers();
         };

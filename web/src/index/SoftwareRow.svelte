@@ -120,7 +120,23 @@
         <span
             class="mx-3 w-7 h-7 inline-flex items-center justify-center shrink-0"
         >
-            {#if versionStatus === "update"}
+            {#if app.locked}
+                <span
+                    role="note"
+                    class="lock-mark w-7 h-7 inline-flex items-center justify-center shrink-0"
+                    data-tip="已锁定版本"
+                    onmouseenter={(e) =>
+                        window.showTooltip(e, "已锁定版本")}
+                    onmouseleave={() => window.hideTooltip()}
+                >
+                    <img
+                        src="/assets/svg/lock.svg"
+                        alt="已锁定版本"
+                        class="w-5 h-5"
+                        draggable="false"
+                    />
+                </span>
+            {:else if versionStatus === "update"}
                 <button
                     type="button"
                     onclick={() => onConfirm(app.app_id)}

@@ -431,6 +431,15 @@ html.light .modal-close img {
     filter: invert(1);
 }
 
+/* 应用列表锁定标记：白图标半透明显示为灰色，浅色模式反转为黑色 */
+.lock-mark img {
+    display: block;
+    opacity: 0.5;
+}
+html.light .lock-mark img {
+    filter: invert(1);
+}
+
 /* 第三方许可弹窗折叠项 */
 .license-item > summary::-webkit-details-marker {
     display: none;
