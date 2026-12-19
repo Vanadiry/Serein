@@ -411,19 +411,26 @@
                 rows +
                 "</div>" +
                 '<div class="pt-3 shrink-0 flex flex-col gap-3">' +
-                '<label class="flex items-start gap-2 px-2 py-1.5 rounded-control cursor-pointer hover:bg-active transition-colors">' +
-                '<input id="edit-locked" type="checkbox" class="sr-only"' +
-                (originalLocked ? " checked" : "") +
-                ">" +
+                '<label class="flex flex-col gap-1 px-2 py-1.5 rounded-control cursor-pointer hover:bg-active transition-colors">' +
+                '<span class="flex items-center gap-2 w-full">' +
+                '<span class="shrink-0 w-[96px] flex items-center gap-2 min-w-0">' +
                 '<span class="icon-bg inline-flex shrink-0">' +
-                '<img id="edit-lock-icon" src="/assets/svg/' +
-                (originalLocked ? "lock" : "lock-open") +
-                '.svg" class="w-4 h-4 inline-block" alt="锁定版本" draggable="false">' +
+                '<img src="/assets/svg/lock.svg" class="w-4 h-4 inline-block" alt="" draggable="false">' +
                 "</span>" +
-                '<span class="min-w-0">' +
-                '<span class="block text-sm text-text">锁定版本</span>' +
-                '<span class="block text-xs text-sub mt-0.5 leading-relaxed">锁定后仍会检查更新并显示下载链接，但禁止确认更新</span>' +
+                '<span class="text-sm text-text truncate">锁定版本</span>' +
                 "</span>" +
+                '<span class="flex flex-1 items-center gap-2 min-w-0">' +
+                '<span id="edit-lock-state" class="shrink-0 w-28 text-right text-[13px] ' +
+                (originalLocked ? "text-accent" : "text-sub") +
+                '">' +
+                (originalLocked ? "已锁定" : "") +
+                "</span>" +
+                '<span class="ml-auto shrink-0 inline-flex items-center">' +
+                window.switchHtml("edit-locked", originalLocked) +
+                "</span>" +
+                "</span>" +
+                "</span>" +
+                '<span class="pl-[104px] text-xs text-sub leading-relaxed">锁定后仍会检查更新并显示下载链接，但禁止确认更新</span>' +
                 "</label>" +
                 '<button id="btn-save-version" class="w-full px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">保存</button>' +
                 "</div>" +
@@ -437,12 +444,24 @@
             }
         });
         var lockedInput = modal.querySelector("#edit-locked");
-        var lockedIcon = modal.querySelector("#edit-lock-icon");
-        if (lockedInput && lockedIcon) {
+        var lockedState = modal.querySelector("#edit-lock-state");
+        if (lockedInput) {
             lockedInput.addEventListener("change", function () {
-                lockedIcon.src = lockedInput.checked
-                    ? "/assets/svg/lock.svg"
-                    : "/assets/svg/lock-open.svg";
+                if (lockedState) {
+                    lockedState.textContent = lockedInput.checked
+                        ? "已锁定"
+                        : "";
+                    lockedState.classList.toggle(
+                        "text-accent",
+                        lockedInput.checked
+                    );
+                    lockedState.classList.toggle(
+                        "text-sub",
+                        !lockedInput.checked
+                    );
+                }
+                var sw = modal.querySelector("#edit-locked + .switch");
+                if (sw) sw.classList.toggle("is-on", lockedInput.checked);
             });
         }
         var saveBtn = modal.querySelector("#btn-save-version");

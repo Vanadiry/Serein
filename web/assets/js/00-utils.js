@@ -45,6 +45,20 @@ function escapeAttr(s) {
 window.escapeHtml = escapeHtml;
 window.escapeAttr = escapeAttr;
 
+// 通用 switch 开关：返回隐藏 checkbox 与轨道，配合 .switch / .switch-input 样式使用
+function switchHtml(id, checked) {
+    return (
+        '<input id="' +
+        escapeAttr(id) +
+        '" type="checkbox" class="switch-input sr-only"' +
+        (checked ? " checked" : "") +
+        '><span class="switch' +
+        (checked ? " is-on" : "") +
+        '" aria-hidden="true"></span>'
+    );
+}
+window.switchHtml = switchHtml;
+
 // 文本转义后，将箭头包装为系统字体以统一字形
 function formatArrowHtml(s) {
     return escapeHtml(s).replace(/→/g, '<span class="font-ui">→</span>');
