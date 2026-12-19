@@ -746,15 +746,14 @@
                         多选模式
                     </h2>
                     <p class="mb-4">
-                        点击左侧 Tracker
-                        进行选择，再点取消；顶栏“检查已选定”执行检查。
+                        点击左侧 Tracker 来选中，再次点击它可取消选中。
                     </p>
                     <div
                         id="multi-list"
                         class="flex flex-col gap-1 max-w-[320px]"
                     >
                         {#if selectedTrackers.length === 0}
-                            <div class="text-sub">尚未选择任何 Tracker</div>
+                            <div class="text-sub">尚未选择任何 Tracker。</div>
                         {:else}
                             <ul class="list-disc pl-5 space-y-0.5">
                                 {#each selectedTrackers as id (id)}
