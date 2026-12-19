@@ -1366,8 +1366,8 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 		checkedSnap := checked.snapshot()
 		s.markTrackersChecked(list)
 		s.mergeFailedState(checkedSnap, failedSnap)
-		// 只有未被取消、完整跑完的 scope=all 才算“检查过全部”
-		if allScope && ctx.Err() == nil {
+		// 执行过 scope=all 即进入“全部”模式；取消或部分完成不再退回单 Tracker 模式
+		if allScope {
 			s.markAllChecked()
 		}
 		p.SetFinalEvent(map[string]any{

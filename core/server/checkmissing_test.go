@@ -233,17 +233,12 @@ func TestCheckStateAllChecked(t *testing.T) {
 	if state() {
 		t.Fatal("初始 all_checked 应为 false")
 	}
-	// 取消的检查不能算完整检查全部
+	// 执行过 scope=all 即进入全部模式，取消也不退回单 Tracker 模式
 	p := progress.NewProgress(0)
 	p.Cancel()
 	s.runCheckAllAsync(nil, p, true, true, true)
-	if state() {
-		t.Fatal("取消的 scope=all 不应标记 all_checked")
-	}
-	// 正常跑完 scope=all 才标记
-	s.runCheckAllAsync(nil, progress.NewProgress(0), true, true, true)
 	if !state() {
-		t.Fatal("完整 scope=all 应标记 all_checked")
+		t.Fatal("执行过 scope=all 应标记 all_checked")
 	}
 }
 
