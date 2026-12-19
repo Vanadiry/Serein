@@ -89,7 +89,6 @@
                 <span class="text-err">{g.latest}</span>
             {:else if g.status === "same"}
                 <span class="text-ok">{g.current || g.latest}</span>
-                <span class="text-sub">(无更新)</span>
             {:else}
                 <span class="text-sub">{g.current || g.latest || "-"}</span>
             {/if}
