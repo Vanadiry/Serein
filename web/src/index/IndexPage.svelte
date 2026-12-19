@@ -356,7 +356,7 @@
                 parts.push(
                     checkBtnHtml(
                         "all-missing",
-                        "全部无结果项 (" + total.missing + ")",
+                        "检查全部无结果项 (" + total.missing + ")",
                         false,
                         "检查所有 Tracker 中 " + total.missing + " 个无结果项目"
                     )
@@ -366,7 +366,7 @@
                 parts.push(
                     checkBtnHtml(
                         "all-failed",
-                        "全部失败项 (" + total.failed + ")",
+                        "检查全部失败项 (" + total.failed + ")",
                         false,
                         "重新检查所有 Tracker 中 " +
                             total.failed +
@@ -381,14 +381,14 @@
                 items.push(
                     checkMenuItem(
                         "tracker-missing",
-                        "当前 Tracker 无结果项 (" + cc.missing + ")",
+                        "检查当前 Tracker 无结果项 (" + cc.missing + ")",
                         cc.missing === 0
                     )
                 );
                 items.push(
                     checkMenuItem(
                         "tracker-failed",
-                        "当前 Tracker 失败项 (" + cc.failed + ")",
+                        "检查当前 Tracker 失败项 (" + cc.failed + ")",
                         cc.failed === 0
                     )
                 );
@@ -402,7 +402,7 @@
                 parts.push(
                     checkBtnHtml(
                         "tracker-missing",
-                        "当前 Tracker 无结果项 (" + cc2.missing + ")",
+                        "检查当前 Tracker 无结果项 (" + cc2.missing + ")",
                         false,
                         "检查当前 Tracker 中 " + cc2.missing + " 个无结果项目"
                     )
@@ -412,7 +412,7 @@
                 parts.push(
                     checkBtnHtml(
                         "tracker-failed",
-                        "当前 Tracker 失败项 (" + cc2.failed + ")",
+                        "检查当前 Tracker 失败项 (" + cc2.failed + ")",
                         false,
                         "重新检查当前 Tracker 中 " + cc2.failed + " 个失败应用"
                     )
