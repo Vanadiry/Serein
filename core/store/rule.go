@@ -512,7 +512,7 @@ func checkURLScheme(field, u string, allowRelative bool) (level, msg string) {
 	if scheme == "http" || scheme == "https" {
 		parsed, err := url.Parse(u)
 		if err != nil || parsed.Host == "" {
-			return "warn", field + " 不是合法的 http(s) 链接"
+			return "warn", locales.Get("store.urlInvalidHTTP", map[string]any{"field": field})
 		}
 		return "", ""
 	}
@@ -525,7 +525,7 @@ func checkURLScheme(field, u string, allowRelative bool) (level, msg string) {
 	if scheme == "javascript" || scheme == "data" || scheme == "vbscript" || scheme == "file" {
 		return "error", locales.Get("store.urlDangerousScheme", map[string]any{"field": field, "scheme": scheme})
 	}
-	return "warn", field + " 不是 http(s) 链接"
+	return "warn", locales.Get("store.urlNotHTTP", map[string]any{"field": field})
 }
 
 // IsCommandValue 报告直通下载值是否为命令文本
@@ -800,7 +800,7 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 			if pat == "" {
 				add(locales.Get("store.posMissingRegex", nil))
 			} else if _, err := regexp.Compile(pat); err != nil {
-				add("正则无法编译：" + err.Error())
+				add(locales.Get("store.posRegexCompile", map[string]any{"detail": err}))
 			}
 			if rawTake, ok := p["take"]; ok {
 				validateTake(rawTake, field, add)
@@ -832,7 +832,7 @@ func validatePosition(name, field string, pos any, typ string) []RuleIssue {
 			return issues
 		}
 		if _, err := regexp.Compile(s); err != nil {
-			add("正则无法编译：" + err.Error())
+			add(locales.Get("store.posRegexCompile", map[string]any{"detail": err}))
 		}
 	}
 	return issues

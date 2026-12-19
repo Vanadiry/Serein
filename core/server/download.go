@@ -89,7 +89,7 @@ func (s *Server) dispatchDownload(targetURL string) (string, string) {
 			"failures": strings.Join(failures, s.t("common.failureSeparator", nil)),
 		})
 	}
-	return "ok", "已在浏览器中打开"
+	return "ok", s.t("download.openedInBrowser", nil)
 }
 
 func runDownloadCommand(cfg store.CommandDownloadConfig, targetURL string) (string, error) {

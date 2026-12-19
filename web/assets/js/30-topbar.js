@@ -14,6 +14,15 @@ function renderTopbar(current) {
     const isIndex = path === "/" || path === "/index.html" || path === "";
     const isSettings = path === "/settings" || path === "/settings.html";
     const isRules = path.startsWith("/rules");
+    const isSearch = path === "/search" || path === "/search.html";
+    const pageName = isRules
+        ? t("nav.rules")
+        : isSearch
+          ? t("nav.search")
+          : isSettings
+            ? t("nav.settings")
+            : "";
+    document.title = pageName ? pageName + " | Serein" : "Serein";
 
     tb.innerHTML = `
     <div class="bg-bg border-b border-bord-light">

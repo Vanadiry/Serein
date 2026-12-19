@@ -699,7 +699,7 @@ func (s *Server) resolveTaskPlatforms(ctx context.Context, task checkTask) ([]ch
 		if id, ok := store.ParsePreRequestBaseURL(platCfg.BaseURL); ok {
 			resolved, err := preRequestBaseURL(id, preRes)
 			if err != nil {
-				task.report(CheckError{Name: task.name, Message: fmt.Sprintf("%s 前置请求失败，已跳过 %s: %v", task.name, os, err)})
+				task.report(CheckError{Name: task.name, Message: s.t("errors.preRequestFailed", map[string]any{"name": task.name, "os": os, "detail": err})})
 				continue
 			}
 			platCfg.BaseURL = resolved
