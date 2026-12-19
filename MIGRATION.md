@@ -1,5 +1,7 @@
 # 迁移说明
 
+[English](docs/en/MIGRATION.md)
+
 ## v3
 
 适用于从 v2 升级至 v3。  

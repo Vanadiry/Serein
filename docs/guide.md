@@ -1,5 +1,7 @@
 # 入门
 
+[English](en/guide.md)
+
 请确保至少读完此处的内容，再继续使用 Serein。
 
 Serein 依赖 Tracker 和规则表来运行。  

@@ -1,5 +1,7 @@
 # HTML 选择器规则
 
+[English](../en/rules/html_selector.md)
+
 CSS 选择器定位元素，默认取第一个匹配项。
 
 ## 示例

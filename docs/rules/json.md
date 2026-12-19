@@ -1,5 +1,7 @@
 # JSON 规则
 
+[English](../en/rules/json.md)
+
 请求 URL，解析 JSON，使用层级数组步进取值。
 
 ## 示例

@@ -1,5 +1,7 @@
 # VSIX 扩展规则
 
+[English](../en/rules/vsix.md)
+
 Serein 内置支持检查 VSCode 扩展的更新，无需编写规则表。
 
 ## 支持的市场

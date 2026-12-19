@@ -1,5 +1,7 @@
 # 规则源
 
+[English](../en/rules/_source.md)
+
 规则源是一个 JSON 文件，文件名统一为 `_source.json`。记录规则源的元信息和获取方式。  
 
 ## 格式

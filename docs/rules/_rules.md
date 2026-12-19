@@ -1,5 +1,7 @@
 # 规则
 
+[English](../en/rules/_rules.md)
+
 ## 创建规则表
 
 首先，请前往 Serein 主目录的 `rules` 目录中，创建一个 `_local` 子目录。  

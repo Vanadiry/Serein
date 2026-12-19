@@ -1,5 +1,7 @@
 # XML 规则
 
+[English](../en/rules/xml.md)
+
 将 XML 转换为与 JSON 同构的树，使用同一套步进引擎。
 属性以 `-` 前缀存储。
 

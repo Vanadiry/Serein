@@ -1,5 +1,7 @@
 # Serein
 
+[English](docs/en/README.md)
+
 规则去中心化的软件更新追踪器。
 
 与其他软件更新器不同的是，Serein 不提供中心化的检查更新接口。  

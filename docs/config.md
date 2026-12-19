@@ -1,5 +1,7 @@
 # 配置
 
+[English](en/config.md)
+
 程序默认将 `~/.vSoft/Serein/` 视为程序的主目录。你可以通过环境变量 `SEREIN_HOME` 覆盖。  
 配置文件位于主目录的 `config.toml` 文件。
 

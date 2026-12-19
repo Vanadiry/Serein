@@ -1,5 +1,7 @@
 # GitHub 规则
 
+[English](../en/rules/github.md)
+
 GitHub 规则是一个预设的 JSON 规则，复用 JSON 步进引擎。  
 除了 toml 必须的字段外，仅需要 `owner`、`repo`、`d_position` 即可。
 

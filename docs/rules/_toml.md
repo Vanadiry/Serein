@@ -1,5 +1,7 @@
 # 规则表
 
+[English](../en/rules/_toml.md)
+
 每个规则表，为一个 `.toml` 文件，程序递归加载 `rules/` 下所有内容。  
 
 ## 结构

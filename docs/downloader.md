@@ -1,5 +1,7 @@
 # 下载器
 
+[English](en/downloader.md)
+
 在 `[downloader]` 节配置 `method` 数组，留空则为默认：
 
 - `browser`（默认）：在浏览器中打开下载链接

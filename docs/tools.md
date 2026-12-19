@@ -1,5 +1,7 @@
 # 工具
 
+[English](en/tools.md)
+
 仓库的 `scripts/` 目录下提供一些辅助脚本。
 
 ## openvsx-tracker.py

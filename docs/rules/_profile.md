@@ -1,5 +1,7 @@
 # 动态配置
 
+[English](../en/rules/_profile.md)
+
 `profile.json` 用于在不更新 Serein 自身的情况下，热更新前端行为和后端处理逻辑。  
 Serein 内置了一组简单的动态配置。
 

@@ -1,5 +1,7 @@
 # 贡献
 
+[English](docs/en/CONTRIBUTING.md)
+
 ## 功能开发
 
 目前不接受大功能的 PR，有需求请先提交 Issue。

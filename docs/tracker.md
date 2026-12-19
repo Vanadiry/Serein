@@ -1,5 +1,7 @@
 # Tracker
 
+[English](en/tracker.md)
+
 Tracker 文件存放在主目录的 `tracker` 目录下，每个 `.toml` 文件为一个 Tracker，你可以创建多个。
 
 基本格式为：
