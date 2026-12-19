@@ -325,7 +325,8 @@ async function asyncCheck(apiPath, body, onDone) {
             d.overflow || 0,
             false,
             !!lost,
-            d.failed || {}
+            d.failed || {},
+            d.checked || {}
         );
     }
 

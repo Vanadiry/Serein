@@ -205,20 +205,52 @@
         btn.title = count > 0 ? "重新检查 " + count + " 个失败应用" : "";
     }
 
-    function setFailedTargets(failed) {
-        var next = {};
-        if (failed && typeof failed === "object") {
-            Object.keys(failed).forEach(function (trackerId) {
-                var apps = Array.isArray(failed[trackerId])
-                    ? failed[trackerId].filter(function (id) {
+    function normalizeTargets(targets) {
+        var out = {};
+        if (targets && typeof targets === "object") {
+            Object.keys(targets).forEach(function (trackerId) {
+                var apps = Array.isArray(targets[trackerId])
+                    ? targets[trackerId].filter(function (id) {
                           return typeof id === "string" && id;
                       })
                     : [];
-                if (apps.length) next[trackerId] = apps;
+                if (apps.length) out[trackerId] = apps;
             });
         }
-        failedTargets = next;
+        return out;
+    }
+
+    function setFailedTargets(failed) {
+        failedTargets = normalizeTargets(failed);
         updateFailedButton();
+    }
+
+    // 按本次真正完成检查的条目更新失败列表；未检查的条目保持原状态
+    function updateFailedTargets(failed, checked, replace) {
+        var failedMap = normalizeTargets(failed);
+        if (replace) {
+            setFailedTargets(failedMap);
+            return;
+        }
+        var checkedMap = normalizeTargets(checked);
+        var next = {};
+        Object.keys(failedTargets).forEach(function (trackerId) {
+            next[trackerId] = failedTargets[trackerId].slice();
+        });
+        Object.keys(checkedMap).forEach(function (trackerId) {
+            if (!next[trackerId]) return;
+            next[trackerId] = next[trackerId].filter(function (id) {
+                return checkedMap[trackerId].indexOf(id) < 0;
+            });
+            if (!next[trackerId].length) delete next[trackerId];
+        });
+        Object.keys(failedMap).forEach(function (trackerId) {
+            if (!next[trackerId]) next[trackerId] = [];
+            failedMap[trackerId].forEach(function (id) {
+                if (next[trackerId].indexOf(id) < 0) next[trackerId].push(id);
+            });
+        });
+        setFailedTargets(next);
     }
 
     function retryFailed() {
@@ -248,8 +280,23 @@
     }
 
     function runCheck(body, onDone, confirmMsg) {
-        var done = function (cancelled, errs, overflow, empty, lost, failed) {
-            if (!lost) setFailedTargets(failed || {});
+        var done = function (
+            cancelled,
+            errs,
+            overflow,
+            empty,
+            lost,
+            failed,
+            checked
+        ) {
+            if (!lost) {
+                if (empty) {
+                    setFailedTargets({});
+                } else {
+                    var replace = !cancelled && body && body.scope === "all";
+                    updateFailedTargets(failed || {}, checked || {}, replace);
+                }
+            }
             if (onDone) onDone(cancelled, errs, overflow, empty, lost);
         };
         if (confirmMsg) {
@@ -324,7 +371,12 @@
             { scope: "all" },
             function (cancelled, errs, overflow, empty, lost) {
                 showCheckDone(cancelled, errs, overflow, empty, lost);
-                if (cancelled || empty) {
+                if (cancelled) {
+                    if (currentTracker) finishCheckTracker(true);
+                    else loadTrackers();
+                    return;
+                }
+                if (empty) {
                     loadTrackers();
                     return;
                 }

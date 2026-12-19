@@ -77,7 +77,7 @@ func TestCheckErrorsRideOnDoneEvent(t *testing.T) {
 // recordResultErrors 只把明确错误记为 failed，warnings 不算失败
 func TestRecordResultErrorsCollectsFailedApps(t *testing.T) {
 	ce := &checkErrs{}
-	failed := &checkFailed{}
+	failed := &checkTargets{}
 	recordResultErrors(ce, failed, "trk", "Tracker", []checker.CheckResponse{
 		{AppID: "bad", Name: "Bad", Platforms: map[string]checker.CheckPlatform{
 			"windows": {Error: "HTTP 500"},
@@ -119,7 +119,7 @@ d_position = "(https://example\\.com/[^\"]+)"
 	}
 	s := newTestServer(home)
 	ce := &checkErrs{}
-	failed := &checkFailed{}
+	failed := &checkTargets{}
 	tasks := s.buildCheckTasks([]checkAllTracker{{
 		id: "trk", name: "Tracker", typ: "app",
 		entries: []store.TrackerEntry{{AppID: "a"}},

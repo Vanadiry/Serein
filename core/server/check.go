@@ -35,12 +35,11 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var list []checkAllTracker
-	savePartial := true // 指定范围检查时，取消也保留已完成部分
+	savePartial := true // 取消时保留已完成部分
 	replace := true     // 整表检查：整桶替换；单条/按 id 检查改为 upsert
 	switch body.Scope {
 	case "all":
 		list = s.buildCheckList(nil, nil)
-		savePartial = false // 全部检查：取消不覆盖未完成桶
 	case "trackers":
 		if len(body.TrackerIDs) == 0 {
 			writeError(w, http.StatusBadRequest, "missing tracker_ids")
@@ -301,15 +300,14 @@ func (c *checkErrs) snapshot() []CheckError {
 	return c.items
 }
 
-// checkFailed 收集本次检查中明确失败的应用，按 Tracker 分组；不含 warnings
-// 供 done 事件下发，前端用于“重新检查失败项”
-type checkFailed struct {
+// checkTargets 按 Tracker 分组记录检查目标，用于 done 事件下发 failed / checked
+type checkTargets struct {
 	mu        sync.Mutex
 	seen      map[string]map[string]bool
 	byTracker map[string][]string
 }
 
-func (f *checkFailed) add(trackerID, appID string) {
+func (f *checkTargets) add(trackerID, appID string) {
 	if trackerID == "" || appID == "" {
 		return
 	}
@@ -329,7 +327,7 @@ func (f *checkFailed) add(trackerID, appID string) {
 	f.byTracker[trackerID] = append(f.byTracker[trackerID], appID)
 }
 
-func (f *checkFailed) snapshot() map[string][]string {
+func (f *checkTargets) snapshot() map[string][]string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	out := make(map[string][]string, len(f.byTracker))
@@ -343,7 +341,7 @@ func (f *checkFailed) snapshot() map[string][]string {
 
 // recordResultErrors 把一次取数结果里的错误与告警收进收集器
 // 直接遍历内存里的 results 而非结果缓存，所以天然只含本次的错误
-func recordResultErrors(ce *checkErrs, failed *checkFailed, trackerID, tracker string, results []checker.CheckResponse) {
+func recordResultErrors(ce *checkErrs, failed *checkTargets, trackerID, tracker string, results []checker.CheckResponse) {
 	for _, r := range results {
 		for os, cp := range r.Platforms {
 			if cp.Error != "" {
@@ -430,7 +428,7 @@ func (s *Server) confirmVersionLocked(appID string, versions map[string]string) 
 
 // buildCheckTasks 将所有 Tracker 的检查条目展开为全局任务列表
 // 前置请求与真正的检查都在任务执行阶段完成，统一受并发池限制
-func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs, failed *checkFailed) []checkTask {
+func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs, failed *checkTargets) []checkTask {
 	rules := s.getRules()
 	userData, udErr := s.loadUserDataErr()
 	if udErr != nil {
@@ -1100,13 +1098,18 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 	// 错误随 done 事件一次性返回：收集器只是本次调用的局部状态
 	// 不注册、不出接口、不写入结果缓存
 	ce := &checkErrs{}
-	failed := &checkFailed{}
+	failed := &checkTargets{}
+	checked := &checkTargets{}
 	defer func() {
 		items := ce.snapshot()
 		if items == nil {
 			items = []CheckError{}
 		}
-		p.SetFinalEvent(map[string]any{"errors": items, "failed": failed.snapshot()})
+		p.SetFinalEvent(map[string]any{
+			"errors":  items,
+			"failed":  failed.snapshot(),
+			"checked": checked.snapshot(),
+		})
 		p.Close()
 	}()
 	ctx := p.Context()
@@ -1132,6 +1135,7 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 			resultsByTracker[task.trackerID] = append(resultsByTracker[task.trackerID], results...)
 			resultsMu.Unlock()
 		}
+		checked.add(task.trackerID, task.appID)
 		doneMu.Lock()
 		key := task.trackerID + "\x00" + task.appID
 		if !seen[key] {
@@ -1171,8 +1175,8 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 		// 遍历的是内存里的 results 而非结果缓存，所以天然只含本次的错误
 		recordResultErrors(ce, failed, t.id, t.name, results)
 
-		// savePartial：指定范围检查时，取消也保留已完成的部分；全部检查时不覆盖未完成的桶
-		// replace：整表检查整桶替换；单条/按 id 检查只 upsert（保留该桶其它 app 的结果）
+		// 取消时只 upsert 已完成的结果，未检查条目保留旧缓存（或保持未检查状态）
+		// replace：整表检查正常结束时整桶替换；单条/按 id 检查只 upsert（保留该桶其它 app 的结果）
 		if ctx.Err() == nil || savePartial {
 			merged := mergeResults(results)
 			for i := range merged {
