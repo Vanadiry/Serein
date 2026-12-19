@@ -305,15 +305,72 @@
         }, 120);
     }
 
-    function renderCheckActions(st) {
-        var slot = document.getElementById("index-check-actions");
-        if (!slot) return;
-        var parts = [];
+    function checkableCount(t) {
+        if (!t) return 0;
+        var v = Number(t.checkable);
+        if (!Number.isFinite(v)) v = Number(t.count) || 0;
+        return v;
+    }
+
+    function buildCheckActionList(st) {
         var cur = st.currentTracker
             ? st.trackers.find(function (t) {
                   return t.id === st.currentTracker;
               })
             : null;
+        var total = sumCounts(null);
+        var cc = countsForTracker(cur);
+        var totalCheckable = st.trackers.reduce(function (sum, t) {
+            return sum + checkableCount(t);
+        }, 0);
+        return {
+            cur: cur,
+            actions: {
+                all: {
+                    action: "all",
+                    label: "检查全部",
+                    enabled: totalCheckable > 0,
+                    title: "检查所有 Tracker 中所有软件的更新"
+                },
+                tracker: {
+                    action: "tracker",
+                    label: "检查当前 Tracker",
+                    enabled: !!cur && checkableCount(cur) > 0,
+                    title: "检查当前 Tracker 中所有软件的更新"
+                },
+                trackerMissing: {
+                    action: "tracker-missing",
+                    label: "检查当前 Tracker 无结果项 (" + cc.missing + ")",
+                    enabled: !!cur && cc.missing > 0,
+                    title: "检查当前 Tracker 中 " + cc.missing + " 个无结果项目"
+                },
+                trackerFailed: {
+                    action: "tracker-failed",
+                    label: "检查当前 Tracker 失败项 (" + cc.failed + ")",
+                    enabled: !!cur && cc.failed > 0,
+                    title: "检查当前 Tracker 中 " + cc.failed + " 个失败应用"
+                },
+                allMissing: {
+                    action: "all-missing",
+                    label: "检查全部无结果项 (" + total.missing + ")",
+                    enabled: total.missing > 0,
+                    title:
+                        "检查所有 Tracker 中 " + total.missing + " 个无结果项目"
+                },
+                allFailed: {
+                    action: "all-failed",
+                    label: "检查全部失败项 (" + total.failed + ")",
+                    enabled: total.failed > 0,
+                    title: "检查所有 Tracker 中 " + total.failed + " 个失败应用"
+                }
+            }
+        };
+    }
+
+    function renderCheckActions(st) {
+        var slot = document.getElementById("index-check-actions");
+        if (!slot) return;
+        var parts = [];
         if (st.multiSelect) {
             var n = st.selectedTrackers.length;
             var sc = sumCounts(st.selectedTrackers);
@@ -350,116 +407,43 @@
                     )
                 );
             }
-        } else if (st.allChecked) {
-            var total = sumCounts(null);
-            if (total.missing > 0) {
-                parts.push(
-                    checkBtnHtml(
-                        "all-missing",
-                        "检查全部无结果项 (" + total.missing + ")",
-                        false,
-                        "检查所有 Tracker 中 " + total.missing + " 个无结果项目"
-                    )
-                );
-            }
-            if (total.failed > 0) {
-                parts.push(
-                    checkBtnHtml(
-                        "all-failed",
-                        "检查全部失败项 (" + total.failed + ")",
-                        false,
-                        "重新检查所有 Tracker 中 " +
-                            total.failed +
-                            " 个失败应用"
-                    )
-                );
-            }
-            var items = [checkMenuItem("all", "检查全部")];
-            if (cur) {
-                var cc = countsForTracker(cur);
-                items.push(checkMenuItem("tracker", "检查当前 Tracker"));
-                items.push(
-                    checkMenuItem(
-                        "tracker-missing",
-                        "检查当前 Tracker 无结果项 (" + cc.missing + ")",
-                        cc.missing === 0
-                    )
-                );
-                items.push(
-                    checkMenuItem(
-                        "tracker-failed",
-                        "检查当前 Tracker 失败项 (" + cc.failed + ")",
-                        cc.failed === 0
-                    )
-                );
-            }
-            parts.push(
-                moreMenuHtml(items, st.checkMenuOpen, st.checkMenuClosing)
-            );
-        } else if (cur && cur.checked) {
-            var cc2 = countsForTracker(cur);
-            if (cc2.missing > 0) {
-                parts.push(
-                    checkBtnHtml(
-                        "tracker-missing",
-                        "检查当前 Tracker 无结果项 (" + cc2.missing + ")",
-                        false,
-                        "检查当前 Tracker 中 " + cc2.missing + " 个无结果项目"
-                    )
-                );
-            }
-            if (cc2.failed > 0) {
-                parts.push(
-                    checkBtnHtml(
-                        "tracker-failed",
-                        "检查当前 Tracker 失败项 (" + cc2.failed + ")",
-                        false,
-                        "重新检查当前 Tracker 中 " + cc2.failed + " 个失败应用"
-                    )
-                );
-            }
-            parts.push(
-                checkBtnHtml(
-                    "all",
-                    "检查全部",
-                    false,
-                    "检查所有 Tracker 中所有软件的更新"
-                )
-            );
-            parts.push(
-                moreMenuHtml(
-                    [checkMenuItem("tracker", "检查当前 Tracker")],
-                    st.checkMenuOpen,
-                    st.checkMenuClosing
-                )
-            );
-        } else if (cur) {
-            parts.push(
-                checkBtnHtml(
-                    "all",
-                    "检查全部",
-                    false,
-                    "检查所有 Tracker 中所有软件的更新"
-                )
-            );
-            parts.push(
-                checkBtnHtml(
-                    "tracker",
-                    "检查当前 Tracker",
-                    false,
-                    "检查当前 Tracker 中所有软件的更新"
-                )
-            );
-        } else {
-            parts.push(
-                checkBtnHtml(
-                    "all",
-                    "检查全部",
-                    false,
-                    "检查所有 Tracker 中所有软件的更新"
-                )
-            );
+            slot.innerHTML = parts.join("");
+            return;
         }
+
+        var data = buildCheckActionList(st);
+        var actions = data.actions;
+        var order = [
+            "all",
+            "tracker",
+            "allMissing",
+            "allFailed",
+            "trackerMissing",
+            "trackerFailed"
+        ];
+        var outside;
+        if (st.allChecked) {
+            outside = ["allMissing", "allFailed"];
+        } else if (data.cur && data.cur.checked) {
+            outside = ["all", "trackerMissing", "trackerFailed"];
+        } else if (data.cur) {
+            outside = ["all", "tracker"];
+        } else {
+            outside = ["all"];
+        }
+        outside.forEach(function (key) {
+            var a = actions[key];
+            parts.push(checkBtnHtml(a.action, a.label, !a.enabled, a.title));
+        });
+        var menuItems = [];
+        order.forEach(function (key) {
+            if (outside.indexOf(key) >= 0) return;
+            var a = actions[key];
+            menuItems.push(checkMenuItem(a.action, a.label, !a.enabled));
+        });
+        parts.push(
+            moreMenuHtml(menuItems, st.checkMenuOpen, st.checkMenuClosing)
+        );
         slot.innerHTML = parts.join("");
     }
 
