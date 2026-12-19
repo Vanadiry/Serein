@@ -4,7 +4,7 @@
 
 - `rules/`：规则
 - `tracker/`：追踪列表
-- `user/`：已追踪软件版本、确认时间、前端偏好
+- `user/`：已追踪软件版本、确认时间、前端偏好、锁定应用列表（`lock.json`）
 - `profiles/`：动态配置
 - `config.toml`：Serein 主配置
 
