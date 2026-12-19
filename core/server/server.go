@@ -51,6 +51,9 @@ type Server struct {
 	checkedTrackersMu sync.RWMutex
 	checkedTrackers   map[string]bool
 
+	// 本轮进程内是否完整执行过“检查全部”（取消不算）
+	allChecked atomic.Bool
+
 	// userMu 保护 user/software.json（已确认的版本号）的读改写全过程
 	// 读和写都要加锁，不只是防“后写覆盖先写”
 	// LoadUserData 读到解析不了的文件会把它改名留档，这时另一个请求若正在往同一路径写
@@ -167,6 +170,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/check/confirm", s.handleCheckConfirm)
 	s.mux.HandleFunc("POST /api/check/edit", s.handleCheckEdit)
 	s.mux.HandleFunc("GET /api/check/result/{tracker_id}", s.handleCheckResult)
+	s.mux.HandleFunc("GET /api/check/state", s.handleCheckState)
 	s.mux.HandleFunc("GET /api/progress/{task_id}", handleProgressSSE)
 	s.mux.HandleFunc("POST /api/progress/cancel/{task_id}", handleProgressCancel)
 	s.mux.HandleFunc("GET /api/events", handleEvents)

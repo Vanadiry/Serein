@@ -5,9 +5,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/vanadiry/serein/core/checker"
+	"github.com/vanadiry/serein/core/progress"
 )
 
 func TestBuildMissingCheckList(t *testing.T) {
@@ -157,5 +159,110 @@ func TestTrackerListAllCheckedAfterCanceledRunWithoutResults(t *testing.T) {
 	}
 	if len(out) != 1 || out[0]["checked"] != true {
 		t.Fatalf("执行过检查的 Tracker 应返回 checked=true: %v", out)
+	}
+}
+
+func TestBuildFailedCheckListScoped(t *testing.T) {
+	home := t.TempDir()
+	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(home, "rules", "src"), 0755)
+	rule := func(id string) string {
+		return `[info]
+app_id = "` + id + `"
+name = "` + id + `"
+platforms = ["windows"]
+
+[config]
+type = "regex"
+url = "https://example.com"
+v_position = "v(\\d+(?:\\.\\d+)*)"
+d_position = "(https://example\\.com/[^\"]+)"
+`
+	}
+	for _, id := range []string{"a", "b", "c"} {
+		if err := os.WriteFile(filepath.Join(home, "rules", "src", id+".toml"), []byte(rule(id)), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t1 := "display_name = \"T1\"\n[[tracker]]\napp_id = \"a\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"b\"\nplatforms = [\"windows\"]\n"
+	t2 := "display_name = \"T2\"\n[[tracker]]\napp_id = \"c\"\nplatforms = [\"windows\"]\n"
+	if err := os.WriteFile(filepath.Join(home, "tracker", "t1.toml"), []byte(t1), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "tracker", "t2.toml"), []byte(t2), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	s.mergeFailedState(map[string][]string{"t1": {"a", "b"}, "t2": {"c"}}, map[string][]string{"t1": {"a"}, "t2": {"c"}})
+
+	all := s.buildFailedCheckList(nil)
+	if len(all) != 2 {
+		t.Fatalf("全部失败项应覆盖两个 Tracker: %+v", all)
+	}
+	if len(all[0].entries) != 1 || all[0].entries[0].AppID != "a" || all[1].entries[0].AppID != "c" {
+		t.Fatalf("失败项内容异常: %+v", all)
+	}
+	onlyT2 := s.buildFailedCheckList([]string{"t2"})
+	if len(onlyT2) != 1 || onlyT2[0].id != "t2" || len(onlyT2[0].entries) != 1 || onlyT2[0].entries[0].AppID != "c" {
+		t.Fatalf("按 Tracker 过滤失败项异常: %+v", onlyT2)
+	}
+	onlyT1 := s.buildFailedCheckList([]string{"t1"})
+	if len(onlyT1) != 1 || onlyT1[0].id != "t1" || len(onlyT1[0].entries) != 1 || onlyT1[0].entries[0].AppID != "a" {
+		t.Fatalf("按 Tracker 过滤失败项异常: %+v", onlyT1)
+	}
+	if got := filterCheckListByTrackers(all, []string{"t2"}); len(got) != 1 || got[0].id != "t2" {
+		t.Fatalf("filterCheckListByTrackers 异常: %+v", got)
+	}
+}
+
+func TestCheckStateAllChecked(t *testing.T) {
+	s := newTestServer(t.TempDir())
+	state := func() bool {
+		rec := httptest.NewRecorder()
+		s.handleCheckState(rec, httptest.NewRequest("GET", "/api/check/state", nil))
+		if rec.Code != 200 {
+			t.Fatalf("code=%d", rec.Code)
+		}
+		var out map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		v, _ := out["all_checked"].(bool)
+		return v
+	}
+	if state() {
+		t.Fatal("初始 all_checked 应为 false")
+	}
+	// 取消的检查不能算完整检查全部
+	p := progress.NewProgress(0)
+	p.Cancel()
+	s.runCheckAllAsync(nil, p, true, true, true)
+	if state() {
+		t.Fatal("取消的 scope=all 不应标记 all_checked")
+	}
+	// 正常跑完 scope=all 才标记
+	s.runCheckAllAsync(nil, progress.NewProgress(0), true, true, true)
+	if !state() {
+		t.Fatal("完整 scope=all 应标记 all_checked")
+	}
+}
+
+func TestHandleCheckScopedInvalidTrackerIDs(t *testing.T) {
+	s := newTestServer(t.TempDir())
+	for _, body := range []string{
+		`{"scope":"missing","tracker_ids":["../bad"]}`,
+		`{"scope":"failed","tracker_ids":["../bad"]}`,
+	} {
+		rec := httptest.NewRecorder()
+		s.handleCheck(rec, httptest.NewRequest("POST", "/api/check", strings.NewReader(body)))
+		if rec.Code != 400 {
+			t.Fatalf("body=%s code=%d", body, rec.Code)
+		}
+	}
+	// 没有失败项时 scope=failed 返回空任务而不是报错
+	rec := httptest.NewRecorder()
+	s.handleCheck(rec, httptest.NewRequest("POST", "/api/check", strings.NewReader(`{"scope":"failed"}`)))
+	if rec.Code != 200 {
+		t.Fatalf("scope=failed code=%d body=%s", rec.Code, rec.Body.String())
 	}
 }

@@ -90,7 +90,8 @@ paths:
       summary: 发起检查
       description: |
         检查 Tracker，异步执行。scope 为 all 时检查全部，为 missing 时只检查当前没有可用结果的项目（含失败项），
-        为 trackers 时检查 tracker_ids 指定的 Tracker，为 ids 时按 Tracker 分组检查给定 id。
+        为 failed 时只重新检查上次明确失败的项目，为 trackers 时检查 tracker_ids 指定的 Tracker，
+        为 ids 时按 Tracker 分组检查给定 id。missing / failed 可附带 tracker_ids 限定 Tracker 范围。
         进度见 /api/progress/{task_id}。
       requestBody:
         required: true
@@ -102,11 +103,11 @@ paths:
               properties:
                 scope:
                   type: string
-                  enum: [all, missing, trackers, ids]
+                  enum: [all, missing, failed, trackers, ids]
                 tracker_ids:
                   type: array
                   items: { type: string }
-                  description: scope 为 trackers 时必填
+                  description: scope 为 trackers 时必填；missing / failed 时可省略以覆盖全部 Tracker
                 ids:
                   type: object
                   additionalProperties:
@@ -194,6 +195,20 @@ paths:
                   locked: { type: boolean }
         "400": { description: 缺少 app_id 或 locked/versions 均为空 }
         "500": { description: 写入失败 }
+  /api/check/state:
+    get:
+      tags: [Check]
+      summary: 读取检查状态
+      description: 状态只存在于内存中，进程重启后重置。all_checked 表示本轮进程内是否完整执行过 scope=all 的检查（取消不算）。
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  all_checked: { type: boolean }
   /api/check/result/{tracker_id}:
     get:
       tags: [Check]

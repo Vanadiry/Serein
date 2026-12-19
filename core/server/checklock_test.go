@@ -29,13 +29,13 @@ func TestCheckLock(t *testing.T) {
 	}}
 
 	rec := httptest.NewRecorder()
-	s.startCheckList(rec, list, true, true)
+	s.startCheckList(rec, list, true, true, false)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("首次检查应 200，得到 %d body=%s", rec.Code, rec.Body)
 	}
 
 	rec2 := httptest.NewRecorder()
-	s.startCheckList(rec2, list, true, true)
+	s.startCheckList(rec2, list, true, true, false)
 	if rec2.Code != http.StatusConflict {
 		t.Fatalf("并发检查应 409，得到 %d body=%s", rec2.Code, rec2.Body)
 	}
@@ -47,7 +47,7 @@ func TestCheckLock(t *testing.T) {
 func TestCheckEmptyListNoLock(t *testing.T) {
 	s := newTestServer(t.TempDir())
 	rec := httptest.NewRecorder()
-	s.startCheckList(rec, []checkAllTracker{{id: "A", name: "A", typ: "app"}}, true, true)
+	s.startCheckList(rec, []checkAllTracker{{id: "A", name: "A", typ: "app"}}, true, true, false)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("空列表应 200，得到 %d", rec.Code)
 	}

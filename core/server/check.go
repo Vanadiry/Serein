@@ -37,22 +37,37 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 	var list []checkAllTracker
 	savePartial := true // 取消时保留已完成部分
 	replace := true     // 整表检查：整桶替换；单条/按 id 检查改为 upsert
+	validateIDs := func(ids []string) bool {
+		for _, id := range ids {
+			if !store.ValidTrackerName(id) {
+				writeError(w, http.StatusBadRequest, "invalid tracker_id: "+id)
+				return false
+			}
+		}
+		return true
+	}
 	switch body.Scope {
 	case "all":
 		list = s.buildCheckList(nil, nil)
 	case "missing":
-		list = s.buildMissingCheckList()
+		if !validateIDs(body.TrackerIDs) {
+			return
+		}
+		list = filterCheckListByTrackers(s.buildMissingCheckList(), body.TrackerIDs)
+		replace = false
+	case "failed":
+		if !validateIDs(body.TrackerIDs) {
+			return
+		}
+		list = s.buildFailedCheckList(body.TrackerIDs)
 		replace = false
 	case "trackers":
 		if len(body.TrackerIDs) == 0 {
 			writeError(w, http.StatusBadRequest, "missing tracker_ids")
 			return
 		}
-		for _, id := range body.TrackerIDs {
-			if !store.ValidTrackerName(id) {
-				writeError(w, http.StatusBadRequest, "invalid tracker_id: "+id)
-				return
-			}
+		if !validateIDs(body.TrackerIDs) {
+			return
 		}
 		list = s.buildCheckList(body.TrackerIDs, nil)
 	case "ids":
@@ -69,14 +84,32 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 		list = s.buildCheckList(nil, body.IDs)
 		replace = false // 只 upsert，保留该桶里其它 app 的结果
 	default:
-		writeError(w, http.StatusBadRequest, "invalid scope: must be all|missing|trackers|ids")
+		writeError(w, http.StatusBadRequest, "invalid scope: must be all|missing|failed|trackers|ids")
 		return
 	}
-	s.startCheckList(w, list, savePartial, replace)
+	s.startCheckList(w, list, savePartial, replace, body.Scope == "all")
+}
+
+// filterCheckListByTrackers 按 tracker_ids 过滤检查列表；为空时返回原列表
+func filterCheckListByTrackers(list []checkAllTracker, trackerIDs []string) []checkAllTracker {
+	if len(trackerIDs) == 0 {
+		return list
+	}
+	want := make(map[string]bool, len(trackerIDs))
+	for _, id := range trackerIDs {
+		want[id] = true
+	}
+	out := make([]checkAllTracker, 0, len(list))
+	for _, t := range list {
+		if want[t.id] {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // startCheckList 为一个 tracker 列表启动异步检查任务（total 为条目数）
-func (s *Server) startCheckList(w http.ResponseWriter, list []checkAllTracker, savePartial, replace bool) {
+func (s *Server) startCheckList(w http.ResponseWriter, list []checkAllTracker, savePartial, replace, allScope bool) {
 	total := 0
 	for _, t := range list {
 		total += len(t.entries)
@@ -94,7 +127,7 @@ func (s *Server) startCheckList(w http.ResponseWriter, list []checkAllTracker, s
 	p := progress.NewProgress(total)
 	goSafe("check", p, func() {
 		defer s.checkRunning.Store(false)
-		s.runCheckAllAsync(list, p, savePartial, replace)
+		s.runCheckAllAsync(list, p, savePartial, replace, allScope)
 	})
 	writeJSON(w, http.StatusOK, map[string]string{"task_id": p.ID, "total": strconv.Itoa(total)})
 }
@@ -496,6 +529,61 @@ func (s *Server) buildMissingCheckList() []checkAllTracker {
 			continue
 		}
 		list = append(list, checkAllTracker{id: ti.ID, name: ti.DisplayName, typ: typ, entries: missing})
+	}
+	return list
+}
+
+// buildFailedCheckList 构造上次检查明确失败的条目（用于 scope=failed）
+// trackerIDs 非空时只保留这些 Tracker；未指定则覆盖全部 Tracker
+func (s *Server) buildFailedCheckList(trackerIDs []string) []checkAllTracker {
+	infos, err := store.LoadAllTrackerInfo(s.home)
+	if err != nil {
+		return nil
+	}
+	failedState := s.getFailedState()
+	if len(failedState) == 0 {
+		return nil
+	}
+	filter := make(map[string]bool, len(trackerIDs))
+	for _, id := range trackerIDs {
+		filter[id] = true
+	}
+	rules := s.getRules()
+	var list []checkAllTracker
+	for _, ti := range infos {
+		if len(filter) > 0 && !filter[ti.ID] {
+			continue
+		}
+		failedApps := failedState[ti.ID]
+		if len(failedApps) == 0 {
+			continue
+		}
+		typ := ti.Type
+		if typ == "" {
+			typ = "app"
+		}
+		all, err := store.LoadTrackerFile(s.home, ti.ID)
+		if err != nil {
+			continue
+		}
+		entries := checkableEntries(typ, all, rules)
+		if len(entries) == 0 {
+			continue
+		}
+		failedSet := make(map[string]bool, len(failedApps))
+		for _, app := range failedApps {
+			failedSet[app] = true
+		}
+		picked := make([]store.TrackerEntry, 0, len(failedApps))
+		for _, e := range entries {
+			if failedSet[e.AppID] {
+				picked = append(picked, e)
+			}
+		}
+		if len(picked) == 0 {
+			continue
+		}
+		list = append(list, checkAllTracker{id: ti.ID, name: ti.DisplayName, typ: typ, entries: picked})
 	}
 	return list
 }
@@ -1192,6 +1280,18 @@ func (s *Server) isTrackerChecked(id string) bool {
 	return s.checkedTrackers[id]
 }
 
+// markAllChecked 记录本轮进程内已经完整执行过“检查全部”
+func (s *Server) markAllChecked() { s.allChecked.Store(true) }
+
+func (s *Server) isAllChecked() bool { return s.allChecked.Load() }
+
+// GET /api/check/state
+func (s *Server) handleCheckState(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"all_checked": s.isAllChecked(),
+	})
+}
+
 // mergeFailedState 将本次检查结果合并到服务端失败状态
 // 本次 checked 的应用覆盖旧状态；未检查的应用保留原来的失败状态
 func (s *Server) mergeFailedState(checked, failed map[string][]string) {
@@ -1250,12 +1350,13 @@ func (s *Server) getFailedState() map[string][]string {
 	return out
 }
 
-func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, savePartial, replace bool) {
+func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, savePartial, replace, allScope bool) {
 	// 错误随 done 事件一次性返回：收集器只是本次调用的局部状态
 	// 不注册、不出接口、不写入结果缓存
 	ce := &checkErrs{}
 	failed := &checkTargets{}
 	checked := &checkTargets{}
+	ctx := p.Context()
 	defer func() {
 		items := ce.snapshot()
 		if items == nil {
@@ -1265,6 +1366,10 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 		checkedSnap := checked.snapshot()
 		s.markTrackersChecked(list)
 		s.mergeFailedState(checkedSnap, failedSnap)
+		// 只有未被取消、完整跑完的 scope=all 才算“检查过全部”
+		if allScope && ctx.Err() == nil {
+			s.markAllChecked()
+		}
 		p.SetFinalEvent(map[string]any{
 			"errors":  items,
 			"failed":  failedSnap,
@@ -1272,7 +1377,6 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 		})
 		p.Close()
 	}()
-	ctx := p.Context()
 	conc := s.config.Serein.FetchConcurrency
 	if conc < 1 {
 		conc = 1
