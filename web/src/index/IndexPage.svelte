@@ -41,12 +41,23 @@
         }
     });
 
+    function failedFromTrackers(list) {
+        var out = {};
+        (list || []).forEach(function (t) {
+            if (Array.isArray(t.failed) && t.failed.length) {
+                out[t.id] = t.failed.slice();
+            }
+        });
+        return out;
+    }
+
     async function loadTrackers() {
         try {
             trackers = (await window.api("/api/tracker/list/all")) || [];
         } catch (e) {
             window.showRequestError(e);
         }
+        setFailedTargets(failedFromTrackers(trackers));
         updateMissingButton();
     }
 
@@ -214,7 +225,11 @@
         trackers.forEach(function (t) {
             count += Number(t.missing) || 0;
         });
-        btn.style.display = hasChecked && count > 0 ? "" : "none";
+        var hasResults = trackers.some(function (t) {
+            return !!t.checked;
+        });
+        btn.style.display =
+            (hasChecked || hasResults) && count > 0 ? "" : "none";
         btn.title = count > 0 ? "检查 " + count + " 个无结果项目" : "";
     }
 

@@ -608,6 +608,10 @@ components:
         updated: { type: integer, description: 有更新的条目数 }
         checked: { type: boolean, description: 是否检查过 }
         missing: { type: integer, description: 没有检查结果的可检查条目数 }
+        failed:
+          type: array
+          items: { type: string }
+          description: 上次检查中明确失败的应用 ID
     TrackerDetail:
       type: object
       properties:

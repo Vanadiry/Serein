@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -135,6 +136,50 @@ d_position = "(https://example\\.com/[^\"]+)"
 	errs := ce.snapshot()
 	if len(errs) != 1 || errs[0].Tracker != "Tracker" || errs[0].AppID != "a" {
 		t.Fatalf("错误应补齐 Tracker/AppID: %+v", errs)
+	}
+}
+
+func TestMergeFailedStatePreservesUnchecked(t *testing.T) {
+	s := newTestServer(t.TempDir())
+	s.mergeFailedState(map[string][]string{"t": {"a", "b"}}, map[string][]string{"t": {"b"}})
+	got := s.getFailedState()
+	if len(got["t"]) != 1 || got["t"][0] != "b" {
+		t.Fatalf("首次失败集合异常: %v", got)
+	}
+	// 只检查了 a 且成功：a 移出，未检查的 b 保留
+	s.mergeFailedState(map[string][]string{"t": {"a"}}, nil)
+	got = s.getFailedState()
+	if len(got["t"]) != 1 || got["t"][0] != "b" {
+		t.Fatalf("未检查的失败项不应被清除: %v", got)
+	}
+	// b 检查成功：全部清空
+	s.mergeFailedState(map[string][]string{"t": {"b"}}, nil)
+	if got = s.getFailedState(); len(got) != 0 {
+		t.Fatalf("全部成功后应清空: %v", got)
+	}
+}
+
+func TestHandleTrackerListAllIncludesFailedState(t *testing.T) {
+	home := t.TempDir()
+	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\n[[tracker]]\napp_id = \"b\"\n"
+	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	s.mergeFailedState(map[string][]string{"apps": {"a", "b"}}, map[string][]string{"apps": {"a"}})
+	rec := httptest.NewRecorder()
+	s.handleTrackerListAll(rec, httptest.NewRequest("GET", "/api/tracker/list/all", nil))
+	if rec.Code != 200 {
+		t.Fatalf("code=%d", rec.Code)
+	}
+	var out []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	failed, _ := out[0]["failed"].([]any)
+	if len(failed) != 1 || failed[0] != "a" {
+		t.Fatalf("list/all failed=%v", out[0]["failed"])
 	}
 }
 

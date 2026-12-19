@@ -43,6 +43,14 @@ type Server struct {
 	resultsMu sync.RWMutex
 	results   map[string]map[string]checker.CheckResponse
 
+	// 最近一次检查的失败应用集合：按 Tracker 分组；随进程释放，供刷新后恢复失败项
+	failedMu sync.RWMutex
+	failed   map[string]map[string]bool
+
+	// 本轮进程内已经执行过检查的 Tracker（即使取消或没有产出结果）
+	checkedTrackersMu sync.RWMutex
+	checkedTrackers   map[string]bool
+
 	// userMu 保护 user/software.json（已确认的版本号）的读改写全过程
 	// 读和写都要加锁，不只是防“后写覆盖先写”
 	// LoadUserData 读到解析不了的文件会把它改名留档，这时另一个请求若正在往同一路径写

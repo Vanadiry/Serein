@@ -1151,6 +1151,82 @@ func (a *checkActive) emitLocked() {
 	a.p.SendMap(map[string]any{"step": "active", "slots": slots})
 }
 
+// markTrackersChecked 记录本轮进程内已经执行过检查的 Tracker
+func (s *Server) markTrackersChecked(list []checkAllTracker) {
+	s.checkedTrackersMu.Lock()
+	defer s.checkedTrackersMu.Unlock()
+	if s.checkedTrackers == nil {
+		s.checkedTrackers = make(map[string]bool)
+	}
+	for _, t := range list {
+		s.checkedTrackers[t.id] = true
+	}
+}
+
+func (s *Server) isTrackerChecked(id string) bool {
+	s.checkedTrackersMu.RLock()
+	defer s.checkedTrackersMu.RUnlock()
+	return s.checkedTrackers[id]
+}
+
+// mergeFailedState 将本次检查结果合并到服务端失败状态
+// 本次 checked 的应用覆盖旧状态；未检查的应用保留原来的失败状态
+func (s *Server) mergeFailedState(checked, failed map[string][]string) {
+	s.failedMu.Lock()
+	defer s.failedMu.Unlock()
+	if s.failed == nil {
+		s.failed = make(map[string]map[string]bool)
+	}
+	for tracker, apps := range checked {
+		set := s.failed[tracker]
+		if set == nil {
+			continue
+		}
+		for _, app := range apps {
+			delete(set, app)
+		}
+		if len(set) == 0 {
+			delete(s.failed, tracker)
+		} else {
+			s.failed[tracker] = set
+		}
+	}
+	for tracker, apps := range failed {
+		if len(apps) == 0 {
+			continue
+		}
+		set := s.failed[tracker]
+		if set == nil {
+			set = make(map[string]bool)
+			s.failed[tracker] = set
+		}
+		for _, app := range apps {
+			if app != "" {
+				set[app] = true
+			}
+		}
+	}
+}
+
+// getFailedState 返回刷新页面后恢复失败项所需的失败应用快照
+func (s *Server) getFailedState() map[string][]string {
+	s.failedMu.RLock()
+	defer s.failedMu.RUnlock()
+	out := make(map[string][]string, len(s.failed))
+	for tracker, set := range s.failed {
+		if len(set) == 0 {
+			continue
+		}
+		apps := make([]string, 0, len(set))
+		for app := range set {
+			apps = append(apps, app)
+		}
+		sort.Strings(apps)
+		out[tracker] = apps
+	}
+	return out
+}
+
 func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, savePartial, replace bool) {
 	// 错误随 done 事件一次性返回：收集器只是本次调用的局部状态
 	// 不注册、不出接口、不写入结果缓存
@@ -1162,10 +1238,14 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 		if items == nil {
 			items = []CheckError{}
 		}
+		failedSnap := failed.snapshot()
+		checkedSnap := checked.snapshot()
+		s.markTrackersChecked(list)
+		s.mergeFailedState(checkedSnap, failedSnap)
 		p.SetFinalEvent(map[string]any{
 			"errors":  items,
-			"failed":  failed.snapshot(),
-			"checked": checked.snapshot(),
+			"failed":  failedSnap,
+			"checked": checkedSnap,
 		})
 		p.Close()
 	}()

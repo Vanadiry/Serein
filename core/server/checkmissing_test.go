@@ -63,3 +63,24 @@ d_position = "(https://example\\.com/[^\"]+)"
 		t.Fatalf("missing count=%v", out)
 	}
 }
+
+func TestTrackerListAllCheckedAfterCanceledRunWithoutResults(t *testing.T) {
+	home := t.TempDir()
+	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	if err := os.WriteFile(filepath.Join(home, "tracker", "t.toml"),
+		[]byte("[[tracker]]\napp_id = \"a\"\nplatforms = [\"windows\"]\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	// 没有结果缓存，但执行过检查（即使取消/无结果）也应标记 checked
+	s.markTrackersChecked([]checkAllTracker{{id: "t"}})
+	rec := httptest.NewRecorder()
+	s.handleTrackerListAll(rec, httptest.NewRequest("GET", "/api/tracker/list/all", nil))
+	var out []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || out[0]["checked"] != true {
+		t.Fatalf("执行过检查的 Tracker 应返回 checked=true: %v", out)
+	}
+}
