@@ -89,8 +89,8 @@ paths:
       tags: [Check]
       summary: 发起检查
       description: |
-        检查 Tracker，异步执行。scope 为 all 时检查全部，为 trackers 时检查
-        tracker_ids 指定的 Tracker，为 ids 时按 Tracker 分组检查给定 id。
+        检查 Tracker，异步执行。scope 为 all 时检查全部，为 missing 时只检查当前没有检查结果的项目，
+        为 trackers 时检查 tracker_ids 指定的 Tracker，为 ids 时按 Tracker 分组检查给定 id。
         进度见 /api/progress/{task_id}。
       requestBody:
         required: true
@@ -102,7 +102,7 @@ paths:
               properties:
                 scope:
                   type: string
-                  enum: [all, trackers, ids]
+                  enum: [all, missing, trackers, ids]
                 tracker_ids:
                   type: array
                   items: { type: string }
@@ -607,6 +607,7 @@ components:
         count: { type: integer, description: 条目数 }
         updated: { type: integer, description: 有更新的条目数 }
         checked: { type: boolean, description: 是否检查过 }
+        missing: { type: integer, description: 没有检查结果的可检查条目数 }
     TrackerDetail:
       type: object
       properties:

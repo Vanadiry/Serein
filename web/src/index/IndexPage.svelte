@@ -14,6 +14,7 @@
     let selectedTrackers = $state([]);
 
     let failedTargets = {};
+    let hasChecked = false;
     let prevMainView = "placeholder";
     let detailSeq = 0;
 
@@ -46,6 +47,7 @@
         } catch (e) {
             window.showRequestError(e);
         }
+        updateMissingButton();
     }
 
     function trackerName(id) {
@@ -205,6 +207,17 @@
         btn.title = count > 0 ? "重新检查 " + count + " 个失败应用" : "";
     }
 
+    function updateMissingButton() {
+        var btn = document.getElementById("btn-check-missing");
+        if (!btn) return;
+        var count = 0;
+        trackers.forEach(function (t) {
+            count += Number(t.missing) || 0;
+        });
+        btn.style.display = hasChecked && count > 0 ? "" : "none";
+        btn.title = count > 0 ? "检查 " + count + " 个无结果项目" : "";
+    }
+
     function normalizeTargets(targets) {
         var out = {};
         if (targets && typeof targets === "object") {
@@ -289,6 +302,7 @@
             failed,
             checked
         ) {
+            hasChecked = true;
             if (!lost) {
                 if (empty) {
                     setFailedTargets({});
@@ -297,6 +311,7 @@
                     updateFailedTargets(failed || {}, checked || {}, replace);
                 }
             }
+            updateMissingButton();
             if (onDone) onDone(cancelled, errs, overflow, empty, lost);
         };
         if (confirmMsg) {
@@ -383,6 +398,30 @@
                 afterCheckJump(null);
             },
             "将检查所有 Tracker 中所有软件的更新"
+        );
+    }
+
+    function checkMissing() {
+        runCheck(
+            { scope: "missing" },
+            function (cancelled, errs, overflow, empty, lost) {
+                showCheckDone(cancelled, errs, overflow, empty, lost);
+                if (lost) {
+                    loadTrackers();
+                    return;
+                }
+                if (cancelled) {
+                    if (currentTracker) finishCheckTracker(true);
+                    else loadTrackers();
+                    return;
+                }
+                if (empty) {
+                    loadTrackers();
+                    return;
+                }
+                afterCheckJump(null);
+            },
+            "将检查所有没有结果的项目"
         );
     }
 
@@ -624,6 +663,9 @@
         var btnCheckFailed = document.getElementById("btn-check-failed");
         if (btnCheckFailed) btnCheckFailed.onclick = retryFailed;
         updateFailedButton();
+        var btnCheckMissing = document.getElementById("btn-check-missing");
+        if (btnCheckMissing) btnCheckMissing.onclick = checkMissing;
+        updateMissingButton();
         var btnCheckAll = document.getElementById("btn-check-all");
         if (btnCheckAll) btnCheckAll.onclick = checkAll;
         var btnTrackerCheck = document.getElementById("btn-tracker-check");
@@ -654,6 +696,8 @@
         detailSeq++;
         var btnCheckFailed = document.getElementById("btn-check-failed");
         if (btnCheckFailed) btnCheckFailed.onclick = null;
+        var btnCheckMissing = document.getElementById("btn-check-missing");
+        if (btnCheckMissing) btnCheckMissing.onclick = null;
         var btnCheckAll = document.getElementById("btn-check-all");
         if (btnCheckAll) btnCheckAll.onclick = null;
         var btnTrackerCheck = document.getElementById("btn-tracker-check");

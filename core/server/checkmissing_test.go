@@ -1,0 +1,65 @@
+package server
+
+import (
+	"encoding/json"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/vanadiry/serein/core/checker"
+)
+
+func TestBuildMissingCheckList(t *testing.T) {
+	home := t.TempDir()
+	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(home, "rules", "src"), 0755)
+	ruleTpl := func(id string, removed bool) string {
+		status := ""
+		if removed {
+			status = `status = ["已移除", "removed"]` + "\n"
+		}
+		return `[info]
+app_id = "` + id + `"
+name = "` + id + `"
+platforms = ["windows"]
+` + status + `
+[config]
+type = "regex"
+url = "https://example.com"
+v_position = "v(\\d+(?:\\.\\d+)*)"
+d_position = "(https://example\\.com/[^\"]+)"
+`
+	}
+	for _, id := range []string{"hasresult", "missing", "removed"} {
+		if err := os.WriteFile(filepath.Join(home, "rules", "src", id+".toml"), []byte(ruleTpl(id, id == "removed")), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tracker := "display_name = \"T\"\n[[tracker]]\napp_id = \"hasresult\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"missing\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"removed\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"norule\"\nplatforms = [\"windows\"]\n"
+	if err := os.WriteFile(filepath.Join(home, "tracker", "t.toml"), []byte(tracker), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	s.setCheckResults("t", []checker.CheckResponse{{AppID: "hasresult"}})
+	list := s.buildMissingCheckList()
+	if len(list) != 1 || list[0].id != "t" {
+		t.Fatalf("missing list=%+v", list)
+	}
+	if len(list[0].entries) != 1 || list[0].entries[0].AppID != "missing" {
+		t.Fatalf("只应包含 missing，实际 %+v", list[0].entries)
+	}
+	// tracker/list/all 应返回相同的 missing 计数
+	rec2 := httptest.NewRecorder()
+	s.handleTrackerListAll(rec2, httptest.NewRequest("GET", "/api/tracker/list/all", nil))
+	if rec2.Code != 200 {
+		t.Fatalf("list all code=%d", rec2.Code)
+	}
+	var out []map[string]any
+	if err := json.Unmarshal(rec2.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || out[0]["missing"] != float64(1) {
+		t.Fatalf("missing count=%v", out)
+	}
+}

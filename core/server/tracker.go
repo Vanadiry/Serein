@@ -18,17 +18,22 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 附带缓存里的检查状态：checked = 是否检查过；updated = 有更新的条目数
+	// 附带缓存里的检查状态：checked = 是否检查过；updated = 有更新的条目数；missing = 没有结果的可检查条目数
 	type item struct {
 		store.TrackerInfo
 		Updated int  `json:"updated"`
 		Checked bool `json:"checked"`
+		Missing int  `json:"missing"`
+	}
+	missingCounts := make(map[string]int)
+	for _, mt := range s.buildMissingCheckList() {
+		missingCounts[mt.id] = len(mt.entries)
 	}
 	lockedApps, _ := store.LoadLockedApps(s.home)
 	out := make([]item, 0, len(list))
 	s.resultsMu.RLock()
 	for _, ti := range list {
-		it := item{TrackerInfo: ti}
+		it := item{TrackerInfo: ti, Missing: missingCounts[ti.ID]}
 		if bucket, ok := s.results[ti.ID]; ok {
 			it.Checked = true
 			for _, resp := range bucket {

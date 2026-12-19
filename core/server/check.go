@@ -40,6 +40,9 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 	switch body.Scope {
 	case "all":
 		list = s.buildCheckList(nil, nil)
+	case "missing":
+		list = s.buildMissingCheckList()
+		replace = false
 	case "trackers":
 		if len(body.TrackerIDs) == 0 {
 			writeError(w, http.StatusBadRequest, "missing tracker_ids")
@@ -66,7 +69,7 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 		list = s.buildCheckList(nil, body.IDs)
 		replace = false // 只 upsert，保留该桶里其它 app 的结果
 	default:
-		writeError(w, http.StatusBadRequest, "invalid scope: must be all|trackers|ids")
+		writeError(w, http.StatusBadRequest, "invalid scope: must be all|missing|trackers|ids")
 		return
 	}
 	s.startCheckList(w, list, savePartial, replace)
@@ -424,6 +427,60 @@ func (s *Server) confirmVersionLocked(appID string, versions map[string]string) 
 		return nil, err
 	}
 	return ud[appID], nil
+}
+
+// checkableEntries 过滤出真正能参与检查的 Tracker 条目
+func checkableEntries(typ string, entries []store.TrackerEntry, rules map[string]store.Rule) []store.TrackerEntry {
+	if typ == "msvsix" || typ == "openvsx" {
+		return entries
+	}
+	out := make([]store.TrackerEntry, 0, len(entries))
+	for _, entry := range entries {
+		rule, ok := rules[entry.AppID]
+		if !ok || rule.Status.Level == "removed" || len(rule.MissingValues) > 0 {
+			continue
+		}
+		out = append(out, entry)
+	}
+	return out
+}
+
+// buildMissingCheckList 构造所有没有检查结果的可检查条目（用于 scope=missing）
+func (s *Server) buildMissingCheckList() []checkAllTracker {
+	infos, err := store.LoadAllTrackerInfo(s.home)
+	if err != nil {
+		return nil
+	}
+	rules := s.getRules()
+	var list []checkAllTracker
+	for _, ti := range infos {
+		typ := ti.Type
+		if typ == "" {
+			typ = "app"
+		}
+		all, err := store.LoadTrackerFile(s.home, ti.ID)
+		if err != nil {
+			continue
+		}
+		entries := checkableEntries(typ, all, rules)
+		if len(entries) == 0 {
+			continue
+		}
+		s.resultsMu.RLock()
+		bucket := s.results[ti.ID]
+		missing := make([]store.TrackerEntry, 0, len(entries))
+		for _, e := range entries {
+			if _, ok := bucket[e.AppID]; !ok {
+				missing = append(missing, e)
+			}
+		}
+		s.resultsMu.RUnlock()
+		if len(missing) == 0 {
+			continue
+		}
+		list = append(list, checkAllTracker{id: ti.ID, name: ti.DisplayName, typ: typ, entries: missing})
+	}
+	return list
 }
 
 // buildCheckTasks 将所有 Tracker 的检查条目展开为全局任务列表
