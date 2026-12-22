@@ -7,11 +7,12 @@
     },
     "scripts": {
         "build:clean": "node scripts/clean-dist.js",
+        "build:web-base": "vite build --config vite.web-base.config.mjs",
         "build:svelte": "vite build",
         "build:css": "pnpm tailwindcss -i assets/tailwind-input.css -o ../web-dist/assets/style.css --minify --cwd web",
         "build:js": "node scripts/concat-js.js && pnpm terser build/app.js -o web-dist/assets/app.min.js -c -m && pnpm terser web/assets/theme.js -o web-dist/assets/theme.min.js -c -m",
         "build:html": "node scripts/minify-html.js",
-        "build": "pnpm run build:clean && pnpm run build:svelte && pnpm run build:css && pnpm run build:js && pnpm run build:html"
+        "build": "pnpm run build:clean && pnpm run build:web-base && pnpm run build:svelte && pnpm run build:css && pnpm run build:js && pnpm run build:html"
     },
     "devDependencies": {
         "@sveltejs/vite-plugin-svelte": "^7.3.3",
@@ -22,5 +23,8 @@
         "tailwindcss": "^4.3.5",
         "terser": "^5.51.4",
         "vite": "^8.4.4"
+    },
+    "dependencies": {
+        "@vanadiry/web-base": "github:Vanadiry/web-base"
     }
 }
