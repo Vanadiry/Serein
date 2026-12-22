@@ -170,7 +170,7 @@
     </div>
 {/snippet}
 
-<div class="min-w-0 font-ui">
+<div class="min-w-0">
     <div class="flex flex-col min-[800px]:flex-row gap-8">
         <div class="flex-1 min-w-0">
             <h2 class="text-lg font-bold text-text mb-1">
