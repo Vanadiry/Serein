@@ -102,18 +102,14 @@
     style="transition: margin-top 0.35s ease"
     class={active ? "" : "mt-[25vh]"}
 >
-    <div
-        class="flex items-stretch bg-input border border-bord-strong rounded-card overflow-hidden focus-within:border-accent transition-colors"
-    >
-        <input
-            bind:this={inputEl}
-            value={query}
-            oninput={onInput}
-            onkeydown={onKeydown}
-            placeholder={window.t("search.placeholder")}
-            class="flex-1 px-4 py-3 bg-transparent text-base outline-none border-0 min-w-0"
-        />
-    </div>
+    <input
+        bind:this={inputEl}
+        value={query}
+        oninput={onInput}
+        onkeydown={onKeydown}
+        placeholder={window.t("search.placeholder")}
+        class="wb-input wb-input-lg w-full min-w-0"
+    />
 </div>
 
 <div id="results" class="mt-6">
