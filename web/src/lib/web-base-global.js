@@ -12,7 +12,7 @@ wb.configure({
     colorStorageKey: "theme_color",
     defaultMode: "auto",
     defaultColor: "teal",
-    colors: ["teal", "pink", "miku"]
+    colors: ["teal"]
   },
   t(key) {
     return key;
@@ -24,10 +24,8 @@ wb.configure({
 });
 
 wb.initTheme();
-
-var prefs = window.SEREIN_PREFS || {};
-wb.setThemePreference(prefs.theme || "auto", false);
-wb.setThemeColorPreference(prefs.theme_color || "teal", false);
+wb.setThemePreference("auto", false);
+wb.setThemeColorPreference("teal", false);
 
 window.wb = wb;
 window.showModal = wb.showModal;
