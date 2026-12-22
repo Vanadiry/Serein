@@ -212,7 +212,9 @@
   },
   "software": {
     "statusPrefix": "状态：{status}",
-    "confirmedAt": "确认于 {time}",
+    "descriptionPrefix": "简介：{description}",
+    "appIdPrefix": "应用ID：{id}",
+    "confirmedAt": "确认于：{time}",
     "confirmVersionTip": "确认这个版本",
     "confirmVersion": "确认版本",
     "linksTip": "官网/下载地址",

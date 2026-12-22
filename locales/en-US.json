@@ -212,7 +212,9 @@
   },
   "software": {
     "statusPrefix": "Status: {status}",
-    "confirmedAt": "Confirmed at {time}",
+    "descriptionPrefix": "Description: {description}",
+    "appIdPrefix": "App ID: {id}",
+    "confirmedAt": "Confirmed at: {time}",
     "confirmVersionTip": "Confirm this version",
     "confirmVersion": "Confirm version",
     "linksTip": "Official Website / Download Links",
