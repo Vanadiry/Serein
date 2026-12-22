@@ -213,11 +213,15 @@ body.app-shell {
   display: flex;
   flex-direction: column;
 }
+
+/* 横屏刘海和底部横条的安全区 */
+body {
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+  padding-bottom: var(--safe-bottom);
+}
 #topbar {
   flex-shrink: 0;
-}
-#topbar .wb-topbar-inner {
-  overflow: visible;
 }
 #page-scroll {
   flex: 1;
