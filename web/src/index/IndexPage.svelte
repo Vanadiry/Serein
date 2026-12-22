@@ -13,12 +13,12 @@
     let multiSelect = $state(false);
     let selectedTrackers = $state([]);
     let allChecked = $state(false);
-    let checkMenuOpen = $state(false);
-    let checkMenuClosing = $state(false);
 
     let prevMainView = "placeholder";
     let detailSeq = 0;
-    let checkMenuTimer = 0;
+    let checkMenuHandle = null;
+    let checkMenuTrigger = null;
+    let checkMenuItems = [];
 
     $effect(function () {
         window.checkResults = checkResults;
@@ -30,9 +30,7 @@
             currentTracker,
             multiSelect,
             selectedTrackers,
-            allChecked,
-            checkMenuOpen,
-            checkMenuClosing
+            allChecked
         });
     });
 
@@ -260,49 +258,42 @@
         );
     }
 
-    function moreMenuHtml(items, open, closing) {
+    function moreMenuButtonHtml(items) {
         var hasUsable = items.some(function (item) {
             return !item.disabled;
         });
-        var rendered = open || closing;
         return (
-            '<div class="check-menu-wrap' +
-            (open ? " is-open" : "") +
-            '">' +
             '<button type="button" data-check-toggle-menu' +
             (hasUsable ? "" : ' data-check-menu-empty="1"') +
             ' class="wb-btn wb-btn-ghost whitespace-nowrap"><span class="check-more-label">' +
             window.t("index.more") +
-            '<img src="/assets/svg/chevron-down.svg" alt="" draggable="false" class="check-more-chevron"></span></button>' +
-            (rendered && items.length
-                ? '<div class="check-menu ' +
-                  (closing ? "check-menu-closing" : "check-menu-open") +
-                  '">' +
-                  items.map(checkMenuItemHtml).join("") +
-                  "</div>"
-                : "") +
+            '<img src="' +
+            window.wb.iconSrc("chevron-down", "svg/chevron-down.svg") +
+            '" alt="" draggable="false" class="check-more-chevron"></span></button>'
+        );
+    }
+
+    function menuContentHtml() {
+        if (
+            !checkMenuItems.some(function (item) {
+                return !item.disabled;
+            })
+        ) {
+            return "";
+        }
+        return (
+            '<div class="check-menu-list">' +
+            checkMenuItems.map(checkMenuItemHtml).join("") +
             "</div>"
         );
     }
 
-    function openCheckMenu() {
-        if (checkMenuTimer) {
-            clearTimeout(checkMenuTimer);
-            checkMenuTimer = 0;
+    function destroyCheckMenu() {
+        if (checkMenuHandle) {
+            checkMenuHandle.destroy();
+            checkMenuHandle = null;
         }
-        checkMenuClosing = false;
-        checkMenuOpen = true;
-    }
-
-    function closeCheckMenu() {
-        if (!checkMenuOpen) return;
-        checkMenuOpen = false;
-        checkMenuClosing = true;
-        if (checkMenuTimer) clearTimeout(checkMenuTimer);
-        checkMenuTimer = setTimeout(function () {
-            checkMenuTimer = 0;
-            checkMenuClosing = false;
-        }, 120);
+        checkMenuTrigger = null;
     }
 
     function checkableCount(t) {
@@ -385,6 +376,8 @@
     function renderCheckActions(st) {
         var slot = document.getElementById("index-check-actions");
         if (!slot) return;
+        destroyCheckMenu();
+        checkMenuItems = [];
         var parts = [];
         if (st.multiSelect) {
             var n = st.selectedTrackers.length;
@@ -464,10 +457,30 @@
             var a = actions[key];
             menuItems.push(checkMenuItem(a.action, a.label, !a.enabled));
         });
-        parts.push(
-            moreMenuHtml(menuItems, st.checkMenuOpen, st.checkMenuClosing)
-        );
+        checkMenuItems = menuItems;
+        parts.push(moreMenuButtonHtml(menuItems));
         slot.innerHTML = parts.join("");
+        var trigger = slot.querySelector("[data-check-toggle-menu]");
+        if (trigger) {
+            checkMenuTrigger = trigger;
+            checkMenuHandle = window.wb.bindFloatingCard(trigger, {
+                content: menuContentHtml,
+                placement: "bottom",
+                align: "end",
+                ariaLabel: window.t("index.more")
+            });
+            if (trigger.hasAttribute("data-check-menu-empty")) {
+                trigger.addEventListener("click", function () {
+                    window._makeToast(
+                        window.t("check.moreTitle"),
+                        window.t("check.moreEmpty"),
+                        "bg-warn",
+                        "bg-warn/80",
+                        3
+                    );
+                });
+            }
+        }
     }
 
     function executeCheckAction(action) {
@@ -485,46 +498,20 @@
     function onTopbarActionsClick(e) {
         var slot = document.getElementById("index-check-actions");
         if (!slot || !slot.contains(e.target)) return;
-        // 阻止冒泡到 document，避免重绘替换按钮后全局点击监听误判为“点了外部”而立即关闭菜单
-        e.stopPropagation();
-        var toggle = e.target.closest("[data-check-toggle-menu]");
-        if (toggle) {
-            if (checkMenuOpen) {
-                closeCheckMenu();
-                return;
-            }
-            if (toggle.hasAttribute("data-check-menu-empty")) {
-                window._makeToast(
-                    window.t("check.moreTitle"),
-                    window.t("check.moreEmpty"),
-                    "bg-warn",
-                    "bg-warn/80",
-                    3
-                );
-                return;
-            }
-            openCheckMenu();
-            return;
-        }
+        if (e.target.closest("[data-check-toggle-menu]")) return;
         var btn = e.target.closest("[data-check-action]");
         if (!btn || btn.disabled) return;
-        closeCheckMenu();
         executeCheckAction(btn.getAttribute("data-check-action"));
     }
 
-    function onDocumentClick(e) {
-        if (!checkMenuOpen) return;
-        if (
-            e.target &&
-            e.target.closest &&
-            e.target.closest("#index-check-actions")
-        )
-            return;
-        closeCheckMenu();
-    }
-
-    function onDocumentKeydown(e) {
-        if (e.key === "Escape" && checkMenuOpen) closeCheckMenu();
+    function onCheckMenuClick(e) {
+        if (!e.target || !e.target.closest) return;
+        var btn = e.target.closest(
+            ".wb-floating-card .check-menu-list [data-check-action]"
+        );
+        if (!btn || btn.disabled) return;
+        if (checkMenuHandle) checkMenuHandle.close();
+        executeCheckAction(btn.getAttribute("data-check-action"));
     }
 
     function runCheck(body, onDone, confirmMsg) {
@@ -960,16 +947,13 @@
         window.loadTrackers = loadTrackers;
         var slot = document.getElementById("index-check-actions");
         if (slot) slot.addEventListener("click", onTopbarActionsClick);
-        document.addEventListener("click", onDocumentClick);
-        document.addEventListener("keydown", onDocumentKeydown);
+        document.addEventListener("click", onCheckMenuClick);
         renderCheckActions({
             trackers,
             currentTracker,
             multiSelect,
             selectedTrackers,
-            allChecked,
-            checkMenuOpen,
-            checkMenuClosing
+            allChecked
         });
         loadCheckState();
         loadTrackers();
@@ -991,12 +975,8 @@
 
     onDestroy(function () {
         detailSeq++;
-        if (checkMenuTimer) {
-            clearTimeout(checkMenuTimer);
-            checkMenuTimer = 0;
-        }
-        document.removeEventListener("click", onDocumentClick);
-        document.removeEventListener("keydown", onDocumentKeydown);
+        destroyCheckMenu();
+        document.removeEventListener("click", onCheckMenuClick);
         var slot = document.getElementById("index-check-actions");
         if (slot) {
             slot.removeEventListener("click", onTopbarActionsClick);
