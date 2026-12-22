@@ -194,6 +194,15 @@
         );
     }
 
+    function devSourcesTooltipHtml(list) {
+        return (list || [])
+            .map(function (item) {
+                var path = String(item);
+                return window.wb.tooltipLinkRow(path, path, { kind: "path" });
+            })
+            .join("");
+    }
+
     function tooltipHtml(r) {
         var st = window.statusInfo(r.status);
         var parts = [];
@@ -245,7 +254,17 @@
                     var b = document.getElementById("btn-rule-check-dev");
                     if (b) {
                         b.style.display = "";
-                        b.title = d.source_dev.join("\n");
+                        b.removeAttribute("title");
+                        b.setAttribute(
+                            "data-tip",
+                            devSourcesTooltipHtml(d.source_dev)
+                        );
+                        b.onmouseenter = function (e) {
+                            window.showTooltip(e);
+                        };
+                        b.onmouseleave = function () {
+                            window.hideTooltip();
+                        };
                     }
                 }
             })
