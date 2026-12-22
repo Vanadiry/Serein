@@ -287,9 +287,9 @@ function linkRow(it, autofocus) {
       "</span>"
     : "";
   return (
-    '<div class="link-row flex items-center gap-2 min-w-0 rounded-control px-2 py-1.5 hover:bg-active transition-colors">' +
+    '<div class="wb-modal-link-row link-row">' +
     tag +
-    '<span class="link-row-url select-text text-[13px] text-text" title="' +
+    '<span class="wb-modal-link-url link-row-url select-text" title="' +
     urlAttr +
     '">' +
     window.highlightLink(
