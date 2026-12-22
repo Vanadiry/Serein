@@ -324,43 +324,57 @@
         </div>
     </div>
 
-    <div id="about" class="mt-10 border-t border-bord pt-6 text-center">
+    <div id="about" class="scroll-mt-20">
         {#if about}
-            <div class="text-sm text-text">{about.name || "Serein"}</div>
-            <div
-                class="text-xs text-sub mt-1 flex items-center justify-center gap-1 flex-wrap"
-            >
-                {#if about.version}<span>
-                        {window.t("settings.version", {
-                            version: about.version
-                        })}
-                    </span>{/if}
-                <span class="opacity-50">｜</span>
-                {#if about.license}<span>
-                        {window.t("settings.license", {
-                            license: about.license
-                        })}
-                    </span>{/if}
-                <span class="opacity-50">｜</span>
-                <button
-                    type="button"
-                    onclick={() => window.openExternalUrl(about.repository)}
-                    class="text-accent hover:underline cursor-pointer border-0 bg-transparent p-0 text-xs"
-                >
-                    {window.t("settings.repository")}
-                </button>
-                <span class="opacity-50">｜</span>
-                <button
-                    type="button"
-                    onclick={() => window.openLicensesModal()}
-                    class="text-accent hover:underline cursor-pointer border-0 bg-transparent p-0 text-xs"
-                >
-                    {window.t("settings.thirdPartyLicenses")}
-                </button>
-            </div>
-            {#if about.copyright}
-                <div class="text-xs text-sub mt-1">{about.copyright}</div>
-            {/if}
+            <footer class="wb-footer">
+                <div class="wb-footer-title">
+                    {about.name || "Serein"}
+                </div>
+                <div class="wb-footer-row">
+                    {#if about.version}
+                        <span class="wb-footer-text">
+                            {window.t("settings.version", {
+                                version: about.version
+                            })}
+                        </span>
+                        <span class="wb-footer-separator" aria-hidden="true"
+                        ></span>
+                    {/if}
+                    {#if about.license}
+                        <span class="wb-footer-text">
+                            {window.t("settings.license", {
+                                license: about.license
+                            })}
+                        </span>
+                        <span class="wb-footer-separator" aria-hidden="true"
+                        ></span>
+                    {/if}
+                    {#if about.repository}
+                        <a
+                            href={about.repository}
+                            onclick={(e) => {
+                                e.preventDefault();
+                                window.openExternalUrl(about.repository);
+                            }}
+                            class="wb-footer-link"
+                        >
+                            {window.t("settings.repository")}
+                        </a>
+                        <span class="wb-footer-separator" aria-hidden="true"
+                        ></span>
+                    {/if}
+                    <button
+                        type="button"
+                        onclick={() => window.openLicensesModal()}
+                        class="wb-footer-link"
+                    >
+                        {window.t("settings.thirdPartyLicenses")}
+                    </button>
+                </div>
+                {#if about.copyright}
+                    <div class="wb-footer-text">{about.copyright}</div>
+                {/if}
+            </footer>
         {/if}
     </div>
 </div>
