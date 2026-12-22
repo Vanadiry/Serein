@@ -41,7 +41,7 @@
                 {window.t("sidebar.multi")}
             </button>
         </div>
-        <div class="flex-1 min-h-0 overflow-y-auto scrollbar-hidden pb-6">
+        <div class="scroll-area scroll-area-hidden flex-1 min-h-0 pb-6">
             <nav id="tracker-nav" class="flex flex-col gap-0.5">
                 {#each trackers as t (t.id)}
                     <div
