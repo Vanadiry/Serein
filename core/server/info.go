@@ -4,7 +4,7 @@ import "net/http"
 
 const (
 	appName       = "Serein"
-	appVersion    = "4.0.0"
+	appVersion    = "4.1.0"
 	appLicense    = "AGPL-3.0-only"
 	appRepository = "https://github.com/Vanadiry/Serein"
 	appCopyright  = "Copyright © 2026 Vanadiry"
