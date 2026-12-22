@@ -32,10 +32,12 @@
             <div class="text-sm text-sub font-semibold">Tracker</div>
             <button
                 id="btn-multi"
+                type="button"
                 onclick={() => onToggleMulti()}
-                class="text-xs cursor-pointer border rounded-chip bg-transparent px-2 py-0.5 transition-colors {multiSelect
-                    ? 'text-primary font-semibold border-primary'
-                    : 'text-sub hover:text-text border-bord'}"
+                class="wb-btn wb-btn-xs wb-btn-outline {multiSelect
+                    ? 'is-active'
+                    : ''}"
+                aria-pressed={multiSelect}
                 title={window.t("sidebar.multiTitle")}
             >
                 {window.t("sidebar.multi")}
@@ -83,8 +85,9 @@
             </nav>
             <button
                 id="btn-new-tracker"
+                type="button"
                 onclick={onNewTracker}
-                class="mt-3 w-full text-center text-xs text-sub hover:text-text border border-dashed border-bord-strong rounded-control py-1.5 cursor-pointer hover:border-primary transition-colors"
+                class="wb-btn wb-btn-outline w-full mt-3"
             >
                 {window.t("index.newTracker")}
             </button>
