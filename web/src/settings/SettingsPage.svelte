@@ -258,7 +258,7 @@
                     <div class="wb-kv-list">
                         {#each sec.keys as k (k)}
                             {#if Object.prototype.hasOwnProperty.call(config, k)}
-                                <div class="wb-kv-row" tabindex="0">
+                                <div class="wb-kv-row">
                                     <div class="wb-kv-key">
                                         <div
                                             class="wb-kv-label"

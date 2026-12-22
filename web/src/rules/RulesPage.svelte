@@ -52,7 +52,13 @@
                 });
             });
         }
-        return list;
+        return list.map(function (r) {
+            return {
+                ...r,
+                st: window.statusInfo(r.status),
+                platList: orderedPlatforms(r)
+            };
+        });
     });
 
     async function loadSources() {
@@ -421,8 +427,6 @@
                         </div>
                     {:else}
                         {#each filteredRules as r (r.app_id)}
-                            {@const st = window.statusInfo(r.status)}
-                            {@const platList = orderedPlatforms(r)}
                             <div
                                 data-appid={r.app_id}
                                 class="wb-card wb-card-bordered wb-hover-border flex flex-col"
@@ -431,8 +435,9 @@
                                 <div class="wb-card-title">
                                     <span
                                         role="note"
-                                        class="select-text{st && st.nameClass
-                                            ? ' ' + st.nameClass
+                                        class="select-text{r.st &&
+                                        r.st.nameClass
+                                            ? ' ' + r.st.nameClass
                                             : ''}"
                                         title={r.name || r.app_id}
                                         data-tip={tooltipHtml(r)}
@@ -443,11 +448,11 @@
                                     >
                                         {r.name || r.app_id}
                                     </span>
-                                    {#if st}
+                                    {#if r.st}
                                         <span
-                                            class="inline-block w-2 h-2 rounded-pill align-middle {st.level ===
-                                                'error' ||
-                                            st.level === 'removed'
+                                            class="inline-block w-2 h-2 rounded-pill align-middle {r
+                                                .st.level === 'error' ||
+                                            r.st.level === 'removed'
                                                 ? 'bg-danger'
                                                 : 'bg-warning'}"
                                         ></span>
@@ -462,7 +467,7 @@
                                 <div
                                     class="flex-1 mt-3 grid grid-cols-2 gap-1.5 content-start"
                                 >
-                                    {#each platList as p (p)}
+                                    {#each r.platList as p (p)}
                                         <label
                                             class="flex items-center gap-1.5 px-1 py-0.5 text-xs text-sub cursor-pointer min-w-0"
                                         >
