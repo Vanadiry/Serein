@@ -1,7 +1,12 @@
+@layer theme, base, components, utilities;
+
+/* web-base 样式必须先于 Tailwind 导入，让两者工具类按同一顺序合并，避免覆盖响应式变体 */
+@import "@vanadiry/web-base/style.css";
 @import "tailwindcss";
 
 @source "../src";
 
+/* Serein 默认主题：teal，覆盖 web-base 的黑白灰默认配色 */
 :root {
   --c-bg: #1d1d1d;
   --c-surface: #202028;
@@ -30,6 +35,43 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --topbar-h: 49px;
+  --wb-bg: #1d1d1d;
+  --wb-surface: #202028;
+  --wb-surface-alt: #2a2a2a;
+  --wb-surface-raised: #1c1c22;
+  --wb-input: #151518;
+  --wb-active: #30303b;
+  --wb-active-raised: #30303b;
+  --wb-text: rgba(255, 255, 255, 0.88);
+  --wb-sub: rgba(255, 255, 255, 0.52);
+  --wb-sub-dim: rgba(255, 255, 255, 0.3);
+  --wb-bord: rgba(255, 255, 255, 0.12);
+  --wb-bord-light: rgba(255, 255, 255, 0.06);
+  --wb-bord-mid: rgba(255, 255, 255, 0.08);
+  --wb-bord-strong: rgba(255, 255, 255, 0.15);
+  --wb-bord-xstrong: rgba(255, 255, 255, 0.4);
+  --wb-primary: #14b8a6;
+  --wb-primary-solid: #14b8a6;
+  --wb-primary-contrast: #ffffff;
+  --wb-primary-bg: rgba(20, 184, 166, 0.16);
+  --wb-primary-glow: rgba(20, 184, 166, 0.35);
+  --wb-success: #68a868;
+  --wb-success-bg: #243624;
+  --wb-warning: #e8a040;
+  --wb-warning-bg: #451a03;
+  --wb-danger: #dc2626;
+  --wb-danger-bg: #3a1a1a;
+  --wb-toast-progress: #e8a040;
+  --wb-toast-progress-bg: #451a03;
+  --wb-toast-success: #68a868;
+  --wb-toast-success-bg: #243624;
+  --wb-toast-error: #dc2626;
+  --wb-toast-error-bg: #3a1a1a;
+  --wb-toast-warning: #e8a040;
+  --wb-toast-warning-bg: #451a03;
+  --wb-scrim: rgba(0, 0, 0, 0.45);
+  --wb-scrim-soft: rgba(0, 0, 0, 0.3);
+  --wb-overlay-bg: rgba(0, 0, 0, 0.6);
   color-scheme: dark;
 }
 
@@ -57,6 +99,43 @@ html.light {
   --c-toast-warn-bg: #fef3c7;
   --c-toast-ok-bg: #e6f5e6;
   --c-toast-err-bg: #fee2e2;
+  --wb-bg: #f5f5f5;
+  --wb-surface: #ffffff;
+  --wb-surface-alt: #f0f0f2;
+  --wb-surface-raised: #eaeaee;
+  --wb-input: #e5e5ea;
+  --wb-active: #e0e0e5;
+  --wb-active-raised: #e0e0e5;
+  --wb-text: rgba(0, 0, 0, 0.85);
+  --wb-sub: rgba(0, 0, 0, 0.5);
+  --wb-sub-dim: rgba(0, 0, 0, 0.3);
+  --wb-bord: rgba(0, 0, 0, 0.1);
+  --wb-bord-light: rgba(0, 0, 0, 0.05);
+  --wb-bord-mid: rgba(0, 0, 0, 0.07);
+  --wb-bord-strong: rgba(0, 0, 0, 0.13);
+  --wb-bord-xstrong: rgba(0, 0, 0, 0.25);
+  --wb-primary: #0d9488;
+  --wb-primary-solid: #0d9488;
+  --wb-primary-contrast: #ffffff;
+  --wb-primary-bg: rgba(13, 148, 136, 0.14);
+  --wb-primary-glow: rgba(13, 148, 136, 0.3);
+  --wb-success: #4a9a4a;
+  --wb-success-bg: #e6f5e6;
+  --wb-warning: #d88810;
+  --wb-warning-bg: #fef3c7;
+  --wb-danger: #c62828;
+  --wb-danger-bg: #fee2e2;
+  --wb-toast-progress: #d88810;
+  --wb-toast-progress-bg: #fef3c7;
+  --wb-toast-success: #4a9a4a;
+  --wb-toast-success-bg: #e6f5e6;
+  --wb-toast-error: #c62828;
+  --wb-toast-error-bg: #fee2e2;
+  --wb-toast-warning: #d88810;
+  --wb-toast-warning-bg: #fef3c7;
+  --wb-scrim: rgba(0, 0, 0, 0.18);
+  --wb-scrim-soft: rgba(0, 0, 0, 0.12);
+  --wb-overlay-bg: rgba(0, 0, 0, 0.4);
   color-scheme: light;
 }
 
