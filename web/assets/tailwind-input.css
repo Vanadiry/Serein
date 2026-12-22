@@ -182,8 +182,7 @@ body {
 }
 
 /* web-base 部分组件硬编码了 ui-monospace，统一继承 Serein 的等宽字体栈 */
-.wb-card-trailing,
-.wb-kv-value {
+.wb-card-trailing {
   font-family: inherit;
 }
 

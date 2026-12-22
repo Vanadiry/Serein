@@ -185,7 +185,7 @@
     </div>
 {/snippet}
 
-<div class="flex-1 min-w-0">
+<div class="min-w-0 font-ui">
     <div class="flex flex-col min-[800px]:flex-row gap-8">
         <div class="flex-1 min-w-0">
             <h2 class="text-lg font-bold text-text mb-1">
@@ -261,7 +261,7 @@
         <div
             class="flex-1 min-w-0 border-t border-bord-light pt-8 min-[800px]:border-0 min-[800px]:pt-0"
         >
-            <div class="sticky top-6">
+            <div class="sticky top-4">
                 <h2 class="text-lg font-bold text-text mb-1">
                     {window.t("settings.backendParams")}
                 </h2>
