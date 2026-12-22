@@ -101,7 +101,12 @@
 document.addEventListener("keydown", function (e) {
   if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
   // 进度遮罩（检查更新 / 拉取）打开时，阻断跳转
-  if (document.getElementById("progress-overlay")) return;
+  if (
+    document.querySelector(
+      '[data-wb-layer="progress"], .progress-overlay, #progress-overlay'
+    )
+  )
+    return;
   var t = e.target;
   if (t) {
     var tag = t.tagName;

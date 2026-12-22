@@ -1,22 +1,4 @@
-// 进度遮罩期间锁定页面滚动，避免滚轮穿透；多个遮罩叠加时用计数平衡
-var _scrollLocks = 0;
-var _prevBodyOverflow = "";
-
-function lockScroll() {
-  if (_scrollLocks++ === 0) {
-    _prevBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-  }
-}
-
-function unlockScroll() {
-  if (_scrollLocks > 0 && --_scrollLocks === 0) {
-    document.body.style.overflow = _prevBodyOverflow;
-  }
-}
-
 // 进度弹窗（全屏遮罩，不可关闭）
-
 function formatElapsed(sec) {
   sec = Math.max(0, Math.floor(sec));
   if (sec < 60) return sec + "s";
@@ -25,136 +7,107 @@ function formatElapsed(sec) {
   return m + ":" + (s < 10 ? "0" : "") + s;
 }
 
+// 使用 web-base 进度面板承载遮罩、滚动锁定、inert、焦点和取消按钮；
+// Serein 在面板卡片内挂载活跃任务槽位、耗时和取消超时兜底。
 function showProgressModal(title, cancel, opts) {
   opts = opts || {};
-  var prevFocus = document.activeElement;
-  var overlay = document.createElement("div");
-  overlay.className =
-    "fixed inset-0 z-[200] bg-scrim backdrop-blur-md flex items-center justify-center transition-opacity duration-200";
-  overlay.style.opacity = "0";
-  overlay.id = "progress-overlay";
+  var closed = false;
+  var cancelling = false;
+  var cancelTimer = null;
+  var activeItems = [];
+  var activeWrap = null;
+  var activeList = null;
+  var activeCount = null;
+  var elapsedEl = null;
+  var statusEl = null;
+  var card = null;
+  var panel = null;
 
-  var card = document.createElement("div");
-  card.className =
-    "flex flex-col items-center text-center transition-all duration-200";
-  card.style.width = opts.wide ? "min(92vw, 960px)" : "440px";
-  card.style.maxWidth = opts.wide ? "92vw" : "90vw";
-  card.tabIndex = -1;
-  card.style.outline = "none";
-  card.style.opacity = "0";
-  card.style.transform = "scale(.95)";
-  card.innerHTML =
-    '<h3 id="prog-title" class="text-lg font-bold text-text mb-3">' +
-    escapeHtml(title) +
-    "</h3>" +
-    '<p id="prog-status" class="text-xs text-sub mb-3">' +
-    escapeHtml(t("progress.preparing")) +
-    "</p>" +
-    '<div class="w-full bg-[rgba(128,128,128,.2)] rounded-pill h-2 overflow-hidden">' +
-    '<div id="prog-bar" class="bg-accent h-full rounded-pill transition-all duration-300" style="width:0%"></div>' +
-    "</div>" +
-    '<div id="prog-active-wrap" class="hidden w-full mt-4">' +
+  function hideActive() {
+    if (activeWrap) activeWrap.classList.add("hidden");
+  }
+
+  function updateActiveOverflow() {
+    if (!activeList) return;
+    activeList.classList.toggle(
+      "is-scrollable",
+      activeList.scrollHeight > activeList.clientHeight + 1
+    );
+  }
+
+  function handleCancel() {
+    if (typeof cancel === "function") {
+      cancel();
+    } else {
+      fetch(cancel, { method: "POST" }).catch(function () {});
+    }
+    cancelling = true;
+    if (panel) {
+      panel.setTone("warning");
+      panel.setTitle(t("progress.terminating", { title: title }));
+      panel.setStatus("");
+      hideActive();
+      var cancelBtn = panel.el.querySelector("[data-progress-cancel]");
+      if (cancelBtn) cancelBtn.remove();
+      if (card && typeof card.focus === "function") {
+        card.focus({ preventScroll: true });
+      }
+    }
+    cancelTimer = setTimeout(function () {
+      cancelTimer = null;
+      if (!panel || panel.closed()) return;
+      panel.setStatus(t("progress.cancelNoResponse"));
+      hideActive();
+      if (!card) return;
+      var actions = document.createElement("div");
+      actions.className = "mt-3 flex justify-center";
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = t("progress.close");
+      btn.className =
+        "px-3 py-1 rounded-control border border-bord bg-transparent text-sub text-xs cursor-pointer hover:bg-active hover:text-text";
+      btn.onclick = close;
+      actions.appendChild(btn);
+      card.appendChild(actions);
+    }, 15000);
+  }
+
+  panel = window.createProgressPanel({
+    title: title,
+    status: t("progress.preparing"),
+    percent: 0,
+    wide: !!opts.wide,
+    cancel: cancel ? handleCancel : null,
+    cancelText: t("progress.terminate")
+  });
+  card = panel.el.querySelector(".progress-card");
+  statusEl = panel.el.querySelector(".progress-status");
+  if (statusEl) statusEl.id = "prog-status";
+
+  // 在 Serein 侧挂载活跃任务槽位区域
+  activeWrap = document.createElement("div");
+  activeWrap.id = "prog-active-wrap";
+  activeWrap.className = "hidden w-full mt-4";
+  activeWrap.innerHTML =
     '<div class="flex items-center justify-between text-xs text-sub mb-2">' +
     '<span id="prog-active-count"></span>' +
     '<span id="prog-elapsed"></span>' +
     "</div>" +
-    '<div id="prog-active" class="grid gap-x-3 gap-y-1.5 content-start pr-3 text-left"></div>' +
-    "</div>" +
-    '<button id="prog-cancel" class="mt-5 h-10 px-5 rounded-control border border-[rgba(220,38,38,.45)] bg-transparent text-[#dc2626] text-sm cursor-pointer hover:bg-[rgba(220,38,38,.1)]">' +
-    escapeHtml(t("progress.terminate")) +
-    "</button>";
-  overlay.appendChild(card);
-  document.body.appendChild(overlay);
-  lockScroll();
-
-  // 背景设为 inert：鼠标由遮罩拦截，键盘和辅助技术也进不去，
-  // 关闭时逐个还原，不影响本来就带 inert 的元素。
-  var inerted = [];
-  Array.prototype.forEach.call(document.body.children, function (node) {
-    if (node === overlay || !node.hasAttribute) return;
-    if (node.hasAttribute("inert")) return;
-    node.setAttribute("inert", "");
-    inerted.push(node);
-  });
-
-  // Tab 只在进度弹窗内循环；没有可聚焦元素时停在卡片上
-  overlay.addEventListener("keydown", function (e) {
-    if (e.key !== "Tab") return;
-    var items = modalFocusables(overlay);
-    if (!items.length) {
-      e.preventDefault();
-      card.focus();
-      return;
-    }
-    var first = items[0];
-    var last = items[items.length - 1];
-    if (
-      e.shiftKey &&
-      (document.activeElement === first || document.activeElement === card)
-    ) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  });
-
-  requestAnimationFrame(function () {
-    overlay.style.opacity = "1";
-    card.style.opacity = "1";
-    card.style.transform = "scale(1)";
-    card.focus({ preventScroll: true });
-  });
-
-  // 终止：cancel 为 URL 字符串（POST）或回调函数
-  var cancelTimer = null;
-  var cancelling = false;
-  if (cancel) {
-    card.querySelector("#prog-cancel").onclick = function () {
-      if (typeof cancel === "function") cancel();
-      else fetch(cancel, { method: "POST" });
-      // 终止后服务端可能还会发一两条进度，不能再覆盖标题和状态
-      cancelling = true;
-      var bar = card.querySelector("#prog-bar");
-      bar.style.background = "var(--c-warn)";
-      card.querySelector("#prog-title").textContent = t(
-        "progress.terminating",
-        { title: title }
-      );
-      card.querySelector("#prog-status").textContent = "";
-      var activeWrap = card.querySelector("#prog-active-wrap");
-      if (activeWrap) activeWrap.classList.add("hidden");
-      card.querySelector("#prog-cancel").remove();
-      // 被移除的按钮会把焦点丢到 body，拉回卡片，Tab 循环才不会断
-      card.focus({ preventScroll: true });
-      // 兜底：终止请求可能失败，任务也可能卡住不发 done，
-      // 超时后给出明确状态并允许收起遮罩，避免永久阻断界面。
-      cancelTimer = setTimeout(function () {
-        cancelTimer = null;
-        var status = card.querySelector("#prog-status");
-        if (status) status.textContent = t("progress.cancelNoResponse");
-        var activeWrap = card.querySelector("#prog-active-wrap");
-        if (activeWrap) activeWrap.classList.add("hidden");
-        var actions = document.createElement("div");
-        actions.className = "mt-3 flex justify-center";
-        var btn = document.createElement("button");
-        btn.textContent = t("progress.close");
-        btn.className =
-          "px-3 py-1 rounded-control border border-bord bg-transparent text-sub text-xs cursor-pointer hover:bg-active hover:text-text";
-        btn.onclick = close;
-        actions.appendChild(btn);
-        card.appendChild(actions);
-      }, 15000);
-    };
+    '<div id="prog-active" class="grid gap-x-3 gap-y-1.5 content-start pr-3 text-left"></div>';
+  var cancelBtn = panel.el.querySelector(".progress-cancel");
+  if (cancelBtn) {
+    cancelBtn.parentNode.insertBefore(activeWrap, cancelBtn);
+  } else if (card) {
+    card.appendChild(activeWrap);
   }
+  activeList = activeWrap.querySelector("#prog-active");
+  activeCount = activeWrap.querySelector("#prog-active-count");
+  elapsedEl = activeWrap.querySelector("#prog-elapsed");
+  window.addEventListener("resize", updateActiveOverflow);
 
-  var closed = false;
-  var activeItems = [];
   function applyActiveTimes(times) {
-    var listEl = card.querySelector("#prog-active");
-    if (!listEl) return;
-    var rows = listEl.children;
+    if (!activeList) return;
+    var rows = activeList.children;
     for (var i = 0; i < rows.length && i < activeItems.length; i++) {
       var el = rows[i].querySelector("[data-prog-time]");
       if (!el) continue;
@@ -169,14 +122,7 @@ function showProgressModal(title, cancel, opts) {
       el.classList.toggle("text-sub", !slow);
     }
   }
-  function updateActiveOverflow() {
-    var listEl = card.querySelector("#prog-active");
-    if (!listEl) return;
-    listEl.classList.toggle(
-      "is-scrollable",
-      listEl.scrollHeight > listEl.clientHeight + 1
-    );
-  }
+
   function close() {
     if (closed) return;
     closed = true;
@@ -185,35 +131,26 @@ function showProgressModal(title, cancel, opts) {
       clearTimeout(cancelTimer);
       cancelTimer = null;
     }
-    inerted.forEach(function (node) {
-      node.removeAttribute("inert");
-    });
-    unlockScroll();
-    overlay.style.opacity = "0";
-    card.style.opacity = "0";
-    card.style.transform = "scale(.95)";
-    setTimeout(function () {
-      overlay.remove();
-    }, 200);
-    if (prevFocus && typeof prevFocus.focus === "function") {
-      prevFocus.focus({ preventScroll: true });
-    }
+    panel.close();
   }
 
   return {
     setProgress: function (done, total) {
       var pct = total > 0 ? Math.round((done / total) * 100) : 0;
-      if (!cancelling) {
-        card.querySelector("#prog-title").textContent = t(
-          "progress.titleProgress",
-          { title: title, done: done, total: total }
+      if (!cancelling && !panel.closed()) {
+        panel.setTitle(
+          t("progress.titleProgress", {
+            title: title,
+            done: done,
+            total: total
+          })
         );
       }
-      card.querySelector("#prog-bar").style.width = pct + "%";
+      panel.setProgress(pct);
     },
     setStatus: function (text) {
       if (cancelling || closed) return;
-      card.querySelector("#prog-status").textContent = text || "";
+      panel.setStatus(text || "");
     },
     setActive: function (slots, times) {
       if (cancelling || closed) return;
@@ -226,24 +163,20 @@ function showProgressModal(title, cancel, opts) {
           return (a.slot || 0) - (b.slot || 0);
         });
       activeItems = list;
-      var wrap = card.querySelector("#prog-active-wrap");
-      var count = card.querySelector("#prog-active-count");
-      var listEl = card.querySelector("#prog-active");
-      var statusEl = card.querySelector("#prog-status");
-      if (!wrap || !listEl || !count || !statusEl) return;
+      if (!activeWrap || !activeList || !activeCount || !statusEl) return;
       statusEl.classList.add("hidden");
-      wrap.classList.remove("hidden");
-      count.textContent = t("progress.runningCount", {
+      activeWrap.classList.remove("hidden");
+      activeCount.textContent = t("progress.runningCount", {
         count: list.length
       });
       if (!list.length) {
-        listEl.innerHTML =
+        activeList.innerHTML =
           '<div class="text-xs text-sub">' +
           escapeHtml(t("progress.finishing")) +
           "</div>";
         return;
       }
-      listEl.innerHTML = list
+      activeList.innerHTML = list
         .map(function (item) {
           var tracker = item.tracker_name || "";
           var appId = item.app_id || item.label || "";
@@ -274,16 +207,13 @@ function showProgressModal(title, cancel, opts) {
       applyActiveTimes(times);
     },
     setElapsed: function (seconds) {
-      if (cancelling || closed) return;
-      var el = card.querySelector("#prog-elapsed");
-      if (el)
-        el.textContent = t("progress.elapsed", {
-          time: formatElapsed(seconds)
-        });
+      if (cancelling || closed || !elapsedEl) return;
+      elapsedEl.textContent = t("progress.elapsed", {
+        time: formatElapsed(seconds)
+      });
     },
     close: close
   };
-  window.addEventListener("resize", updateActiveOverflow);
 }
 
 // SSE 进度检查（批量）

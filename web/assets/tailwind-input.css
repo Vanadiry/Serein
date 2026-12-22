@@ -194,6 +194,10 @@ body {
   line-height: 1.5;
 }
 
+.progress-overlay .progress-detail:empty {
+  display: none;
+}
+
 /* 弹窗内的嵌套卡片不继承弹窗外层的浮层阴影 */
 .wb-modal .wb-card {
   --wb-card-shadow: none;

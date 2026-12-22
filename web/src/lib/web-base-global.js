@@ -57,6 +57,7 @@ window.showWarn = wb.showWarn;
 window.showInfo = wb.showInfo;
 window.showSuccess = wb.showSuccess;
 window.showLoading = wb.showLoading;
+window.createProgressPanel = wb.createProgressPanel;
 window.showTooltip = wb.showTooltip;
 window.hideTooltip = wb.hideTooltip;
 window.pinTooltip = wb.pinTooltip;
