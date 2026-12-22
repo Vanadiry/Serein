@@ -1,2 +1,3 @@
 allowBuilds:
   '@parcel/watcher': true
+  '@vanadiry/web-base@https://codeload.github.com/Vanadiry/web-base/tar.gz/59035d2e155d772246bbfca1a331f6736d6182da': true

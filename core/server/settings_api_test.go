@@ -31,12 +31,18 @@ func TestHandleSettings(t *testing.T) {
 	if out.Prefs["theme"] != "auto" || out.Prefs["highlight_updates"] != "true" {
 		t.Fatalf("默认偏好 = %+v", out.Prefs)
 	}
+	if _, hasThemeColor := out.Prefs["theme_color"]; hasThemeColor {
+		t.Fatalf("不应返回主题配色配置: %+v", out.Prefs)
+	}
+	if out.Prefs["language"] != "auto" {
+		t.Fatalf("默认偏好 = %+v", out.Prefs)
+	}
 	if out.Config["listen_address"] == "" {
 		t.Fatalf("缺少配置摘要: %+v", out.Config)
 	}
 
 	rec = httptest.NewRecorder()
-	s.handleSettingsPost(rec, httptest.NewRequest("POST", "/api/settings", strings.NewReader(`{"theme":"light","highlight_updates":"false","language":"en-US","bad":"x"}`)))
+	s.handleSettingsPost(rec, httptest.NewRequest("POST", "/api/settings", strings.NewReader(`{"theme":"light","theme_color":"pink","highlight_updates":"false","language":"en-US","bad":"x"}`)))
 	if rec.Code != 200 {
 		t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
 	}
@@ -44,7 +50,7 @@ func TestHandleSettings(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
-	if resp["success"] != "highlight_updates, language, theme" || resp["error"] != "bad" {
+	if resp["success"] != "highlight_updates, language, theme" || resp["error"] != "bad, theme_color" {
 		t.Fatalf("响应 = %v", resp)
 	}
 	pref, err := store.LoadPreferences(home)

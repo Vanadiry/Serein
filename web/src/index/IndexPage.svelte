@@ -13,12 +13,12 @@
     let multiSelect = $state(false);
     let selectedTrackers = $state([]);
     let allChecked = $state(false);
-    let checkMenuOpen = $state(false);
-    let checkMenuClosing = $state(false);
 
     let prevMainView = "placeholder";
     let detailSeq = 0;
-    let checkMenuTimer = 0;
+    let checkMenuHandle = null;
+    let checkMenuTrigger = null;
+    let checkMenuItems = [];
 
     $effect(function () {
         window.checkResults = checkResults;
@@ -30,9 +30,7 @@
             currentTracker,
             multiSelect,
             selectedTrackers,
-            allChecked,
-            checkMenuOpen,
-            checkMenuClosing
+            allChecked
         });
     });
 
@@ -94,9 +92,9 @@
     function highlightRow(el) {
         if (!el) return;
         el.scrollIntoView({ block: "center" });
-        el.classList.add("ring-2", "ring-accent");
+        el.classList.add("ring-2", "ring-primary");
         setTimeout(function () {
-            el.classList.remove("ring-2", "ring-accent");
+            el.classList.remove("ring-2", "ring-primary");
         }, 2500);
     }
 
@@ -229,9 +227,7 @@
     }
 
     function checkBtnHtml(action, label, disabled, title) {
-        var cls = disabled
-            ? "no-underline px-3 py-1.5 rounded-control text-sm text-sub opacity-50 cursor-not-allowed border-0 bg-transparent whitespace-nowrap"
-            : "no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent whitespace-nowrap";
+        var cls = "wb-btn wb-btn-ghost whitespace-nowrap";
         return (
             '<button type="button" data-check-action="' +
             action +
@@ -262,49 +258,42 @@
         );
     }
 
-    function moreMenuHtml(items, open, closing) {
+    function moreMenuButtonHtml(items) {
         var hasUsable = items.some(function (item) {
             return !item.disabled;
         });
-        var rendered = open || closing;
         return (
-            '<div class="check-menu-wrap' +
-            (open ? " is-open" : "") +
-            '">' +
             '<button type="button" data-check-toggle-menu' +
             (hasUsable ? "" : ' data-check-menu-empty="1"') +
-            ' class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent whitespace-nowrap"><span class="check-more-label">' +
+            ' class="wb-btn wb-btn-ghost whitespace-nowrap"><span class="check-more-label">' +
             window.t("index.more") +
-            '<img src="/assets/svg/chevron-down.svg" alt="" draggable="false" class="check-more-chevron"></span></button>' +
-            (rendered && items.length
-                ? '<div class="check-menu ' +
-                  (closing ? "check-menu-closing" : "check-menu-open") +
-                  '">' +
-                  items.map(checkMenuItemHtml).join("") +
-                  "</div>"
-                : "") +
+            '<img src="' +
+            window.wb.iconSrc("chevron-down", "svg/chevron-down.svg") +
+            '" alt="" draggable="false" class="check-more-chevron"></span></button>'
+        );
+    }
+
+    function menuContentHtml() {
+        if (
+            !checkMenuItems.some(function (item) {
+                return !item.disabled;
+            })
+        ) {
+            return "";
+        }
+        return (
+            '<div class="check-menu-list">' +
+            checkMenuItems.map(checkMenuItemHtml).join("") +
             "</div>"
         );
     }
 
-    function openCheckMenu() {
-        if (checkMenuTimer) {
-            clearTimeout(checkMenuTimer);
-            checkMenuTimer = 0;
+    function destroyCheckMenu() {
+        if (checkMenuHandle) {
+            checkMenuHandle.destroy();
+            checkMenuHandle = null;
         }
-        checkMenuClosing = false;
-        checkMenuOpen = true;
-    }
-
-    function closeCheckMenu() {
-        if (!checkMenuOpen) return;
-        checkMenuOpen = false;
-        checkMenuClosing = true;
-        if (checkMenuTimer) clearTimeout(checkMenuTimer);
-        checkMenuTimer = setTimeout(function () {
-            checkMenuTimer = 0;
-            checkMenuClosing = false;
-        }, 120);
+        checkMenuTrigger = null;
     }
 
     function checkableCount(t) {
@@ -387,6 +376,8 @@
     function renderCheckActions(st) {
         var slot = document.getElementById("index-check-actions");
         if (!slot) return;
+        destroyCheckMenu();
+        checkMenuItems = [];
         var parts = [];
         if (st.multiSelect) {
             var n = st.selectedTrackers.length;
@@ -466,10 +457,31 @@
             var a = actions[key];
             menuItems.push(checkMenuItem(a.action, a.label, !a.enabled));
         });
-        parts.push(
-            moreMenuHtml(menuItems, st.checkMenuOpen, st.checkMenuClosing)
-        );
+        checkMenuItems = menuItems;
+        parts.push(moreMenuButtonHtml(menuItems));
         slot.innerHTML = parts.join("");
+        var trigger = slot.querySelector("[data-check-toggle-menu]");
+        if (trigger) {
+            checkMenuTrigger = trigger;
+            checkMenuHandle = window.wb.bindFloatingCard(trigger, {
+                content: menuContentHtml,
+                placement: "bottom",
+                align: "end",
+                ariaLabel: window.t("index.more")
+            });
+            if (trigger.hasAttribute("data-check-menu-empty")) {
+                trigger.addEventListener("click", function () {
+                    window.createToast({
+                        title: window.t("check.moreTitle"),
+                        body: window.t("check.moreEmpty"),
+                        titleClass: "bg-toast-warning",
+                        bodyClass: "bg-toast-warning/80",
+                        duration: 3,
+                        replace: false
+                    });
+                });
+            }
+        }
     }
 
     function executeCheckAction(action) {
@@ -487,46 +499,20 @@
     function onTopbarActionsClick(e) {
         var slot = document.getElementById("index-check-actions");
         if (!slot || !slot.contains(e.target)) return;
-        // 阻止冒泡到 document，避免重绘替换按钮后全局点击监听误判为“点了外部”而立即关闭菜单
-        e.stopPropagation();
-        var toggle = e.target.closest("[data-check-toggle-menu]");
-        if (toggle) {
-            if (checkMenuOpen) {
-                closeCheckMenu();
-                return;
-            }
-            if (toggle.hasAttribute("data-check-menu-empty")) {
-                window._makeToast(
-                    window.t("check.moreTitle"),
-                    window.t("check.moreEmpty"),
-                    "bg-warn",
-                    "bg-warn/80",
-                    3
-                );
-                return;
-            }
-            openCheckMenu();
-            return;
-        }
+        if (e.target.closest("[data-check-toggle-menu]")) return;
         var btn = e.target.closest("[data-check-action]");
         if (!btn || btn.disabled) return;
-        closeCheckMenu();
         executeCheckAction(btn.getAttribute("data-check-action"));
     }
 
-    function onDocumentClick(e) {
-        if (!checkMenuOpen) return;
-        if (
-            e.target &&
-            e.target.closest &&
-            e.target.closest("#index-check-actions")
-        )
-            return;
-        closeCheckMenu();
-    }
-
-    function onDocumentKeydown(e) {
-        if (e.key === "Escape" && checkMenuOpen) closeCheckMenu();
+    function onCheckMenuClick(e) {
+        if (!e.target || !e.target.closest) return;
+        var btn = e.target.closest(
+            ".wb-floating-card .check-menu-list [data-check-action]"
+        );
+        if (!btn || btn.disabled) return;
+        if (checkMenuHandle) checkMenuHandle.close();
+        executeCheckAction(btn.getAttribute("data-check-action"));
     }
 
     function runCheck(body, onDone, confirmMsg) {
@@ -745,15 +731,22 @@
     }
 
     function showNewTrackerModal() {
-        var modal = window.showModal(`
-      <div>
-        <div class="text-base font-bold mb-4">${window.t("index.newTracker")}</div>
-        <input id="new-tracker-name" class="input w-full mb-3" placeholder="${window.t("index.trackerNamePlaceholder")}">
-        <div class="flex gap-2">
-          <button onclick="closeModal(this.closest('.fixed'))" class="flex-1 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">${window.t("common.cancel")}</button>
-          <button id="btn-create-tracker" class="flex-1 px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default">${window.t("common.create")}</button>
-        </div>
-      </div>`);
+        var modal = window.createModal({
+            title: window.t("index.newTracker"),
+            body:
+                '<input id="new-tracker-name" class="wb-input w-full" data-autofocus placeholder="' +
+                window.escapeAttr(window.t("index.trackerNamePlaceholder")) +
+                '">',
+            footer:
+                '<button type="button" data-modal-close class="wb-btn flex-1">' +
+                window.escapeHtml(window.t("common.cancel")) +
+                "</button>" +
+                '<button id="btn-create-tracker" type="button" class="wb-btn wb-btn-primary flex-1">' +
+                window.escapeHtml(window.t("common.create")) +
+                "</button>",
+            headerDivider: true,
+            footerDivider: true
+        });
         var createBtn = modal.querySelector("#btn-create-tracker");
         createBtn.onclick = async function () {
             if (createBtn.disabled) return;
@@ -829,7 +822,7 @@
                     window.escapeHtml(cur || window.t("common.notRecorded")) +
                     "</span>" +
                     '<span class="shrink-0 text-sub text-sm font-ui">→</span>' +
-                    '<input class="input input-compact flex-1 min-w-0" value="' +
+                    '<input class="wb-input flex-1 min-w-0" value="' +
                     window.escapeAttr(cur) +
                     '" placeholder="' +
                     window.escapeAttr(window.t("index.versionPlaceholder")) +
@@ -847,25 +840,15 @@
                 window.escapeHtml(window.t("index.noEditablePlatforms")) +
                 "</div>";
         }
-        var modal = window.showModal(
-            '<div class="flex flex-col max-h-[72vh]">' +
-                '<div class="flex items-center justify-between gap-4 pl-2 pb-2 mb-2 border-b border-bord-light shrink-0">' +
-                '<div class="min-w-0">' +
-                '<div class="text-base font-bold">' +
-                window.escapeHtml(window.t("index.edit")) +
-                "</div>" +
-                '<div class="text-xs text-sub truncate mt-0.5">' +
-                window.escapeHtml(subtitle) +
-                "</div>" +
-                "</div>" +
-                '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="' +
-                window.escapeAttr(window.t("common.close")) +
-                '" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
-                "</div>" +
-                '<div id="edit-platforms" class="flex flex-col gap-1 overflow-y-auto min-h-0">' +
+        var modal = window.createModal({
+            title: window.t("index.edit"),
+            subtitle: subtitle,
+            body:
+                '<div id="edit-platforms" class="flex flex-col gap-1">' +
                 rows +
-                "</div>" +
-                '<div class="mt-1 pt-3 border-t border-bord-light shrink-0 flex flex-col gap-3">' +
+                "</div>",
+            footer:
+                '<div class="flex flex-col gap-3 w-full">' +
                 '<label class="flex items-start gap-2 px-2 py-1.5 rounded-control cursor-pointer hover:bg-active transition-colors">' +
                 '<span class="icon-bg inline-flex shrink-0">' +
                 '<img src="/assets/svg/lock.svg" class="w-4 h-4 inline-block" alt="" draggable="false">' +
@@ -889,12 +872,13 @@
                 "</span>" +
                 "</span>" +
                 "</label>" +
-                '<button id="btn-save-version" class="w-full px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">' +
+                '<button id="btn-save-version" type="button" class="wb-btn wb-btn-primary" style="--wb-btn-width:100%">' +
                 window.escapeHtml(window.t("common.save")) +
                 "</button>" +
-                "</div>" +
-                "</div>"
-        );
+                "</div>",
+            headerDivider: true,
+            footerDivider: true
+        });
         var lockedInput = modal.querySelector("#edit-locked");
         var lockedState = modal.querySelector("#edit-lock-state");
         if (lockedInput) {
@@ -904,8 +888,6 @@
                         ? window.t("index.locked")
                         : "";
                 }
-                var sw = modal.querySelector("#edit-locked + .switch");
-                if (sw) sw.classList.toggle("is-on", lockedInput.checked);
             });
         }
         var saveBtn = modal.querySelector("#btn-save-version");
@@ -962,16 +944,13 @@
         window.loadTrackers = loadTrackers;
         var slot = document.getElementById("index-check-actions");
         if (slot) slot.addEventListener("click", onTopbarActionsClick);
-        document.addEventListener("click", onDocumentClick);
-        document.addEventListener("keydown", onDocumentKeydown);
+        document.addEventListener("click", onCheckMenuClick);
         renderCheckActions({
             trackers,
             currentTracker,
             multiSelect,
             selectedTrackers,
-            allChecked,
-            checkMenuOpen,
-            checkMenuClosing
+            allChecked
         });
         loadCheckState();
         loadTrackers();
@@ -993,12 +972,8 @@
 
     onDestroy(function () {
         detailSeq++;
-        if (checkMenuTimer) {
-            clearTimeout(checkMenuTimer);
-            checkMenuTimer = 0;
-        }
-        document.removeEventListener("click", onDocumentClick);
-        document.removeEventListener("keydown", onDocumentKeydown);
+        destroyCheckMenu();
+        document.removeEventListener("click", onCheckMenuClick);
         var slot = document.getElementById("index-check-actions");
         if (slot) {
             slot.removeEventListener("click", onTopbarActionsClick);
@@ -1009,7 +984,7 @@
 </script>
 
 <div
-    class="max-w-[1200px] mx-auto px-6 pt-6 flex gap-6 min-h-[calc(100vh-49px)]"
+    class="max-w-[1200px] mx-auto px-6 pt-6 flex gap-6 min-h-[calc(100vh-47px)]"
 >
     <TrackerSidebar
         {trackers}
@@ -1024,7 +999,7 @@
 
     <main class="flex-1 min-w-0 pb-6">
         {#if multiSelect}
-            <div class="flex min-h-[calc(100vh-97px)] items-center">
+            <div class="flex min-h-[calc(100vh-95px)] items-center">
                 <div
                     id="multi-view"
                     class="text-sub text-sm max-w-[820px] w-full pl-2"
@@ -1070,7 +1045,7 @@
                 </div>
             {/key}
         {:else if currentTracker && detailLoaded && softwareList.length === 0}
-            <div class="flex min-h-[calc(100vh-97px)] items-center">
+            <div class="flex min-h-[calc(100vh-95px)] items-center">
                 <div
                     id="placeholder"
                     class="text-sub text-sm max-w-[820px] w-full pl-2"
@@ -1081,7 +1056,7 @@
                     <p class="mb-2">
                         {window.t("index.emptyTrackerPrefix")}<a
                             href="/rules"
-                            class="text-accent hover:underline"
+                            class="text-primary hover:underline"
                         >
                             {window.t("search.rulesPage")}
                         </a>{window.t("index.emptyTrackerSuffix")}
@@ -1089,7 +1064,7 @@
                 </div>
             </div>
         {:else}
-            <div class="flex min-h-[calc(100vh-97px)] items-center">
+            <div class="flex min-h-[calc(100vh-95px)] items-center">
                 <div
                     id="placeholder"
                     class="text-sub text-sm max-w-[820px] w-full pl-2"
@@ -1102,7 +1077,7 @@
                     <p class="mb-8">
                         {window.t("index.welcomeRulesPrefix")}<a
                             href="/rules"
-                            class="text-accent hover:underline"
+                            class="text-primary hover:underline"
                         >
                             {window.t("search.rulesPage")}
                         </a>{window.t("index.welcomeRulesSuffix")}
@@ -1129,7 +1104,7 @@
                                     "https://github.com/Vanadiry/Serein/"
                                 );
                             }}
-                            class="text-accent hover:underline"
+                            class="text-primary hover:underline"
                         >
                             GitHub
                         </a>{window.t("index.aboutSuffix")}
@@ -1143,7 +1118,7 @@
                                     "https://github.com/Vanadiry/SereinRulesList/"
                                 );
                             }}
-                            class="text-accent hover:underline"
+                            class="text-primary hover:underline"
                         >
                             SereinRulesList
                         </a>{window.t("index.rulesSourceSuffix")}

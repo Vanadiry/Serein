@@ -1,135 +1,186 @@
+@layer theme, base, components, utilities;
+
+/* web-base 样式必须先于 Tailwind 导入，让两者工具类按同一顺序合并，避免覆盖响应式变体 */
+@import "@vanadiry/web-base/style.css";
 @import "tailwindcss";
 
 @source "../src";
 
+/* Serein 默认主题：teal，覆盖 web-base 的黑白灰默认配色 */
 :root {
-    --c-bg: #1d1d1d;
-    --c-surface: #202028;
-    --c-surface-alt: #2a2a2a;
-    --c-surface-raised: #1c1c22;
-    --c-input: #151518;
-    --c-active: #30303b;
-    --c-text: rgba(255, 255, 255, 0.88);
-    --c-sub: rgba(255, 255, 255, 0.52);
-    --c-bord: rgba(255, 255, 255, 0.12);
-    --c-bord-light: rgba(255, 255, 255, 0.06);
-    --c-bord-mid: rgba(255, 255, 255, 0.08);
-    --c-bord-strong: rgba(255, 255, 255, 0.15);
-    --c-accent: #14b8a6;
-    --c-ok: #68a868;
-    --c-warn: #e8a040;
-    --c-err: #dc2626;
-    --c-overlay: rgba(0, 0, 0, 0.6);
-    --c-scrim: rgba(0, 0, 0, 0.45);
-    --c-scrim-soft: rgba(0, 0, 0, 0.3);
-    --c-toast-warn-bg: #451a03;
-    --c-toast-ok-bg: #243624;
-    --c-toast-err-bg: #3a1a1a;
-    --safe-top: env(safe-area-inset-top, 0px);
-    --safe-right: env(safe-area-inset-right, 0px);
-    --safe-bottom: env(safe-area-inset-bottom, 0px);
-    --safe-left: env(safe-area-inset-left, 0px);
-    --topbar-h: 49px;
-    color-scheme: dark;
+  --wb-bg: #1d1d1d;
+  --wb-surface: #202028;
+  --wb-surface-alt: #2a2a2a;
+  --wb-surface-raised: #1c1c22;
+  --wb-input: #151518;
+  --wb-active: #30303b;
+  --wb-active-raised: #30303b;
+  --wb-text: rgba(255, 255, 255, 0.88);
+  --wb-sub: rgba(255, 255, 255, 0.52);
+  --wb-sub-dim: rgba(255, 255, 255, 0.3);
+  --wb-bord: rgba(255, 255, 255, 0.12);
+  --wb-bord-light: rgba(255, 255, 255, 0.06);
+  --wb-bord-mid: rgba(255, 255, 255, 0.08);
+  --wb-bord-strong: rgba(255, 255, 255, 0.15);
+  --wb-bord-xstrong: rgba(255, 255, 255, 0.4);
+  --wb-primary: #14b8a6;
+  --wb-primary-solid: #14b8a6;
+  --wb-primary-contrast: #ffffff;
+  --wb-primary-bg: rgba(20, 184, 166, 0.16);
+  --wb-primary-glow: rgba(20, 184, 166, 0.35);
+  --wb-success: #68a868;
+  --wb-success-bg: #243624;
+  --wb-warning: #e8a040;
+  --wb-warning-bg: #451a03;
+  --wb-danger: #dc2626;
+  --wb-danger-bg: #3a1a1a;
+  --wb-toast-progress: #e8a040;
+  --wb-toast-progress-bg: #451a03;
+  --wb-toast-success: #68a868;
+  --wb-toast-success-bg: #243624;
+  --wb-toast-error: #dc2626;
+  --wb-toast-error-bg: #3a1a1a;
+  --wb-toast-warning: #e8a040;
+  --wb-toast-warning-bg: #451a03;
+  --wb-scrim: rgba(0, 0, 0, 0.45);
+  --wb-scrim-soft: rgba(0, 0, 0, 0.3);
+  --wb-overlay-bg: rgba(0, 0, 0, 0.6);
+  /* Serein 暂不使用浮层触发器状态描边 */
+  --wb-state-ring-width: 0px;
+  color-scheme: dark;
 }
 
 /* Light mode */
 html.light {
-    --c-bg: #f5f5f5;
-    --c-surface: #ffffff;
-    --c-surface-alt: #f0f0f2;
-    --c-surface-raised: #eaeaee;
-    --c-input: #e5e5ea;
-    --c-active: #e0e0e5;
-    --c-text: rgba(0, 0, 0, 0.85);
-    --c-sub: rgba(0, 0, 0, 0.5);
-    --c-bord: rgba(0, 0, 0, 0.1);
-    --c-bord-light: rgba(0, 0, 0, 0.05);
-    --c-bord-mid: rgba(0, 0, 0, 0.07);
-    --c-bord-strong: rgba(0, 0, 0, 0.13);
-    --c-accent: #0d9488;
-    --c-ok: #4a9a4a;
-    --c-warn: #d88810;
-    --c-err: #c62828;
-    --c-overlay: rgba(0, 0, 0, 0.4);
-    --c-scrim: rgba(0, 0, 0, 0.18);
-    --c-scrim-soft: rgba(0, 0, 0, 0.12);
-    --c-toast-warn-bg: #fef3c7;
-    --c-toast-ok-bg: #e6f5e6;
-    --c-toast-err-bg: #fee2e2;
-    color-scheme: light;
+  --wb-bg: #f5f5f5;
+  --wb-surface: #ffffff;
+  --wb-surface-alt: #f0f0f2;
+  --wb-surface-raised: #eaeaee;
+  --wb-input: #e5e5ea;
+  --wb-active: #e0e0e5;
+  --wb-active-raised: #e0e0e5;
+  --wb-text: rgba(0, 0, 0, 0.85);
+  --wb-sub: rgba(0, 0, 0, 0.5);
+  --wb-sub-dim: rgba(0, 0, 0, 0.3);
+  --wb-bord: rgba(0, 0, 0, 0.1);
+  --wb-bord-light: rgba(0, 0, 0, 0.05);
+  --wb-bord-mid: rgba(0, 0, 0, 0.07);
+  --wb-bord-strong: rgba(0, 0, 0, 0.13);
+  --wb-bord-xstrong: rgba(0, 0, 0, 0.25);
+  --wb-primary: #0d9488;
+  --wb-primary-solid: #0d9488;
+  --wb-primary-contrast: #ffffff;
+  --wb-primary-bg: rgba(13, 148, 136, 0.14);
+  --wb-primary-glow: rgba(13, 148, 136, 0.3);
+  --wb-success: #4a9a4a;
+  --wb-success-bg: #e6f5e6;
+  --wb-warning: #d88810;
+  --wb-warning-bg: #fef3c7;
+  --wb-danger: #c62828;
+  --wb-danger-bg: #fee2e2;
+  --wb-toast-progress: #d88810;
+  --wb-toast-progress-bg: #fef3c7;
+  --wb-toast-success: #4a9a4a;
+  --wb-toast-success-bg: #e6f5e6;
+  --wb-toast-error: #c62828;
+  --wb-toast-error-bg: #fee2e2;
+  --wb-toast-warning: #d88810;
+  --wb-toast-warning-bg: #fef3c7;
+  --wb-scrim: rgba(0, 0, 0, 0.18);
+  --wb-scrim-soft: rgba(0, 0, 0, 0.12);
+  --wb-overlay-bg: rgba(0, 0, 0, 0.4);
+  color-scheme: light;
 }
 
 @theme {
-    --color-bg: var(--c-bg);
-    --color-surface: var(--c-surface);
-    --color-surface-alt: var(--c-surface-alt);
-    --color-surface-raised: var(--c-surface-raised);
-    --color-input: var(--c-input);
-    --color-active: var(--c-active);
-    --color-text: var(--c-text);
-    --color-sub: var(--c-sub);
-    --color-bord: var(--c-bord);
-    --color-bord-light: var(--c-bord-light);
-    --color-bord-mid: var(--c-bord-mid);
-    --color-bord-strong: var(--c-bord-strong);
-    --color-accent: var(--c-accent);
-    --color-ok: var(--c-ok);
-    --color-warn: var(--c-warn);
-    --color-err: var(--c-err);
-    --color-overlay: var(--c-overlay);
-    --color-scrim: var(--c-scrim);
-    --color-scrim-soft: var(--c-scrim-soft);
-    --color-toast-warn-bg: var(--c-toast-warn-bg);
-    --color-toast-ok-bg: var(--c-toast-ok-bg);
-    --color-toast-err-bg: var(--c-toast-err-bg);
+  --color-bg: var(--wb-bg);
+  --color-surface: var(--wb-surface);
+  --color-surface-alt: var(--wb-surface-alt);
+  --color-surface-raised: var(--wb-surface-raised);
+  --color-input: var(--wb-input);
+  --color-active: var(--wb-active);
+  --color-text: var(--wb-text);
+  --color-sub: var(--wb-sub);
+  --color-bord: var(--wb-bord);
+  --color-bord-light: var(--wb-bord-light);
+  --color-bord-mid: var(--wb-bord-mid);
+  --color-bord-strong: var(--wb-bord-strong);
+  --color-primary: var(--wb-primary);
+  --color-success: var(--wb-success);
+  --color-warning: var(--wb-warning);
+  --color-danger: var(--wb-danger);
+  --color-overlay: var(--wb-overlay-bg);
+  --color-scrim: var(--wb-scrim);
+  --color-scrim-soft: var(--wb-scrim-soft);
 
-    /* 圆角：card 卡片/弹窗/多选行 | control 按钮/输入/列表行 | chip 小徽章 | pill 药丸 */
-    --radius-card: 0.75rem;
-    --radius-control: 0.5rem;
-    --radius-chip: 0.375rem;
-    --radius-pill: 9999px;
+  /* 圆角：card 卡片/弹窗/多选行 | control 按钮/输入/列表行 | chip 小徽章 | pill 药丸 */
+  --radius-card: 0.75rem;
+  --radius-control: 0.5rem;
+  --radius-chip: 0.375rem;
+  --radius-pill: 9999px;
 
-    /* 阴影：仅弹窗 / toast / tooltip 等浮层使用 */
-    --shadow-overlay: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  /* 阴影：仅弹窗 / toast / tooltip 等浮层使用 */
+  --shadow-overlay: 0 25px 50px -12px rgb(0 0 0 / 0.25);
 }
 
 body {
-    font-family:
-        ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas,
-        "Cascadia Mono", "Liberation Mono", "PingFang SC", "Hiragino Sans GB",
-        "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", monospace;
+  font-family:
+    ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas,
+    "Cascadia Mono", "Liberation Mono", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", monospace;
+}
+
+/* web-base 部分组件硬编码了 ui-monospace，统一继承 Serein 的等宽字体栈 */
+.wb-card-trailing {
+  font-family: inherit;
+}
+
+.wb-kv-value.settings-kv-multiline {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.progress-overlay .progress-detail:empty {
+  display: none;
+}
+
+/* 弹窗内的嵌套卡片不继承弹窗外层的浮层阴影 */
+.wb-modal .wb-card {
+  --wb-card-shadow: none;
 }
 
 /* 系统 UI 字体栈：箭头、符号等需要稳定系统字形的场景 */
 .font-ui {
-    font-family:
-        system-ui,
-        -apple-system,
-        BlinkMacSystemFont,
-        "Segoe UI",
-        "Segoe UI Symbol",
-        "Apple Symbols",
-        "Noto Sans Symbols 2",
-        sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Segoe UI Symbol",
+    "Apple Symbols",
+    "Noto Sans Symbols 2",
+    sans-serif;
 }
 
-/* 页面滚动限制在顶栏下方，顶栏不占滚动条宽度 */
-body.app-shell {
-    height: 100vh;
-    height: 100dvh;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
+/* 横屏刘海和底部横条的安全区 */
+body {
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+  padding-bottom: var(--safe-bottom);
 }
-#topbar {
-    flex-shrink: 0;
+/* 仅允许选中的文本显示文本光标 */
+#prog-status {
+  user-select: text;
 }
-#page-scroll {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
+input:not([type="checkbox"]),
+textarea,
+.select-text,
+.select-text *,
+#prog-status {
+  cursor: text;
 }
 
 /* 统一交互过渡（Tailwind 的 transition-* 工具类会覆盖此处） */
@@ -137,467 +188,226 @@ button,
 a,
 input,
 select {
-    transition:
-        color 0.15s ease,
-        background-color 0.15s ease,
-        border-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
-/* 隐藏滚动条但保留滚动（侧栏列表） */
-.scrollbar-hidden {
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-}
-.scrollbar-hidden::-webkit-scrollbar {
-    display: none;
-}
-.card-h {
-    min-height: 160px;
-}
-img {
-    -webkit-user-drag: none;
-    user-select: none;
-}
-
-/* 全局禁止选中，白名单放开 */
-* {
-    user-select: none;
-}
-/* 仅允许选中的文本显示文本光标 */
-body {
-    cursor: default;
-}
-input,
-textarea,
-.select-text,
-.select-text *,
-#prog-status {
-    user-select: text;
-}
-input:not([type="checkbox"]),
-textarea,
-.select-text,
-.select-text *,
-#prog-status {
-    cursor: text;
-}
-
-/* 统一输入框/下拉样式 */
-.input {
-    background: var(--c-surface);
-    border: 1px solid var(--c-bord);
-    border-radius: var(--radius-control);
-    padding: 0.5rem 0.75rem;
-    font-size: 0.875rem;
-    color: var(--c-text);
-    outline: none;
-}
-.input:focus {
-    border-color: var(--c-accent);
-}
-.input::placeholder {
-    color: var(--c-sub);
-}
-.input.input-compact {
-    padding: 0.35rem 0.6rem;
-    font-size: 0.8125rem;
-}
-.text-err {
-    color: var(--c-err);
-}
-.text-ok {
-    color: var(--c-ok);
-}
 .icon-bg {
-    background: var(--c-bord-mid);
-    border-radius: 4px;
-    padding: 4px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  background: var(--wb-bord-mid);
+  border-radius: 4px;
+  padding: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .icon-bg img {
-    display: block;
+  display: block;
 }
 .icon-bg.icon-bg-tight {
-    padding: 2px;
+  padding: 2px;
 }
 .icon-bg-pink {
-    background: var(--c-accent);
-    border-radius: 4px;
-    padding: 4px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  background: var(--wb-primary);
+  border-radius: 4px;
+  padding: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .icon-bg-pink img {
-    display: block;
+  display: block;
 }
 .icon-bg-green {
-    background: var(--c-ok);
-    border-radius: 4px;
-    padding: 4px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  background: var(--wb-success);
+  border-radius: 4px;
+  padding: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .icon-bg-green img {
-    display: block;
+  display: block;
 }
 /* 浅色模式下翻转 icon-bg 内的白色图标 */
 html.light .icon-bg img {
-    filter: invert(1);
+  filter: invert(1);
 }
 
 /* 页面内容渐入 */
 @keyframes fadeIn {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 #page-scroll > #view > *:not(.hidden),
 main > div:not(.hidden) {
-    animation: fadeIn 0.15s ease;
+  animation: fadeIn 0.15s ease;
 }
 
 /* 减少动效：弹窗、进度、视图切换与页面渐入都直接呈现，不做过渡 */
 @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-        transition-duration: 0.01ms !important;
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        scroll-behavior: auto !important;
-    }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* 检查错误汇总弹窗 */
 .toast-error-body {
-    background-color: #2f171a;
-    padding: 14px 16px;
+  background-color: #2f171a;
+  padding: 14px 16px;
 }
 .check-error-section {
-    margin-bottom: 14px;
+  margin-bottom: 14px;
 }
 .check-error-section:last-child {
-    margin-bottom: 0;
+  margin-bottom: 0;
 }
 .check-error-heading {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    margin: 0 0 6px;
-    padding: 0 0 4px 8px;
-    border-left: 3px solid rgba(255, 255, 255, 0.75);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
-    font-size: 13px;
-    font-weight: 700;
-    line-height: 1.5;
-    color: #fff;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 0 0 4px 8px;
+  border-left: 3px solid rgba(255, 255, 255, 0.75);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #fff;
 }
 .check-error-count {
-    font-size: 12px;
-    font-weight: 400;
-    opacity: 0.65;
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.65;
 }
 .check-error-line {
-    margin-top: 5px;
-    line-height: 1.6;
-    overflow-wrap: anywhere;
+  margin-top: 5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .check-error-line:first-child {
-    margin-top: 0;
-}
-
-/* Toast 堆叠区域：固定底部，超出视口时内部滚动 */
-.toast-region {
-    position: fixed;
-    right: calc(16px + var(--safe-right, 0px));
-    bottom: var(--safe-bottom, 0px);
-    z-index: 200;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    width: fit-content;
-    max-width: calc(
-        100vw - 32px - var(--safe-left, 0px) - var(--safe-right, 0px)
-    );
-    max-height: calc(
-        100vh - var(--topbar-h, 49px) - var(--safe-top, 0px) -
-            var(--safe-bottom, 0px)
-    );
-    max-height: calc(
-        100dvh - var(--topbar-h, 49px) - var(--safe-top, 0px) -
-            var(--safe-bottom, 0px)
-    );
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    pointer-events: none;
-}
-.toast-region::-webkit-scrollbar {
-    display: none;
-}
-.toast-region.is-scrollable {
-    pointer-events: auto;
-}
-.toast-stack {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 12px;
-    max-width: 100%;
-    padding-bottom: 16px;
-    flex-shrink: 0;
-}
-.toast-stack > * {
-    pointer-events: auto;
-    flex-shrink: 0;
-}
-
-/* Toast 标题与内容分界线上的状态条：倒计时 / 进度 */
-.toast-bar {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 2px;
-    overflow: hidden;
-    pointer-events: none;
-    background: rgba(0, 0, 0, 0.2);
-    opacity: 0;
-    transition: opacity 0.15s ease;
-}
-.toast-bar.is-active {
-    opacity: 1;
-}
-.toast-bar-fill {
-    width: 100%;
-    height: 100%;
-    background: rgba(255, 255, 255, 0.85);
-    transform-origin: left center;
-    transform: scaleX(0);
+  margin-top: 0;
 }
 
 /* 官网/下载地址弹窗：悬浮时展开截断的链接 */
 .link-row-url {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .link-row.is-expanded .link-row-url {
-    overflow: visible;
-    text-overflow: clip;
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-
-/* 弹窗关闭按钮 */
-.modal-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    flex-shrink: 0;
-    border: 0;
-    border-radius: var(--radius-control);
-    background: transparent;
-    cursor: pointer;
-    transition: background-color 0.15s ease;
-}
-.modal-close:hover {
-    background: var(--c-active);
-}
-.modal-close img {
-    display: block;
-    width: 20px;
-    height: 20px;
-    opacity: 0.6;
-    transition: opacity 0.15s ease;
-}
-.modal-close:hover img {
-    opacity: 1;
-}
-html.light .modal-close img {
-    filter: invert(1);
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* 检查进度活跃任务：窄屏单列，宽屏双列；按可用视口高度决定是否滚动 */
 #prog-active {
-    grid-template-columns: minmax(0, 1fr);
-    max-height: calc(100vh - 240px);
-    max-height: calc(100dvh - 240px);
-    overflow-y: hidden;
-    overscroll-behavior: contain;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: calc(100vh - 240px);
+  max-height: calc(100dvh - 240px);
+  overflow-y: hidden;
+  overscroll-behavior: contain;
 }
 #prog-active.is-scrollable {
-    overflow-y: auto;
+  overflow-y: auto;
 }
 @media (min-width: 900px) {
-    #prog-active {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+  #prog-active {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-/* 顶栏检查操作下拉菜单 */
-#index-check-actions .check-menu-wrap {
-    position: relative;
-}
+/* 顶栏检查操作菜单 */
 #index-check-actions .check-more-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 #index-check-actions .check-more-chevron {
-    display: block;
-    width: 16px;
-    height: 16px;
-    opacity: 0.55;
-    transition:
-        transform 0.16s ease,
-        opacity 0.15s ease;
+  display: block;
+  width: 16px;
+  height: 16px;
+  opacity: 0.55;
+  transition:
+    transform 0.16s ease,
+    opacity 0.15s ease;
 }
 html.light #index-check-actions .check-more-chevron {
-    filter: invert(1);
+  filter: invert(1);
 }
-#index-check-actions .check-menu-wrap.is-open .check-more-chevron {
-    transform: rotate(180deg);
+#index-check-actions
+  [data-check-toggle-menu][data-wb-floating-open="true"]
+  .check-more-chevron {
+  transform: rotate(180deg);
 }
 #index-check-actions [data-check-toggle-menu]:hover .check-more-chevron {
-    opacity: 0.9;
+  opacity: 0.9;
 }
-#index-check-actions .check-menu {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 4px);
-    min-width: 220px;
-    display: flex;
-    flex-direction: column;
-    padding: 4px 0;
-    background: var(--c-surface-raised);
-    border: 1px solid var(--c-bord);
-    border-radius: 0.75rem;
-    box-shadow:
-        0 10px 15px -3px rgb(0 0 0 / 0.1),
-        0 4px 6px -4px rgb(0 0 0 / 0.1);
-    z-index: 60;
+.wb-floating-card:has(.check-menu-list) {
+  padding: 4px;
 }
-#index-check-actions .check-menu-open {
-    animation: checkMenuIn 0.16s ease-out;
+.wb-floating-card:has(.check-menu-list) > .wb-card-content {
+  padding: 0;
+  gap: 0;
+  font-size: 0.8125rem;
 }
-#index-check-actions .check-menu-closing {
-    animation: checkMenuOut 0.12s ease-in forwards;
+.wb-floating-card:has(.check-menu-list) > .wb-card-content > :first-child {
+  padding-right: 0;
 }
-#index-check-actions .check-menu-item {
-    text-align: left;
-    padding: 6px 12px;
-    font-size: 0.875rem;
-    color: var(--c-sub);
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-    white-space: nowrap;
+.wb-floating-card:has(.check-menu-list) .wb-floating-close {
+  display: none;
 }
-#index-check-actions .check-menu-item:hover:not(:disabled) {
-    background: var(--c-active);
-    color: var(--c-text);
+.check-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
-#index-check-actions .check-menu-item:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
+#index-check-actions [data-check-toggle-menu]:focus-visible,
+.wb-floating-card:has(.check-menu-list):focus-visible,
+.wb-floating-card:has(.check-menu-list) .check-menu-item:focus-visible {
+  outline: none;
 }
-@keyframes checkMenuIn {
-    from {
-        opacity: 0;
-        transform: translateY(-6px);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
+.check-menu-item {
+  text-align: left;
+  padding: 6px 10px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--wb-sub);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  white-space: nowrap;
 }
-@keyframes checkMenuOut {
-    from {
-        opacity: 1;
-        transform: none;
-    }
-    to {
-        opacity: 0;
-        transform: translateY(-6px);
-    }
+.check-menu-item:hover:not(:disabled) {
+  background: var(--wb-active);
+  color: var(--wb-text);
 }
-
-/* 通用 switch 开关 */
-.switch {
-    position: relative;
-    display: inline-block;
-    width: 2.25rem;
-    height: 1.25rem;
-    flex-shrink: 0;
-    border-radius: 9999px;
-    background: var(--c-bord-strong);
-    transition: background-color 0.15s ease;
-}
-.switch::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 1rem;
-    height: 1rem;
-    border-radius: 9999px;
-    background: #fff;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-    transition: transform 0.15s ease;
-}
-.switch-input:checked + .switch,
-.switch.is-on {
-    background: var(--c-accent);
-}
-.switch-input:checked + .switch::after,
-.switch.is-on::after {
-    transform: translateX(1rem);
-}
-.switch-input:focus-visible + .switch {
-    outline: 2px solid var(--c-accent);
-    outline-offset: 2px;
-}
-.switch-input:disabled + .switch {
-    opacity: 0.5;
+.check-menu-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* 应用列表锁定标记：白图标半透明显示为灰色，浅色模式反转为黑色 */
 .lock-mark img {
-    display: block;
-    opacity: 0.5;
+  display: block;
+  opacity: 0.5;
 }
 html.light .lock-mark img {
-    filter: invert(1);
-}
-
-/* 第三方许可弹窗折叠项 */
-.license-item > summary::-webkit-details-marker {
-    display: none;
-}
-.license-chevron {
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    border-right: 1.5px solid currentColor;
-    border-bottom: 1.5px solid currentColor;
-    transform: rotate(45deg);
-    transition: transform 0.15s ease;
-    opacity: 0.7;
-}
-.license-item[open] .license-chevron {
-    transform: rotate(225deg);
+  filter: invert(1);
 }

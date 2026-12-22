@@ -95,14 +95,14 @@
 
     function sourceCls(s) {
         return s.source_id === currentSource
-            ? "text-text bg-surface border-l-[2px] border-l-accent"
+            ? "text-text bg-surface border-l-[2px] border-l-primary"
             : "text-sub hover:text-text border-l-[2px] border-l-transparent hover:bg-surface hover:border-l-bord";
     }
 
     function chipCls(active) {
-        return active
-            ? "px-2 py-0.5 rounded-chip text-xs border border-accent bg-accent text-white cursor-pointer transition-colors"
-            : "px-2 py-0.5 rounded-chip text-xs border border-bord bg-transparent text-sub hover:text-text cursor-pointer transition-colors";
+        return (
+            "wb-btn wb-btn-xs " + (active ? "wb-btn-primary" : "wb-btn-outline")
+        );
     }
 
     function orderedPlatforms(r) {
@@ -186,25 +186,62 @@
         };
         window.copyToClipboard(snippet).then(
             function () {
-                setFeedback(window.t("rules.copied"), "text-ok");
+                setFeedback(window.t("rules.copied"), "text-success");
             },
             function () {
-                setFeedback(window.t("rules.copyFailed"), "text-err");
+                setFeedback(window.t("rules.copyFailed"), "text-danger");
             }
         );
     }
 
+    function devSourcesTooltipHtml(list) {
+        return (list || [])
+            .map(function (item) {
+                var path = String(item);
+                return window.wb.tooltipLinkRow(path, path, { kind: "path" });
+            })
+            .join("");
+    }
+
     function tooltipHtml(r) {
         var st = window.statusInfo(r.status);
-        return (
-            window.escapeHtml(r.app_id || "") +
-            (st
-                ? "<br>" +
-                  window.t("software.statusPrefix", {
-                      status: window.escapeHtml(st.message)
-                  })
-                : "")
+        var parts = [];
+        parts.push(
+            window.wb.tooltipHeader({
+                title: r.name || r.app_id,
+                subtitle: r.description
+                    ? window.t("software.descriptionPrefix", {
+                          description: window.escapeHtml(r.description)
+                      })
+                    : ""
+            }) +
+                window.wb.tooltipBody(
+                    window.t("software.appIdPrefix", {
+                        id: window.escapeHtml(r.app_id || "")
+                    })
+                )
         );
+        if (st) {
+            var dot =
+                st.level === "error" || st.level === "removed"
+                    ? "bg-danger"
+                    : "bg-warning";
+            parts.push(
+                window.wb.tooltipBody(
+                    '<div class="flex items-start gap-2">' +
+                        '<span class="inline-block w-2 h-2 rounded-pill shrink-0 mt-1.5 ' +
+                        dot +
+                        '"></span>' +
+                        "<span>" +
+                        window.t("software.statusPrefix", {
+                            status: window.escapeHtml(st.message)
+                        }) +
+                        "</span>" +
+                        "</div>"
+                )
+            );
+        }
+        return parts.join(window.wb.tooltipDivider());
     }
 
     onMount(function () {
@@ -217,7 +254,17 @@
                     var b = document.getElementById("btn-rule-check-dev");
                     if (b) {
                         b.style.display = "";
-                        b.title = d.source_dev.join("\n");
+                        b.removeAttribute("title");
+                        b.setAttribute(
+                            "data-tip",
+                            devSourcesTooltipHtml(d.source_dev)
+                        );
+                        b.onmouseenter = function (e) {
+                            window.showTooltip(e);
+                        };
+                        b.onmouseleave = function () {
+                            window.hideTooltip();
+                        };
                     }
                 }
             })
@@ -237,9 +284,9 @@
                 );
                 if (!el) return;
                 el.scrollIntoView({ block: "center" });
-                el.classList.add("ring-2", "ring-accent");
+                el.classList.add("ring-2", "ring-primary");
                 setTimeout(function () {
-                    el.classList.remove("ring-2", "ring-accent");
+                    el.classList.remove("ring-2", "ring-primary");
                 }, 2500);
             }, 200);
         })();
@@ -255,16 +302,16 @@
 </script>
 
 <div
-    class="max-w-[1200px] mx-auto px-6 pt-6 flex gap-6 min-h-[calc(100vh-49px)]"
+    class="max-w-[1200px] mx-auto px-6 pt-6 flex gap-6 min-h-[calc(100vh-47px)]"
 >
     <aside class="w-[200px] shrink-0 pr-4 border-r border-bord-mid">
-        <div class="sticky top-6 flex flex-col max-h-[calc(100vh-73px)]">
+        <div class="sticky top-6 flex flex-col max-h-[calc(100vh-71px)]">
             <div
                 class="shrink-0 text-sm text-sub font-semibold pb-2 mb-2 border-b border-bord-mid"
             >
                 {window.t("rules.sourceTitle")}
             </div>
-            <div class="flex-1 min-h-0 overflow-y-auto scrollbar-hidden pb-6">
+            <div class="scroll-area scroll-area-hidden flex-1 min-h-0 pb-6">
                 <nav id="source-nav" class="flex flex-col gap-0.5">
                     {#each sources as s (s.source_id)}
                         <button
@@ -288,7 +335,7 @@
 
     <main class="flex-1 min-w-0 pb-6">
         {#if !currentSource}
-            <div class="flex min-h-[calc(100vh-97px)] items-center">
+            <div class="flex min-h-[calc(100vh-95px)] items-center">
                 <div
                     id="welcome-view"
                     class="text-sub text-sm max-w-[820px] w-full pl-2"
@@ -311,11 +358,15 @@
         {:else}
             <div id="card-view">
                 <div class="flex items-center gap-2 mb-4">
-                    <span class="w-[3px] h-[18px] bg-accent rounded-chip"
-                    ></span>
-                    <span id="source-title" class="font-bold text-sm">
-                        {currentSource}
-                    </span>
+                    <div class="wb-section-title min-w-0">
+                        <span class="wb-section-bar" aria-hidden="true"></span>
+                        <span
+                            id="source-title"
+                            class="wb-section-title-label text-sm"
+                        >
+                            {currentSource}
+                        </span>
+                    </div>
                     <span class="flex-1"></span>
                     <span id="filter-platforms" class="flex items-center gap-1">
                         <span class="text-xs text-sub mr-1">
@@ -330,6 +381,10 @@
                                 {window.platformLabel(p)}
                             </button>
                         {/each}
+                        <span
+                            class="w-px h-4 bg-bord-strong mx-0.5 shrink-0"
+                            aria-hidden="true"
+                        ></span>
                         <button
                             onclick={toggleTrackedFilter}
                             id="btn-tracked-filter"
@@ -370,9 +425,10 @@
                             {@const platList = orderedPlatforms(r)}
                             <div
                                 data-appid={r.app_id}
-                                class="bg-surface-alt border border-bord-mid rounded-card p-3 flex flex-col hover:border-bord-strong transition-colors"
+                                class="wb-card wb-card-bordered wb-hover-border flex flex-col"
+                                style="--wb-card-padding:0.75rem"
                             >
-                                <div class="text-sm font-semibold truncate">
+                                <div class="wb-card-title">
                                     <span
                                         role="note"
                                         class="select-text{st && st.nameClass
@@ -381,10 +437,7 @@
                                         title={r.name || r.app_id}
                                         data-tip={tooltipHtml(r)}
                                         onmouseenter={(e) =>
-                                            window.showTooltip(
-                                                e,
-                                                tooltipHtml(r)
-                                            )}
+                                            window.showTooltip(e)}
                                         onmouseleave={() =>
                                             window.hideTooltip()}
                                     >
@@ -395,13 +448,13 @@
                                             class="inline-block w-2 h-2 rounded-pill align-middle {st.level ===
                                                 'error' ||
                                             st.level === 'removed'
-                                                ? 'bg-err'
-                                                : 'bg-warn'}"
+                                                ? 'bg-danger'
+                                                : 'bg-warning'}"
                                         ></span>
                                     {/if}
                                 </div>
                                 <div
-                                    class="select-text text-xs text-sub mt-1 truncate"
+                                    class="wb-card-subtitle select-text mt-1"
                                     title={r.description || r.app_id}
                                 >
                                     {r.description || r.app_id}
@@ -415,7 +468,7 @@
                                         >
                                             <input
                                                 type="checkbox"
-                                                class="rule-cb shrink-0 accent-accent"
+                                                class="wb-checkbox shrink-0"
                                                 data-os={p}
                                                 checked={isChecked(r.app_id, p)}
                                                 onchange={(e) =>
@@ -438,15 +491,13 @@
                                                 r.app_id,
                                                 selectedPlatforms(r)
                                             )}
-                                        class="flex-1 text-center text-xs border rounded-md py-1 cursor-pointer hover:border-accent transition-colors {added[
-                                            r.app_id
-                                        ]
-                                            ? 'text-ok border-ok/50'
-                                            : 'text-sub border-bord hover:text-text'}"
+                                        class="wb-btn wb-btn-xs wb-btn-outline flex-1"
                                     >
-                                        {added[r.app_id]
-                                            ? "✓"
-                                            : window.t("rules.track")}
+                                        {#if added[r.app_id]}
+                                            <span class="text-success">✓</span>
+                                        {:else}
+                                            {window.t("rules.track")}
+                                        {/if}
                                     </button>
                                     <button
                                         onclick={() =>
@@ -454,16 +505,18 @@
                                                 r.app_id,
                                                 selectedPlatforms(r)
                                             )}
-                                        class="flex-1 text-center text-xs border rounded-md py-1 cursor-pointer hover:border-accent transition-colors {copyFeedback[
-                                            r.app_id
-                                        ]
-                                            ? copyFeedback[r.app_id].cls +
-                                              ' border-bord'
-                                            : 'text-sub border-bord hover:text-text'}"
+                                        class="wb-btn wb-btn-xs wb-btn-outline flex-1"
                                     >
-                                        {copyFeedback[r.app_id]
-                                            ? copyFeedback[r.app_id].text
-                                            : window.t("common.copy")}
+                                        {#if copyFeedback[r.app_id]}
+                                            <span
+                                                class={copyFeedback[r.app_id]
+                                                    .cls}
+                                            >
+                                                {copyFeedback[r.app_id].text}
+                                            </span>
+                                        {:else}
+                                            {window.t("common.copy")}
+                                        {/if}
                                     </button>
                                 </div>
                             </div>

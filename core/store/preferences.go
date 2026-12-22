@@ -105,6 +105,11 @@ func ApplyPreferenceOverrides(home string, updates map[string]any) (okList, fail
 	if m == nil {
 		m = map[string]string{}
 	}
+	for k := range m {
+		if _, exists := preferenceDefaults[k]; !exists {
+			delete(m, k)
+		}
+	}
 	for k, v := range updates {
 		def, exists := preferenceDefaults[k]
 		if !exists {

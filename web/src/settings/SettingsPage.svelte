@@ -138,13 +138,7 @@
             var res = await window.apiPost("/api/settings", updates);
             if (!res) return;
             if (res.error) {
-                window._makeToast(
-                    window.t("common.error"),
-                    window.escapeHtml(res.error),
-                    "bg-err",
-                    "bg-err/80",
-                    0
-                );
+                window.showError(window.escapeHtml(res.error));
                 return;
             }
             await loadSettings();
@@ -170,14 +164,14 @@
 </script>
 
 {#snippet sectionTitle(title)}
-    <div class="flex items-center gap-2 mt-6 mb-3 first:mt-0">
-        <span class="w-[3px] h-[18px] bg-accent rounded-chip"></span>
-        <span class="font-bold text-sm">{title}</span>
+    <div class="wb-section-title mt-6 mb-3 first:mt-0">
+        <span class="wb-section-bar" aria-hidden="true"></span>
+        <span class="wb-section-title-label text-sm">{title}</span>
     </div>
 {/snippet}
 
-<div class="flex-1 min-w-0">
-    <div class="flex flex-col lg:flex-row gap-8">
+<div class="min-w-0">
+    <div class="flex flex-col min-[800px]:flex-row gap-8">
         <div class="flex-1 min-w-0">
             <h2 class="text-lg font-bold text-text mb-1">
                 {window.t("settings.frontendSettings")}
@@ -187,53 +181,72 @@
             </p>
             {#each prefSections as sec (sec.title)}
                 {@render sectionTitle(sec.title)}
-                {#each sec.items as d (d.key)}
-                    <div
-                        class="flex items-center gap-3 py-1.5 px-2 -mx-2 rounded-control transition-colors duration-200 hover:bg-active"
-                    >
-                        <div class="flex-1 min-w-0">
-                            <div class="text-sm text-text truncate">
-                                {d.label}
+                <div class="wb-kv-list">
+                    {#each sec.items as d (d.key)}
+                        <div class="wb-kv-row focus-within:bg-active">
+                            <div class="wb-kv-key">
+                                <div class="wb-kv-label" title={d.label}>
+                                    {d.label}
+                                </div>
+                                <div class="wb-kv-sub" title={d.key}>
+                                    {d.key}
+                                </div>
                             </div>
-                            <div class="text-[11px] text-sub truncate mt-0.5">
-                                {d.key}
-                            </div>
+                            {#if d.choices}
+                                <span class="wb-select w-full min-w-0">
+                                    <select
+                                        id={"f-" + d.key}
+                                        value={prefs[d.key] !== undefined
+                                            ? prefs[d.key]
+                                            : ""}
+                                        onchange={(e) =>
+                                            onPrefChange(
+                                                d.key,
+                                                e.currentTarget.value
+                                            )}
+                                    >
+                                        {#each d.choices as c (c.k)}
+                                            <option value={c.k}>
+                                                {c.l}
+                                            </option>
+                                        {/each}
+                                    </select>
+                                </span>
+                            {:else}
+                                <input
+                                    id={"f-" + d.key}
+                                    value={prefs[d.key] !== undefined
+                                        ? prefs[d.key]
+                                        : ""}
+                                    oninput={(e) =>
+                                        onPrefChange(
+                                            d.key,
+                                            e.currentTarget.value
+                                        )}
+                                    class="wb-input w-full min-w-0"
+                                />
+                            {/if}
                         </div>
-                        {#if d.choices}
-                            <select
-                                id={"f-" + d.key}
-                                bind:value={prefs[d.key]}
-                                onchange={(e) =>
-                                    onPrefChange(d.key, e.currentTarget.value)}
-                                class="input w-[140px] shrink-0 cursor-pointer"
-                            >
-                                {#each d.choices as c (c.k)}
-                                    <option value={c.k}>{c.l}</option>
-                                {/each}
-                            </select>
-                        {:else}
-                            <input
-                                id={"f-" + d.key}
-                                bind:value={prefs[d.key]}
-                                class="input w-[200px] shrink-0"
-                            />
-                        {/if}
-                    </div>
-                {/each}
+                    {/each}
+                </div>
             {/each}
             <button
+                type="button"
                 onclick={saveSettings}
                 disabled={saving}
-                class="w-full mt-6 px-4 py-2.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-default"
+                class="wb-btn wb-btn-primary mt-6"
+                style="--wb-btn-width:100%"
             >
                 {window.t("settings.save")}
             </button>
         </div>
 
-        <div class="hidden lg:block w-px bg-bord-light shrink-0"></div>
+        <div class="hidden min-[800px]:block w-px bg-bord-light shrink-0"></div>
 
-        <div class="flex-1 min-w-0 hidden lg:block">
-            <div class="sticky top-6">
+        <div
+            class="flex-1 min-w-0 border-t border-bord-light pt-8 min-[800px]:border-0 min-[800px]:pt-0"
+        >
+            <div class="sticky top-4">
                 <h2 class="text-lg font-bold text-text mb-1">
                     {window.t("settings.backendParams")}
                 </h2>
@@ -242,80 +255,105 @@
                 </p>
                 {#each configSections as sec (sec.title)}
                     {@render sectionTitle(sec.title)}
-                    {#each sec.keys as k (k)}
-                        {#if Object.prototype.hasOwnProperty.call(config, k)}
-                            <div
-                                class="flex items-start gap-3 py-1.5 px-2 -mx-2 rounded-control transition-colors duration-200 hover:bg-active"
-                            >
-                                <div class="flex-1 min-w-0">
-                                    <div class="text-sm text-text truncate">
-                                        {window.t("config." + k)}
+                    <div class="wb-kv-list">
+                        {#each sec.keys as k (k)}
+                            {#if Object.prototype.hasOwnProperty.call(config, k)}
+                                <div class="wb-kv-row" tabindex="0">
+                                    <div class="wb-kv-key">
+                                        <div
+                                            class="wb-kv-label"
+                                            title={window.t("config." + k)}
+                                        >
+                                            {window.t("config." + k)}
+                                        </div>
+                                        <div class="wb-kv-sub" title={k}>
+                                            {k}
+                                        </div>
+                                    </div>
+                                    <div
+                                        class="wb-kv-value{isMultiline(k)
+                                            ? ' settings-kv-multiline'
+                                            : ''}"
+                                        title={config[k]
+                                            ? String(config[k])
+                                            : window.t("settings.notSet")}
+                                    >
+                                        {#if config[k]}
+                                            {#if isMultiline(k)}
+                                                {#each String(config[k]).split("\n") as line, i}
+                                                    {#if i > 0}<br />{/if}{line}
+                                                {/each}
+                                            {:else}
+                                                {@html window.formatArrowHtml(
+                                                    config[k]
+                                                )}
+                                            {/if}
+                                        {:else}
+                                            <span class="wb-kv-empty">
+                                                {window.t("settings.notSet")}
+                                            </span>
+                                        {/if}
                                     </div>
                                 </div>
-                                <div
-                                    class="text-sm text-sub shrink-0 text-right max-w-[60%] break-all"
-                                >
-                                    {#if config[k]}
-                                        {#if isMultiline(k)}
-                                            {#each String(config[k]).split("\n") as line, i}
-                                                {#if i > 0}<br />{/if}{line}
-                                            {/each}
-                                        {:else}
-                                            {@html window.formatArrowHtml(
-                                                config[k]
-                                            )}
-                                        {/if}
-                                    {:else}
-                                        <span class="italic text-sub">
-                                            {window.t("settings.notSet")}
-                                        </span>
-                                    {/if}
-                                </div>
-                            </div>
-                        {/if}
-                    {/each}
+                            {/if}
+                        {/each}
+                    </div>
                 {/each}
             </div>
         </div>
     </div>
 
-    <div id="about" class="mt-10 border-t border-bord pt-6 text-center">
+    <div id="about" class="scroll-mt-20">
         {#if about}
-            <div class="text-sm text-text">{about.name || "Serein"}</div>
-            <div
-                class="text-xs text-sub mt-1 flex items-center justify-center gap-1 flex-wrap"
-            >
-                {#if about.version}<span>
-                        {window.t("settings.version", {
-                            version: about.version
-                        })}
-                    </span>{/if}
-                <span class="opacity-50">｜</span>
-                {#if about.license}<span>
-                        {window.t("settings.license", {
-                            license: about.license
-                        })}
-                    </span>{/if}
-                <span class="opacity-50">｜</span>
-                <button
-                    type="button"
-                    onclick={() => window.openExternalUrl(about.repository)}
-                    class="text-accent hover:underline cursor-pointer border-0 bg-transparent p-0 text-xs"
-                >
-                    {window.t("settings.repository")}
-                </button>
-                <span class="opacity-50">｜</span>
-                <button
-                    type="button"
-                    onclick={() => window.openLicensesModal()}
-                    class="text-accent hover:underline cursor-pointer border-0 bg-transparent p-0 text-xs"
-                >
-                    {window.t("settings.thirdPartyLicenses")}
-                </button>
-            </div>
-            {#if about.copyright}
-                <div class="text-xs text-sub mt-1">{about.copyright}</div>
-            {/if}
+            <footer class="wb-footer">
+                <div class="wb-footer-title">
+                    {about.name || "Serein"}
+                </div>
+                <div class="wb-footer-row">
+                    {#if about.version}
+                        <span class="wb-footer-text">
+                            {window.t("settings.version", {
+                                version: about.version
+                            })}
+                        </span>
+                        <span class="wb-footer-separator" aria-hidden="true"
+                        ></span>
+                    {/if}
+                    {#if about.license}
+                        <span class="wb-footer-text">
+                            {window.t("settings.license", {
+                                license: about.license
+                            })}
+                        </span>
+                        <span class="wb-footer-separator" aria-hidden="true"
+                        ></span>
+                    {/if}
+                    {#if about.repository}
+                        <a
+                            href={about.repository}
+                            onclick={(e) => {
+                                e.preventDefault();
+                                window.openExternalUrl(about.repository);
+                            }}
+                            class="wb-footer-link"
+                        >
+                            {window.t("settings.repository")}
+                        </a>
+                        <span class="wb-footer-separator" aria-hidden="true"
+                        ></span>
+                    {/if}
+                    <button
+                        type="button"
+                        onclick={() => window.openLicensesModal()}
+                        class="wb-footer-link"
+                    >
+                        {window.t("settings.thirdPartyLicenses")}
+                    </button>
+                </div>
+                {#if about.copyright}
+                    <div class="wb-footer-text">{about.copyright}</div>
+                {/if}
+            </footer>
         {/if}
     </div>
 </div>

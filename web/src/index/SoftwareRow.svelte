@@ -13,10 +13,10 @@
     let rowStyle = $derived.by(function () {
         if (app.locked || !window.highlightUpdatesEnabled()) return undefined;
         if (highlightStatus === "update") {
-            return "border-color:var(--c-warn);background:color-mix(in srgb,var(--c-warn) 10%,var(--c-surface-alt))";
+            return "border-color:var(--wb-warning);background:color-mix(in srgb,var(--wb-warning) 10%,var(--wb-surface-alt))";
         }
         if (highlightStatus === "older") {
-            return "border-color:var(--c-err);background:color-mix(in srgb,var(--c-err) 10%,var(--c-surface-alt))";
+            return "border-color:var(--wb-danger);background:color-mix(in srgb,var(--wb-danger) 10%,var(--wb-surface-alt))";
         }
         return undefined;
     });
@@ -53,27 +53,58 @@
         return out;
     });
 
-    function nameTooltip() {
-        return (
-            window.escapeHtml(app.app_id || "") +
-            (app.description
-                ? "<br>" + window.escapeHtml(app.description)
-                : "") +
-            (st
-                ? "<br>" +
-                  window.t("software.statusPrefix", {
-                      status: window.escapeHtml(st.message)
-                  })
-                : "")
-        );
-    }
+    function softwareTooltip() {
+        var parts = [];
+        var top =
+            window.wb.tooltipHeader({
+                title: app.name || app.app_id,
+                subtitle: app.description
+                    ? window.t("software.descriptionPrefix", {
+                          description: window.escapeHtml(app.description)
+                      })
+                    : ""
+            }) +
+            window.wb.tooltipBody(
+                window.t("software.appIdPrefix", {
+                    id: window.escapeHtml(app.app_id || "")
+                })
+            );
+        parts.push(top);
 
-    function confirmedTooltip(ts) {
-        return window.escapeHtml(
-            window.t("software.confirmedAt", {
-                time: formatLocalTime(ts)
-            })
-        );
+        if (st) {
+            var dot =
+                st.level === "error" || st.level === "removed"
+                    ? "bg-danger"
+                    : "bg-warning";
+            parts.push(
+                window.wb.tooltipBody(
+                    '<div class="flex items-start gap-2">' +
+                        '<span class="inline-block w-2 h-2 rounded-pill shrink-0 mt-1.5 ' +
+                        dot +
+                        '"></span>' +
+                        "<span>" +
+                        window.t("software.statusPrefix", {
+                            status: window.escapeHtml(st.message)
+                        }) +
+                        "</span>" +
+                        "</div>"
+                )
+            );
+        }
+
+        if (app.confirmed_at) {
+            parts.push(
+                window.wb.tooltipBody(
+                    window.t("software.confirmedAt", {
+                        time: window.escapeHtml(
+                            formatLocalTime(app.confirmed_at)
+                        )
+                    })
+                )
+            );
+        }
+
+        return parts.join(window.wb.tooltipDivider());
     }
 </script>
 
@@ -89,24 +120,14 @@
                 class="select-text{st && st.nameClass
                     ? ' ' + st.nameClass
                     : ''}"
-                data-tip={nameTooltip()}
-                onmouseenter={(e) => window.showTooltip(e, nameTooltip())}
+                data-tip={softwareTooltip()}
+                onmouseenter={(e) => window.showTooltip(e)}
                 onmouseleave={() => window.hideTooltip()}
             >
                 {app.name || app.app_id}
             </span>
             {#if app.confirmed_at}
-                <span
-                    role="note"
-                    class="text-sub text-xs ml-1"
-                    data-tip={confirmedTooltip(app.confirmed_at)}
-                    onmouseenter={(e) =>
-                        window.showTooltip(
-                            e,
-                            confirmedTooltip(app.confirmed_at)
-                        )}
-                    onmouseleave={() => window.hideTooltip()}
-                >
+                <span role="note" class="text-sub text-xs ml-1">
                     ({formatRelativeTime(app.confirmed_at)})
                 </span>
             {/if}
@@ -114,8 +135,8 @@
                 <span
                     class="inline-block w-2 h-2 rounded-pill align-middle {st.level ===
                         'error' || st.level === 'removed'
-                        ? 'bg-err'
-                        : 'bg-warn'}"
+                        ? 'bg-danger'
+                        : 'bg-warning'}"
                 ></span>
             {/if}
         </div>

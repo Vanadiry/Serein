@@ -7,6 +7,7 @@
     let searched = $state(false);
     let apps = $state([]);
     let rules = $state([]);
+    let resultQuery = $state("");
 
     let inputEl;
     let timer;
@@ -21,6 +22,7 @@
             searched = false;
             apps = [];
             rules = [];
+            resultQuery = "";
             return;
         }
         active = true;
@@ -39,6 +41,7 @@
             rules = [];
         }
         if (mySeq !== seq) return;
+        resultQuery = q;
         searched = true;
         loading = false;
     }
@@ -66,6 +69,13 @@
         if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
         e.preventDefault();
         if (inputEl) inputEl.focus();
+    }
+
+    function highlight(text) {
+        return window.wb.highlightText(
+            text == null ? "" : String(text),
+            resultQuery
+        );
     }
 
     function versionText(cv) {
@@ -102,18 +112,14 @@
     style="transition: margin-top 0.35s ease"
     class={active ? "" : "mt-[25vh]"}
 >
-    <div
-        class="flex items-stretch bg-input border border-bord-strong rounded-card overflow-hidden focus-within:border-accent transition-colors"
-    >
-        <input
-            bind:this={inputEl}
-            value={query}
-            oninput={onInput}
-            onkeydown={onKeydown}
-            placeholder={window.t("search.placeholder")}
-            class="flex-1 px-4 py-3 bg-transparent text-base outline-none border-0 min-w-0"
-        />
-    </div>
+    <input
+        bind:this={inputEl}
+        value={query}
+        oninput={onInput}
+        onkeydown={onKeydown}
+        placeholder={window.t("search.placeholder")}
+        class="wb-input wb-input-lg w-full min-w-0"
+    />
 </div>
 
 <div id="results" class="mt-6">
@@ -136,7 +142,7 @@
             <p class="mb-2">
                 {window.t("search.emptyTry")}<a
                     href="/rules"
-                    class="text-accent hover:underline"
+                    class="text-primary hover:underline"
                 >
                     {window.t("search.rulesPage")}
                 </a>{window.t("search.emptySuffix")}
@@ -145,10 +151,9 @@
     {:else}
         {#if apps.length}
             <div class="mb-6">
-                <div class="flex items-center gap-2 mb-3">
-                    <span class="w-[3px] h-[18px] bg-accent rounded-chip"
-                    ></span>
-                    <span class="font-bold text-sm">
+                <div class="wb-section-title mb-3">
+                    <span class="wb-section-bar" aria-hidden="true"></span>
+                    <span class="wb-section-title-label text-sm">
                         {window.t("search.apps")}
                     </span>
                     <span class="text-xs text-sub">({apps.length})</span>
@@ -160,23 +165,23 @@
                                 encodeURIComponent(it.tracker_id) +
                                 "&app=" +
                                 encodeURIComponent(it.app_id)}
-                            class="flex items-center gap-3 bg-surface border border-bord-mid rounded-control py-2 px-3 cursor-pointer hover:border-accent transition-colors no-underline"
+                            class="wb-card wb-card-row wb-card-bordered wb-hover-border cursor-pointer no-underline"
                         >
-                            <div class="flex-1 min-w-0">
-                                <div class="text-sm font-semibold truncate">
-                                    {it.name || it.app_id}
+                            <div class="wb-card-row-content">
+                                <div class="wb-card-main">
+                                    <div class="wb-card-title">
+                                        {@html highlight(it.name || it.app_id)}
+                                    </div>
+                                    <div class="wb-card-subtitle">
+                                        {versionText(it.current_version)}
+                                    </div>
                                 </div>
-                                <div class="text-xs text-sub truncate mt-0.5">
-                                    {versionText(it.current_version)}
-                                </div>
+                                {#if it.tracker_name}
+                                    <span class="wb-card-trailing">
+                                        {it.tracker_name}
+                                    </span>
+                                {/if}
                             </div>
-                            {#if it.tracker_name}
-                                <div
-                                    class="text-xs text-sub shrink-0 max-w-[30%] truncate"
-                                >
-                                    {it.tracker_name}
-                                </div>
-                            {/if}
                         </a>
                     {/each}
                 </div>
@@ -184,10 +189,9 @@
         {/if}
         {#if rules.length}
             <div class="mb-6">
-                <div class="flex items-center gap-2 mb-3">
-                    <span class="w-[3px] h-[18px] bg-accent rounded-chip"
-                    ></span>
-                    <span class="font-bold text-sm">
+                <div class="wb-section-title mb-3">
+                    <span class="wb-section-bar" aria-hidden="true"></span>
+                    <span class="wb-section-title-label text-sm">
                         {window.t("search.rules")}
                     </span>
                     <span class="text-xs text-sub">({rules.length})</span>
@@ -199,24 +203,26 @@
                                 encodeURIComponent(it.source_id) +
                                 "&rule=" +
                                 encodeURIComponent(it.app_id)}
-                            class="flex items-center gap-3 bg-surface border border-bord-mid rounded-control py-2 px-3 cursor-pointer hover:border-accent transition-colors no-underline"
+                            class="wb-card wb-card-row wb-card-bordered wb-hover-border cursor-pointer no-underline"
                         >
-                            <div class="flex-1 min-w-0">
-                                <div class="text-sm font-semibold truncate">
-                                    {it.name || it.app_id}
+                            <div class="wb-card-row-content">
+                                <div class="wb-card-main">
+                                    <div class="wb-card-title">
+                                        {@html highlight(it.name || it.app_id)}
+                                    </div>
+                                    <div class="wb-card-subtitle">
+                                        {@html highlight(
+                                            it.description ||
+                                                window.t("search.noDescription")
+                                        )}
+                                    </div>
                                 </div>
-                                <div class="text-xs text-sub truncate mt-0.5">
-                                    {it.description ||
-                                        window.t("search.noDescription")}
-                                </div>
+                                {#if it.source_name}
+                                    <span class="wb-card-trailing">
+                                        {it.source_name}
+                                    </span>
+                                {/if}
                             </div>
-                            {#if it.source_name}
-                                <div
-                                    class="text-xs text-sub shrink-0 max-w-[30%] truncate"
-                                >
-                                    {it.source_name}
-                                </div>
-                            {/if}
                         </a>
                     {/each}
                 </div>
