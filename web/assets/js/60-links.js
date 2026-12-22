@@ -428,14 +428,14 @@ function openDownloadPage(url) {
     '" data-autofocus data-external-copy class="wb-btn flex-1">' +
     escapeHtml(t("common.copy")) +
     "</button>" +
-    '<button type="button" data-external-open class="wb-btn wb-btn-primary flex-1">' +
-    escapeHtml(t("links.open")) +
-    "</button>" +
     (showDownloader
-      ? '<button type="button" data-external-download class="wb-btn w-full">' +
+      ? '<button type="button" data-external-download class="wb-btn flex-1">' +
         escapeHtml(t("links.sendAnyway")) +
         "</button>"
-      : "");
+      : "") +
+    '<button type="button" data-external-open class="wb-btn wb-btn-primary flex-1">' +
+    escapeHtml(t("links.open")) +
+    "</button>";
   var modal = window.createModal({
     title: t("links.externalUrl"),
     subtitle: t("links.externalOpenHint"),
