@@ -459,7 +459,7 @@
                                         >
                                             <input
                                                 type="checkbox"
-                                                class="rule-cb shrink-0 accent-accent"
+                                                class="wb-checkbox shrink-0"
                                                 data-os={p}
                                                 checked={isChecked(r.app_id, p)}
                                                 onchange={(e) =>

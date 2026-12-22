@@ -733,7 +733,7 @@
         var modal = window.showModal(`
       <div>
         <div class="text-base font-bold mb-4">${window.t("index.newTracker")}</div>
-        <input id="new-tracker-name" class="input w-full mb-3" placeholder="${window.t("index.trackerNamePlaceholder")}">
+        <input id="new-tracker-name" class="wb-input w-full mb-3" placeholder="${window.t("index.trackerNamePlaceholder")}">
         <div class="flex gap-2">
           <button type="button" data-modal-close class="flex-1 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">${window.t("common.cancel")}</button>
           <button id="btn-create-tracker" class="flex-1 px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default">${window.t("common.create")}</button>
@@ -814,7 +814,7 @@
                     window.escapeHtml(cur || window.t("common.notRecorded")) +
                     "</span>" +
                     '<span class="shrink-0 text-sub text-sm font-ui">→</span>' +
-                    '<input class="input input-compact flex-1 min-w-0" value="' +
+                    '<input class="wb-input flex-1 min-w-0" value="' +
                     window.escapeAttr(cur) +
                     '" placeholder="' +
                     window.escapeAttr(window.t("index.versionPlaceholder")) +
@@ -889,8 +889,6 @@
                         ? window.t("index.locked")
                         : "";
                 }
-                var sw = modal.querySelector("#edit-locked + .switch");
-                if (sw) sw.classList.toggle("is-on", lockedInput.checked);
             });
         }
         var saveBtn = modal.querySelector("#btn-save-version");
