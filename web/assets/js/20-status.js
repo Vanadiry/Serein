@@ -3,12 +3,12 @@
 function statusInfo(status) {
   if (!status || !status.message) return null;
   var level = status.level || "";
-  var dot = "bg-warn";
+  var dot = "bg-warning";
   var nameClass = "";
   if (level === "error") {
-    dot = "bg-err";
+    dot = "bg-danger";
   } else if (level === "removed") {
-    dot = "bg-err";
+    dot = "bg-danger";
     nameClass = "line-through";
   }
   return {

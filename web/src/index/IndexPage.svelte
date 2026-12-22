@@ -92,9 +92,9 @@
     function highlightRow(el) {
         if (!el) return;
         el.scrollIntoView({ block: "center" });
-        el.classList.add("ring-2", "ring-accent");
+        el.classList.add("ring-2", "ring-primary");
         setTimeout(function () {
-            el.classList.remove("ring-2", "ring-accent");
+            el.classList.remove("ring-2", "ring-primary");
         }, 2500);
     }
 
@@ -737,7 +737,7 @@
         <input id="new-tracker-name" class="wb-input w-full mb-3" placeholder="${window.t("index.trackerNamePlaceholder")}">
         <div class="flex gap-2">
           <button type="button" data-modal-close class="flex-1 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">${window.t("common.cancel")}</button>
-          <button id="btn-create-tracker" class="flex-1 px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default">${window.t("common.create")}</button>
+          <button id="btn-create-tracker" class="flex-1 px-4 py-1.5 rounded-control bg-primary text-white text-sm font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default">${window.t("common.create")}</button>
         </div>
       </div>`);
         var createBtn = modal.querySelector("#btn-create-tracker");
@@ -875,7 +875,7 @@
                 "</span>" +
                 "</span>" +
                 "</label>" +
-                '<button id="btn-save-version" class="w-full px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">' +
+                '<button id="btn-save-version" class="w-full px-4 py-1.5 rounded-control bg-primary text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">' +
                 window.escapeHtml(window.t("common.save")) +
                 "</button>" +
                 "</div>" +
@@ -1058,7 +1058,7 @@
                     <p class="mb-2">
                         {window.t("index.emptyTrackerPrefix")}<a
                             href="/rules"
-                            class="text-accent hover:underline"
+                            class="text-primary hover:underline"
                         >
                             {window.t("search.rulesPage")}
                         </a>{window.t("index.emptyTrackerSuffix")}
@@ -1079,7 +1079,7 @@
                     <p class="mb-8">
                         {window.t("index.welcomeRulesPrefix")}<a
                             href="/rules"
-                            class="text-accent hover:underline"
+                            class="text-primary hover:underline"
                         >
                             {window.t("search.rulesPage")}
                         </a>{window.t("index.welcomeRulesSuffix")}
@@ -1106,7 +1106,7 @@
                                     "https://github.com/Vanadiry/Serein/"
                                 );
                             }}
-                            class="text-accent hover:underline"
+                            class="text-primary hover:underline"
                         >
                             GitHub
                         </a>{window.t("index.aboutSuffix")}
@@ -1120,7 +1120,7 @@
                                     "https://github.com/Vanadiry/SereinRulesList/"
                                 );
                             }}
-                            class="text-accent hover:underline"
+                            class="text-primary hover:underline"
                         >
                             SereinRulesList
                         </a>{window.t("index.rulesSourceSuffix")}

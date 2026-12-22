@@ -20,7 +20,7 @@
     }
 
     function badgeCls() {
-        return window.highlightUpdatesEnabled() ? "text-warn" : "text-sub";
+        return window.highlightUpdatesEnabled() ? "text-warning" : "text-sub";
     }
 </script>
 
@@ -34,7 +34,7 @@
                 id="btn-multi"
                 onclick={() => onToggleMulti()}
                 class="text-xs cursor-pointer border rounded-chip bg-transparent px-2 py-0.5 transition-colors {multiSelect
-                    ? 'text-accent font-semibold border-accent'
+                    ? 'text-primary font-semibold border-primary'
                     : 'text-sub hover:text-text border-bord'}"
                 title={window.t("sidebar.multiTitle")}
             >
@@ -84,7 +84,7 @@
             <button
                 id="btn-new-tracker"
                 onclick={onNewTracker}
-                class="mt-3 w-full text-center text-xs text-sub hover:text-text border border-dashed border-bord-strong rounded-control py-1.5 cursor-pointer hover:border-accent transition-colors"
+                class="mt-3 w-full text-center text-xs text-sub hover:text-text border border-dashed border-bord-strong rounded-control py-1.5 cursor-pointer hover:border-primary transition-colors"
             >
                 {window.t("index.newTracker")}
             </button>

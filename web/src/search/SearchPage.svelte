@@ -142,7 +142,7 @@
             <p class="mb-2">
                 {window.t("search.emptyTry")}<a
                     href="/rules"
-                    class="text-accent hover:underline"
+                    class="text-primary hover:underline"
                 >
                     {window.t("search.rulesPage")}
                 </a>{window.t("search.emptySuffix")}
@@ -165,7 +165,7 @@
                                 encodeURIComponent(it.tracker_id) +
                                 "&app=" +
                                 encodeURIComponent(it.app_id)}
-                            class="flex items-center gap-3 bg-surface border border-bord-mid rounded-control py-2 px-3 cursor-pointer hover:border-accent transition-colors no-underline"
+                            class="flex items-center gap-3 bg-surface border border-bord-mid rounded-control py-2 px-3 cursor-pointer hover:border-primary transition-colors no-underline"
                         >
                             <div class="flex-1 min-w-0">
                                 <div class="text-sm font-semibold truncate">
@@ -203,7 +203,7 @@
                                 encodeURIComponent(it.source_id) +
                                 "&rule=" +
                                 encodeURIComponent(it.app_id)}
-                            class="flex items-center gap-3 bg-surface border border-bord-mid rounded-control py-2 px-3 cursor-pointer hover:border-accent transition-colors no-underline"
+                            class="flex items-center gap-3 bg-surface border border-bord-mid rounded-control py-2 px-3 cursor-pointer hover:border-primary transition-colors no-underline"
                         >
                             <div class="flex-1 min-w-0">
                                 <div class="text-sm font-semibold truncate">

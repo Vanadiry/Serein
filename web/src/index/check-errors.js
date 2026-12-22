@@ -68,7 +68,7 @@ export function formatCheckErrors(errs) {
       }
     }
     var label =
-      '<span class="text-warn">' +
+      '<span class="text-warning">' +
       window.escapeHtml(e.name || e.app_id || "") +
       "</span>";
     if (e.os) {

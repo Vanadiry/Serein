@@ -101,7 +101,7 @@
 
     function chipCls(active) {
         return active
-            ? "px-2 py-0.5 rounded-chip text-xs border border-accent bg-accent text-white cursor-pointer transition-colors"
+            ? "px-2 py-0.5 rounded-chip text-xs border border-primary bg-primary text-white cursor-pointer transition-colors"
             : "px-2 py-0.5 rounded-chip text-xs border border-bord bg-transparent text-sub hover:text-text cursor-pointer transition-colors";
     }
 
@@ -186,10 +186,10 @@
         };
         window.copyToClipboard(snippet).then(
             function () {
-                setFeedback(window.t("rules.copied"), "text-ok");
+                setFeedback(window.t("rules.copied"), "text-success");
             },
             function () {
-                setFeedback(window.t("rules.copyFailed"), "text-err");
+                setFeedback(window.t("rules.copyFailed"), "text-danger");
             }
         );
     }
@@ -224,8 +224,8 @@
         if (st) {
             var dot =
                 st.level === "error" || st.level === "removed"
-                    ? "bg-err"
-                    : "bg-warn";
+                    ? "bg-danger"
+                    : "bg-warning";
             parts.push(
                 window.wb.tooltipBody(
                     '<div class="flex items-start gap-2">' +
@@ -284,9 +284,9 @@
                 );
                 if (!el) return;
                 el.scrollIntoView({ block: "center" });
-                el.classList.add("ring-2", "ring-accent");
+                el.classList.add("ring-2", "ring-primary");
                 setTimeout(function () {
-                    el.classList.remove("ring-2", "ring-accent");
+                    el.classList.remove("ring-2", "ring-primary");
                 }, 2500);
             }, 200);
         })();
@@ -443,8 +443,8 @@
                                             class="inline-block w-2 h-2 rounded-pill align-middle {st.level ===
                                                 'error' ||
                                             st.level === 'removed'
-                                                ? 'bg-err'
-                                                : 'bg-warn'}"
+                                                ? 'bg-danger'
+                                                : 'bg-warning'}"
                                         ></span>
                                     {/if}
                                 </div>
@@ -486,10 +486,10 @@
                                                 r.app_id,
                                                 selectedPlatforms(r)
                                             )}
-                                        class="flex-1 text-center text-xs border rounded-md py-1 cursor-pointer hover:border-accent transition-colors {added[
+                                        class="flex-1 text-center text-xs border rounded-md py-1 cursor-pointer hover:border-primary transition-colors {added[
                                             r.app_id
                                         ]
-                                            ? 'text-ok border-ok/50'
+                                            ? 'text-success border-success/50'
                                             : 'text-sub border-bord hover:text-text'}"
                                     >
                                         {added[r.app_id]
@@ -502,7 +502,7 @@
                                                 r.app_id,
                                                 selectedPlatforms(r)
                                             )}
-                                        class="flex-1 text-center text-xs border rounded-md py-1 cursor-pointer hover:border-accent transition-colors {copyFeedback[
+                                        class="flex-1 text-center text-xs border rounded-md py-1 cursor-pointer hover:border-primary transition-colors {copyFeedback[
                                             r.app_id
                                         ]
                                             ? copyFeedback[r.app_id].cls +

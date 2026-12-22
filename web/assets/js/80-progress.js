@@ -116,9 +116,9 @@ function showProgressModal(title, cancel, opts) {
       var slow = sec !== undefined && sec !== null && sec >= 10;
       var labels = rows[i].querySelectorAll("[data-prog-label]");
       for (var j = 0; j < labels.length; j++) {
-        labels[j].classList.toggle("text-warn", slow);
+        labels[j].classList.toggle("text-warning", slow);
       }
-      el.classList.toggle("text-warn", slow);
+      el.classList.toggle("text-warning", slow);
       el.classList.toggle("text-sub", !slow);
     }
   }

@@ -13,10 +13,10 @@
     let rowStyle = $derived.by(function () {
         if (app.locked || !window.highlightUpdatesEnabled()) return undefined;
         if (highlightStatus === "update") {
-            return "border-color:var(--c-warn);background:color-mix(in srgb,var(--c-warn) 10%,var(--c-surface-alt))";
+            return "border-color:var(--wb-warning);background:color-mix(in srgb,var(--wb-warning) 10%,var(--wb-surface-alt))";
         }
         if (highlightStatus === "older") {
-            return "border-color:var(--c-err);background:color-mix(in srgb,var(--c-err) 10%,var(--c-surface-alt))";
+            return "border-color:var(--wb-danger);background:color-mix(in srgb,var(--wb-danger) 10%,var(--wb-surface-alt))";
         }
         return undefined;
     });
@@ -74,8 +74,8 @@
         if (st) {
             var dot =
                 st.level === "error" || st.level === "removed"
-                    ? "bg-err"
-                    : "bg-warn";
+                    ? "bg-danger"
+                    : "bg-warning";
             parts.push(
                 window.wb.tooltipBody(
                     '<div class="flex items-start gap-2">' +
@@ -135,8 +135,8 @@
                 <span
                     class="inline-block w-2 h-2 rounded-pill align-middle {st.level ===
                         'error' || st.level === 'removed'
-                        ? 'bg-err'
-                        : 'bg-warn'}"
+                        ? 'bg-danger'
+                        : 'bg-warning'}"
                 ></span>
             {/if}
         </div>

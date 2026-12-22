@@ -278,7 +278,7 @@ function linkRow(it, autofocus) {
       urlAttr +
       '" onclick="openUrl(this.dataset.url)" class="' +
       cls +
-      ' text-accent">' +
+      ' text-primary">' +
       escapeHtml(t("links.open")) +
       "</button>";
   var tag = it.tag

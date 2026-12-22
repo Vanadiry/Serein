@@ -8,32 +8,6 @@
 
 /* Serein 默认主题：teal，覆盖 web-base 的黑白灰默认配色 */
 :root {
-  --c-bg: #1d1d1d;
-  --c-surface: #202028;
-  --c-surface-alt: #2a2a2a;
-  --c-surface-raised: #1c1c22;
-  --c-input: #151518;
-  --c-active: #30303b;
-  --c-text: rgba(255, 255, 255, 0.88);
-  --c-sub: rgba(255, 255, 255, 0.52);
-  --c-bord: rgba(255, 255, 255, 0.12);
-  --c-bord-light: rgba(255, 255, 255, 0.06);
-  --c-bord-mid: rgba(255, 255, 255, 0.08);
-  --c-bord-strong: rgba(255, 255, 255, 0.15);
-  --c-accent: var(--wb-primary);
-  --c-ok: var(--wb-success);
-  --c-warn: var(--wb-warning);
-  --c-err: var(--wb-danger);
-  --c-overlay: rgba(0, 0, 0, 0.6);
-  --c-scrim: rgba(0, 0, 0, 0.45);
-  --c-scrim-soft: rgba(0, 0, 0, 0.3);
-  --c-toast-warn-bg: #451a03;
-  --c-toast-ok-bg: #243624;
-  --c-toast-err-bg: #3a1a1a;
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-right: env(safe-area-inset-right, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --safe-left: env(safe-area-inset-left, 0px);
   --wb-bg: #1d1d1d;
   --wb-surface: #202028;
   --wb-surface-alt: #2a2a2a;
@@ -78,28 +52,6 @@
 
 /* Light mode */
 html.light {
-  --c-bg: #f5f5f5;
-  --c-surface: #ffffff;
-  --c-surface-alt: #f0f0f2;
-  --c-surface-raised: #eaeaee;
-  --c-input: #e5e5ea;
-  --c-active: #e0e0e5;
-  --c-text: rgba(0, 0, 0, 0.85);
-  --c-sub: rgba(0, 0, 0, 0.5);
-  --c-bord: rgba(0, 0, 0, 0.1);
-  --c-bord-light: rgba(0, 0, 0, 0.05);
-  --c-bord-mid: rgba(0, 0, 0, 0.07);
-  --c-bord-strong: rgba(0, 0, 0, 0.13);
-  --c-accent: var(--wb-primary);
-  --c-ok: var(--wb-success);
-  --c-warn: var(--wb-warning);
-  --c-err: var(--wb-danger);
-  --c-overlay: rgba(0, 0, 0, 0.4);
-  --c-scrim: rgba(0, 0, 0, 0.18);
-  --c-scrim-soft: rgba(0, 0, 0, 0.12);
-  --c-toast-warn-bg: #fef3c7;
-  --c-toast-ok-bg: #e6f5e6;
-  --c-toast-err-bg: #fee2e2;
   --wb-bg: #f5f5f5;
   --wb-surface: #ffffff;
   --wb-surface-alt: #f0f0f2;
@@ -141,28 +93,25 @@ html.light {
 }
 
 @theme {
-  --color-bg: var(--c-bg);
-  --color-surface: var(--c-surface);
-  --color-surface-alt: var(--c-surface-alt);
-  --color-surface-raised: var(--c-surface-raised);
-  --color-input: var(--c-input);
-  --color-active: var(--c-active);
-  --color-text: var(--c-text);
-  --color-sub: var(--c-sub);
-  --color-bord: var(--c-bord);
-  --color-bord-light: var(--c-bord-light);
-  --color-bord-mid: var(--c-bord-mid);
-  --color-bord-strong: var(--c-bord-strong);
-  --color-accent: var(--c-accent);
-  --color-ok: var(--c-ok);
-  --color-warn: var(--c-warn);
-  --color-err: var(--c-err);
-  --color-overlay: var(--c-overlay);
-  --color-scrim: var(--c-scrim);
-  --color-scrim-soft: var(--c-scrim-soft);
-  --color-toast-warn-bg: var(--c-toast-warn-bg);
-  --color-toast-ok-bg: var(--c-toast-ok-bg);
-  --color-toast-err-bg: var(--c-toast-err-bg);
+  --color-bg: var(--wb-bg);
+  --color-surface: var(--wb-surface);
+  --color-surface-alt: var(--wb-surface-alt);
+  --color-surface-raised: var(--wb-surface-raised);
+  --color-input: var(--wb-input);
+  --color-active: var(--wb-active);
+  --color-text: var(--wb-text);
+  --color-sub: var(--wb-sub);
+  --color-bord: var(--wb-bord);
+  --color-bord-light: var(--wb-bord-light);
+  --color-bord-mid: var(--wb-bord-mid);
+  --color-bord-strong: var(--wb-bord-strong);
+  --color-primary: var(--wb-primary);
+  --color-success: var(--wb-success);
+  --color-warning: var(--wb-warning);
+  --color-danger: var(--wb-danger);
+  --color-overlay: var(--wb-overlay-bg);
+  --color-scrim: var(--wb-scrim);
+  --color-scrim-soft: var(--wb-scrim-soft);
 
   /* 圆角：card 卡片/弹窗/多选行 | control 按钮/输入/列表行 | chip 小徽章 | pill 药丸 */
   --radius-card: 0.75rem;
@@ -291,14 +240,8 @@ textarea,
   cursor: text;
 }
 
-.text-err {
-  color: var(--c-err);
-}
-.text-ok {
-  color: var(--c-ok);
-}
 .icon-bg {
-  background: var(--c-bord-mid);
+  background: var(--wb-bord-mid);
   border-radius: 4px;
   padding: 4px;
   display: inline-flex;
@@ -312,7 +255,7 @@ textarea,
   padding: 2px;
 }
 .icon-bg-pink {
-  background: var(--c-accent);
+  background: var(--wb-primary);
   border-radius: 4px;
   padding: 4px;
   display: inline-flex;
@@ -323,7 +266,7 @@ textarea,
   display: block;
 }
 .icon-bg-green {
-  background: var(--c-ok);
+  background: var(--wb-success);
   border-radius: 4px;
   padding: 4px;
   display: inline-flex;
@@ -415,37 +358,6 @@ main > div:not(.hidden) {
   text-overflow: clip;
   white-space: normal;
   overflow-wrap: anywhere;
-}
-
-/* 弹窗关闭按钮 */
-.modal-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  flex-shrink: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-}
-.modal-close:hover {
-  background: var(--c-active);
-}
-.modal-close img {
-  display: block;
-  width: 20px;
-  height: 20px;
-  opacity: 0.6;
-  transition: opacity 0.15s ease;
-}
-.modal-close:hover img {
-  opacity: 1;
-}
-html.light .modal-close img {
-  filter: invert(1);
 }
 
 /* 检查进度活跃任务：窄屏单列，宽屏双列；按可用视口高度决定是否滚动 */
@@ -544,22 +456,4 @@ html.light #index-check-actions .check-more-chevron {
 }
 html.light .lock-mark img {
   filter: invert(1);
-}
-
-/* 第三方许可弹窗折叠项 */
-.license-item > summary::-webkit-details-marker {
-  display: none;
-}
-.license-chevron {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: rotate(45deg);
-  transition: transform 0.15s ease;
-  opacity: 0.7;
-}
-.license-item[open] .license-chevron {
-  transform: rotate(225deg);
 }

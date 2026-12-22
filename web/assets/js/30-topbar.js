@@ -125,7 +125,7 @@ async function checkRuleErrors(dev) {
       .map(function (i) {
         return (
           '<span class="text-' +
-          (i.level === "error" ? "err" : "warn") +
+          (i.level === "error" ? "danger" : "warning") +
           '">' +
           escapeHtml(i.level) +
           "</span>: " +
