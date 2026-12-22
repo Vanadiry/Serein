@@ -381,6 +381,10 @@
                                 {window.platformLabel(p)}
                             </button>
                         {/each}
+                        <span
+                            class="w-px h-4 bg-bord-strong mx-0.5 shrink-0"
+                            aria-hidden="true"
+                        ></span>
                         <button
                             onclick={toggleTrackedFilter}
                             id="btn-tracked-filter"
