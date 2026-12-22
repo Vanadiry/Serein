@@ -165,23 +165,23 @@
                                 encodeURIComponent(it.tracker_id) +
                                 "&app=" +
                                 encodeURIComponent(it.app_id)}
-                            class="flex items-center gap-3 bg-surface border border-bord-mid rounded-control py-2 px-3 cursor-pointer hover:border-primary transition-colors no-underline"
+                            class="wb-card wb-card-row wb-card-bordered wb-hover-border cursor-pointer no-underline"
                         >
-                            <div class="flex-1 min-w-0">
-                                <div class="text-sm font-semibold truncate">
-                                    {@html highlight(it.name || it.app_id)}
+                            <div class="wb-card-row-content">
+                                <div class="wb-card-main">
+                                    <div class="wb-card-title">
+                                        {@html highlight(it.name || it.app_id)}
+                                    </div>
+                                    <div class="wb-card-subtitle">
+                                        {versionText(it.current_version)}
+                                    </div>
                                 </div>
-                                <div class="text-xs text-sub truncate mt-0.5">
-                                    {versionText(it.current_version)}
-                                </div>
+                                {#if it.tracker_name}
+                                    <span class="wb-card-trailing">
+                                        {it.tracker_name}
+                                    </span>
+                                {/if}
                             </div>
-                            {#if it.tracker_name}
-                                <div
-                                    class="text-xs text-sub shrink-0 max-w-[30%] truncate"
-                                >
-                                    {it.tracker_name}
-                                </div>
-                            {/if}
                         </a>
                     {/each}
                 </div>
@@ -203,26 +203,26 @@
                                 encodeURIComponent(it.source_id) +
                                 "&rule=" +
                                 encodeURIComponent(it.app_id)}
-                            class="flex items-center gap-3 bg-surface border border-bord-mid rounded-control py-2 px-3 cursor-pointer hover:border-primary transition-colors no-underline"
+                            class="wb-card wb-card-row wb-card-bordered wb-hover-border cursor-pointer no-underline"
                         >
-                            <div class="flex-1 min-w-0">
-                                <div class="text-sm font-semibold truncate">
-                                    {@html highlight(it.name || it.app_id)}
+                            <div class="wb-card-row-content">
+                                <div class="wb-card-main">
+                                    <div class="wb-card-title">
+                                        {@html highlight(it.name || it.app_id)}
+                                    </div>
+                                    <div class="wb-card-subtitle">
+                                        {@html highlight(
+                                            it.description ||
+                                                window.t("search.noDescription")
+                                        )}
+                                    </div>
                                 </div>
-                                <div class="text-xs text-sub truncate mt-0.5">
-                                    {@html highlight(
-                                        it.description ||
-                                            window.t("search.noDescription")
-                                    )}
-                                </div>
+                                {#if it.source_name}
+                                    <span class="wb-card-trailing">
+                                        {it.source_name}
+                                    </span>
+                                {/if}
                             </div>
-                            {#if it.source_name}
-                                <div
-                                    class="text-xs text-sub shrink-0 max-w-[30%] truncate"
-                                >
-                                    {it.source_name}
-                                </div>
-                            {/if}
                         </a>
                     {/each}
                 </div>
