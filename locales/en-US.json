@@ -288,7 +288,7 @@
     "sendAnyway": "Send to downloader anyway",
     "externalUrl": "External URL",
     "open": "Open",
-    "externalOpenHint": "This link does not look like a common file and may be a web page rather than an installer.<br />Open it in an external browser?",
+    "externalOpenHint": "This link does not look like a common file and may be a web page rather than an installer. Open it in an external browser?",
     "browserOpenHint": "This link will be opened in the browser.",
     "author": "Author: {author}"
   },

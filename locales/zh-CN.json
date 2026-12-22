@@ -288,7 +288,7 @@
     "sendAnyway": "仍然发送到下载器",
     "externalUrl": "外部地址",
     "open": "打开",
-    "externalOpenHint": "此链接看起来不是一个常见的文件，或许是一个网页而非安装包。<br />是否要在外部浏览器打开？",
+    "externalOpenHint": "此链接看起来不是一个常见的文件，或许是一个网页而非安装包。是否要在外部浏览器打开？",
     "browserOpenHint": "将会在浏览器中打开此链接。",
     "author": "作者：{author}"
   },

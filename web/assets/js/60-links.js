@@ -110,14 +110,10 @@ function linkWithTooltip(href, innerHTML, os, opts) {
   opts = opts || {};
   if (opts.command) {
     var command = String(href);
-    var space = command.search(/\s/);
-    var first = space < 0 ? command : command.slice(0, space);
-    var rest = space < 0 ? "" : command.slice(space);
-    var commandTip =
-      '<span class="text-ok font-semibold">' +
-      escapeHtml(first) +
-      "</span>" +
-      escapeHtml(rest);
+    var commandTip = window.highlightLink(command, {
+      kind: "command",
+      tone: "success"
+    });
     return (
       "<span" +
       ' data-dl="' +
@@ -130,7 +126,7 @@ function linkWithTooltip(href, innerHTML, os, opts) {
       "</span>"
     );
   }
-  var tipHTML = highlightLinkText(href, false);
+  var tipHTML = window.highlightLink(href);
   var hrefAttr = escapeAttr(href);
   var dl = opts.proxy || href;
   var attrs =
@@ -346,52 +342,6 @@ function setupLinkRowHover(row) {
   });
 }
 
-function highlightLinkText(text, isCommand, hostOnly) {
-  var s = String(text || "");
-  if (isCommand) {
-    var space = s.search(/\s/);
-    if (space < 0) {
-      return '<span class="text-ok font-semibold">' + escapeHtml(s) + "</span>";
-    }
-    return (
-      '<span class="text-ok font-semibold">' +
-      escapeHtml(s.slice(0, space)) +
-      "</span>" +
-      escapeHtml(s.slice(space))
-    );
-  }
-  var ranges = [];
-  try {
-    var u = new URL(s);
-    var schemeEnd = s.indexOf("://");
-    var hostStart = schemeEnd >= 0 ? schemeEnd + 3 : 0;
-    var hostEnd = hostStart;
-    while (hostEnd < s.length && "/?#".indexOf(s[hostEnd]) < 0) hostEnd++;
-    var host = s.slice(hostStart, hostEnd);
-    if (host) ranges.push([hostStart, hostEnd]);
-    var pathEnd = s.length;
-    var q = s.search(/[?#]/);
-    if (q >= 0) pathEnd = q;
-    var slash = s.lastIndexOf("/", pathEnd - 1);
-    if (!hostOnly && slash >= hostEnd && slash + 1 < pathEnd) {
-      ranges.push([slash + 1, pathEnd]);
-    }
-  } catch (e) {}
-  if (!ranges.length) return escapeHtml(s);
-  var out = "";
-  var pos = 0;
-  ranges.forEach(function (r) {
-    if (r[0] > pos) out += escapeHtml(s.slice(pos, r[0]));
-    out +=
-      '<span class="text-ok font-semibold">' +
-      escapeHtml(s.slice(r[0], r[1])) +
-      "</span>";
-    pos = r[1];
-  });
-  out += escapeHtml(s.slice(pos));
-  return out;
-}
-
 function linkRow(it, autofocus) {
   var url = it.command ? String(it.url) : absoluteUrl(it.url);
   var urlAttr = escapeAttr(url);
@@ -426,7 +376,12 @@ function linkRow(it, autofocus) {
     '<span class="link-row-url select-text text-[13px] text-text" title="' +
     urlAttr +
     '">' +
-    highlightLinkText(url, it.command, it.hostOnly) +
+    window.highlightLink(
+      url,
+      it.command
+        ? { kind: "command", tone: "success" }
+        : { hostOnly: !!it.hostOnly }
+    ) +
     "</span>" +
     '<span class="flex items-center gap-0.5 shrink-0">' +
     copyBtn +
@@ -436,57 +391,12 @@ function linkRow(it, autofocus) {
   );
 }
 
-// 复制文本；失败时返回 rejected promise，由调用方提示，避免假装成功
-function copyToClipboard(text) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    return navigator.clipboard.writeText(text);
-  }
-  // 非安全上下文（例如通过局域网 IP 访问）没有 Clipboard API，退回 execCommand
-  return new Promise(function (resolve, reject) {
-    var ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    var ok = false;
-    try {
-      ok = document.execCommand("copy");
-    } catch (e) {
-      ok = false;
-    }
-    ta.remove();
-    if (ok) resolve();
-    else reject(new Error(t("common.copyFailed")));
-  });
-}
-
-// 复制按钮的通用反馈：成功「已复制」，失败「复制失败」，1.5 秒后还原
-function copyButton(btn, text) {
-  var original = btn.textContent;
-  var apply = function (label) {
-    btn.textContent = label;
-    setTimeout(function () {
-      btn.textContent = original;
-    }, 1500);
-  };
-  copyToClipboard(text === undefined ? btn.dataset.url : text).then(
-    function () {
-      apply(t("common.copied"));
-    },
-    function () {
-      apply(t("common.copyFailed"));
-    }
-  );
-}
-
 function copyLink(btn) {
-  copyButton(btn);
+  window.copyButton(btn);
 }
 
 function copyCommandText(text) {
-  copyToClipboard(text).then(
+  window.copyToClipboard(text).then(
     function () {
       _makeToast(
         t("links.commandCopied"),
@@ -508,201 +418,49 @@ function copyCommandText(text) {
   );
 }
 
-// 第三方许可弹窗
-var _licensesPromise = null;
-function loadLicenses() {
-  if (!_licensesPromise) {
-    _licensesPromise = fetch("/assets/licenses.json").then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    });
-  }
-  return _licensesPromise;
-}
-
-async function openLicensesModal() {
-  var data;
-  try {
-    data = await loadLicenses();
-  } catch (e) {
-    _licensesPromise = null;
-    _makeToast(
-      t("common.error"),
-      t("links.licenseLoadFailed"),
-      "bg-err",
-      "bg-err/80",
-      0
-    );
-    return;
-  }
-  var items = Array.isArray(data && data.licenses) ? data.licenses : [];
-  var body = items.length
-    ? items
-        .map(function (it) {
-          var textKeys = Array.isArray(it.licenseText)
-            ? it.licenseText
-            : it.licenseText
-              ? [it.licenseText]
-              : [];
-          var textBlocks = "";
-          textKeys.forEach(function (key) {
-            var licenseText = data.texts && data.texts[key];
-            if (!licenseText) return;
-            textBlocks +=
-              '<div class="rounded-control border border-bord-mid bg-bg p-3 text-xs text-sub leading-relaxed whitespace-pre-wrap select-text max-h-48 overflow-y-auto">' +
-              escapeHtml(licenseText) +
-              "</div>";
-          });
-          var hasText = !!textBlocks;
-          var source = it.source || it.url || "";
-          var content =
-            '<div class="flex-1 min-w-0">' +
-            '<div class="flex items-center gap-1.5 min-w-0">' +
-            (source
-              ? '<button type="button" data-url="' +
-                escapeAttr(source) +
-                '" onclick="' +
-                (hasText
-                  ? "event.preventDefault();event.stopPropagation();"
-                  : "") +
-                'externalUrlModal(this.dataset.url)" class="truncate text-sm text-text hover:text-accent hover:underline cursor-pointer border-0 bg-transparent p-0">' +
-                escapeHtml(it.name || "") +
-                "</button>"
-              : '<span class="truncate text-sm text-text">' +
-                escapeHtml(it.name || "") +
-                "</span>") +
-            (it.author
-              ? '<span class="shrink-0 text-xs text-sub">' +
-                escapeHtml(t("links.author", { author: it.author })) +
-                "</span>"
-              : "") +
-            "</div>" +
-            (it.subline
-              ? '<div class="mt-1 text-xs text-sub leading-relaxed break-words">' +
-                escapeHtml(it.subline) +
-                "</div>"
-              : "") +
-            "</div>" +
-            '<span class="shrink-0 text-xs text-sub">' +
-            escapeHtml(it.license || "") +
-            "</span>" +
-            (hasText
-              ? '<span class="license-chevron shrink-0 text-sub"></span>'
-              : "");
-          if (!hasText) {
-            return (
-              '<div class="license-item border-b border-bord-light last:border-0">' +
-              '<div class="flex items-center gap-3 px-2 py-2.5">' +
-              content +
-              "</div>" +
-              "</div>"
-            );
-          }
-          return (
-            '<details class="license-item border-b border-bord-light last:border-0">' +
-            '<summary class="flex items-center gap-3 px-2 py-2.5 rounded-control cursor-pointer list-none hover:bg-active transition-colors">' +
-            content +
-            "</summary>" +
-            '<div class="px-2 pb-3 flex flex-col gap-2">' +
-            textBlocks +
-            "</div>" +
-            "</details>"
-          );
-        })
-        .join("")
-    : '<div class="text-xs text-sub px-2 py-2">' +
-      escapeHtml(t("links.noLicenses")) +
-      "</div>";
-
-  showModal(
-    '<div class="flex flex-col flex-1 min-h-0">' +
-      '<div class="flex items-center justify-between gap-4 pl-2 pb-2.5 mb-2.5 border-b border-bord-light shrink-0">' +
-      '<div class="min-w-0">' +
-      '<div class="text-base font-bold">' +
-      escapeHtml(t("settings.thirdPartyLicenses")) +
-      "</div>" +
-      '<div class="text-xs text-sub truncate mt-0.5">' +
-      escapeHtml(t("links.licensesSubtitle")) +
-      "</div>" +
-      "</div>" +
-      '<button type="button" data-modal-close aria-label="' +
-      escapeAttr(t("common.close")) +
-      '" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
-      "</div>" +
-      '<div class="flex-1 min-h-0 overflow-y-auto">' +
-      body +
-      "</div>" +
-      "</div>",
-    true,
-    { fill: true }
-  );
-}
-window.openLicensesModal = openLicensesModal;
-
-// 外部地址弹窗（桌面壳内无法拉起浏览器时展示）
-function externalUrlModal(url, opts) {
-  opts = opts || {};
-  var urlAttr = escapeAttr(url);
-  var extra = opts.showDownloader
-    ? '<button type="button" data-url="' +
-      urlAttr +
-      '" onclick="downloadFile(this.dataset.url)" data-modal-close class="w-full mt-2 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">' +
-      escapeHtml(t("links.sendAnyway")) +
-      "</button>"
-    : "";
-
-  showModal(
-    '<div class="flex flex-col">' +
-      '<div class="flex items-center justify-between gap-4 pl-2 pb-2.5 mb-2.5 border-b border-bord-light shrink-0">' +
-      '<div class="min-w-0">' +
-      '<div class="text-base font-bold">' +
-      escapeHtml(t("links.externalUrl")) +
-      "</div>" +
-      (opts.text
-        ? '<div class="text-xs text-sub mt-0.5 leading-relaxed">' +
-          opts.text +
-          "</div>"
-        : "") +
-      "</div>" +
-      '<button type="button" data-modal-close aria-label="' +
-      escapeAttr(t("common.close")) +
-      '" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
-      "</div>" +
-      '<div class="link-row is-expanded flex items-center gap-2 min-w-0 rounded-control px-2 py-1.5 hover:bg-active transition-colors">' +
-      '<span class="link-row-url select-text text-[13px] text-text" title="' +
-      urlAttr +
-      '">' +
-      highlightLinkText(url, false, true) +
-      "</span>" +
-      "</div>" +
-      '<div class="flex gap-2 mt-3">' +
-      '<button type="button" data-url="' +
-      urlAttr +
-      '" data-autofocus onclick="copyButton(this)" class="flex-1 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">' +
-      escapeHtml(t("common.copy")) +
-      "</button>" +
-      '<button type="button" data-url="' +
-      urlAttr +
-      '" onclick="openUrl(this.dataset.url)" data-modal-close class="flex-1 px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90">' +
-      escapeHtml(t("links.open")) +
-      "</button>" +
-      "</div>" +
-      extra +
-      "</div>"
-  );
-}
-
-// 非白名单下载链接弹窗
+// 非白名单下载链接弹窗：用 web-base modal 组合块拼装，保留“仍然发送到下载器”
 function openDownloadPage(url) {
-  externalUrlModal(url, {
-    text: t("links.externalOpenHint"),
-    showDownloader: isLocalAccess() && hasDownloader()
+  var urlAttr = escapeAttr(url);
+  var showDownloader = isLocalAccess() && hasDownloader();
+  var footer =
+    '<button type="button" data-url="' +
+    urlAttr +
+    '" data-autofocus data-external-copy class="wb-btn flex-1">' +
+    escapeHtml(t("common.copy")) +
+    "</button>" +
+    '<button type="button" data-external-open class="wb-btn wb-btn-primary flex-1">' +
+    escapeHtml(t("links.open")) +
+    "</button>" +
+    (showDownloader
+      ? '<button type="button" data-external-download class="wb-btn w-full">' +
+        escapeHtml(t("links.sendAnyway")) +
+        "</button>"
+      : "");
+  var modal = window.createModal({
+    title: t("links.externalUrl"),
+    subtitle: t("links.externalOpenHint"),
+    body: window.modalLinkRow(url),
+    footer: footer,
+    headerDivider: true
   });
-}
-
-function openExternalUrl(url) {
-  externalUrlModal(url, {
-    text: t("links.browserOpenHint"),
-    showDownloader: false
-  });
+  var copyBtn = modal.querySelector("[data-external-copy]");
+  if (copyBtn) {
+    copyBtn.onclick = function () {
+      window.copyButton(copyBtn, url);
+    };
+  }
+  var openBtn = modal.querySelector("[data-external-open]");
+  if (openBtn) {
+    openBtn.onclick = function () {
+      openUrl(url);
+      window.closeModal(modal);
+    };
+  }
+  var downloadBtn = modal.querySelector("[data-external-download]");
+  if (downloadBtn) {
+    downloadBtn.onclick = function () {
+      downloadFile(url);
+      window.closeModal(modal);
+    };
+  }
 }
