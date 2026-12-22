@@ -165,29 +165,22 @@ body {
     sans-serif;
 }
 
-/* 页面滚动限制在顶栏下方，顶栏不占滚动条宽度 */
-body.app-shell {
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
 /* 横屏刘海和底部横条的安全区 */
 body {
   padding-left: var(--safe-left);
   padding-right: var(--safe-right);
   padding-bottom: var(--safe-bottom);
 }
-#topbar {
-  flex-shrink: 0;
+/* 仅允许选中的文本显示文本光标 */
+#prog-status {
+  user-select: text;
 }
-#page-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
+input:not([type="checkbox"]),
+textarea,
+.select-text,
+.select-text *,
+#prog-status {
+  cursor: text;
 }
 
 /* 统一交互过渡（Tailwind 的 transition-* 工具类会覆盖此处） */
@@ -199,45 +192,6 @@ select {
     color 0.15s ease,
     background-color 0.15s ease,
     border-color 0.15s ease;
-}
-
-/* 隐藏滚动条但保留滚动（侧栏列表） */
-.scrollbar-hidden {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.scrollbar-hidden::-webkit-scrollbar {
-  display: none;
-}
-.card-h {
-  min-height: 160px;
-}
-img {
-  -webkit-user-drag: none;
-  user-select: none;
-}
-
-/* 全局禁止选中，白名单放开 */
-* {
-  user-select: none;
-}
-/* 仅允许选中的文本显示文本光标 */
-body {
-  cursor: default;
-}
-input,
-textarea,
-.select-text,
-.select-text *,
-#prog-status {
-  user-select: text;
-}
-input:not([type="checkbox"]),
-textarea,
-.select-text,
-.select-text *,
-#prog-status {
-  cursor: text;
 }
 
 .icon-bg {
