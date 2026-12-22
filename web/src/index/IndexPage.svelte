@@ -731,15 +731,22 @@
     }
 
     function showNewTrackerModal() {
-        var modal = window.showModal(`
-      <div>
-        <div class="text-base font-bold mb-4">${window.t("index.newTracker")}</div>
-        <input id="new-tracker-name" class="wb-input w-full mb-3" placeholder="${window.t("index.trackerNamePlaceholder")}">
-        <div class="flex gap-2">
-          <button type="button" data-modal-close class="flex-1 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">${window.t("common.cancel")}</button>
-          <button id="btn-create-tracker" class="flex-1 px-4 py-1.5 rounded-control bg-primary text-white text-sm font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default">${window.t("common.create")}</button>
-        </div>
-      </div>`);
+        var modal = window.createModal({
+            title: window.t("index.newTracker"),
+            body:
+                '<input id="new-tracker-name" class="wb-input w-full" data-autofocus placeholder="' +
+                window.escapeAttr(window.t("index.trackerNamePlaceholder")) +
+                '">',
+            footer:
+                '<button type="button" data-modal-close class="wb-btn flex-1">' +
+                window.escapeHtml(window.t("common.cancel")) +
+                "</button>" +
+                '<button id="btn-create-tracker" type="button" class="wb-btn wb-btn-primary flex-1">' +
+                window.escapeHtml(window.t("common.create")) +
+                "</button>",
+            headerDivider: true,
+            footerDivider: true
+        });
         var createBtn = modal.querySelector("#btn-create-tracker");
         createBtn.onclick = async function () {
             if (createBtn.disabled) return;
@@ -833,25 +840,15 @@
                 window.escapeHtml(window.t("index.noEditablePlatforms")) +
                 "</div>";
         }
-        var modal = window.showModal(
-            '<div class="flex flex-col max-h-[72vh]">' +
-                '<div class="flex items-center justify-between gap-4 pl-2 pb-2 mb-2 border-b border-bord-light shrink-0">' +
-                '<div class="min-w-0">' +
-                '<div class="text-base font-bold">' +
-                window.escapeHtml(window.t("index.edit")) +
-                "</div>" +
-                '<div class="text-xs text-sub truncate mt-0.5">' +
-                window.escapeHtml(subtitle) +
-                "</div>" +
-                "</div>" +
-                '<button type="button" data-modal-close aria-label="' +
-                window.escapeAttr(window.t("common.close")) +
-                '" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
-                "</div>" +
-                '<div id="edit-platforms" class="flex flex-col gap-1 overflow-y-auto min-h-0">' +
+        var modal = window.createModal({
+            title: window.t("index.edit"),
+            subtitle: subtitle,
+            body:
+                '<div id="edit-platforms" class="flex flex-col gap-1">' +
                 rows +
-                "</div>" +
-                '<div class="mt-1 pt-3 border-t border-bord-light shrink-0 flex flex-col gap-3">' +
+                "</div>",
+            footer:
+                '<div class="flex flex-col gap-3 w-full">' +
                 '<label class="flex items-start gap-2 px-2 py-1.5 rounded-control cursor-pointer hover:bg-active transition-colors">' +
                 '<span class="icon-bg inline-flex shrink-0">' +
                 '<img src="/assets/svg/lock.svg" class="w-4 h-4 inline-block" alt="" draggable="false">' +
@@ -875,12 +872,13 @@
                 "</span>" +
                 "</span>" +
                 "</label>" +
-                '<button id="btn-save-version" class="w-full px-4 py-1.5 rounded-control bg-primary text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90 disabled:opacity-50 disabled:cursor-default">' +
+                '<button id="btn-save-version" type="button" class="wb-btn wb-btn-primary" style="--wb-btn-width:100%">' +
                 window.escapeHtml(window.t("common.save")) +
                 "</button>" +
-                "</div>" +
-                "</div>"
-        );
+                "</div>",
+            headerDivider: true,
+            footerDivider: true
+        });
         var lockedInput = modal.querySelector("#edit-locked");
         var lockedState = modal.querySelector("#edit-lock-state");
         if (lockedInput) {
