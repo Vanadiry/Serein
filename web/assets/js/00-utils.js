@@ -27,37 +27,10 @@ function setDownloadExts(exts) {
   DOWNLOAD_EXTS = new RegExp("\\.(" + escaped.join("|") + ")$", "i");
 }
 
-// HTML 文本转义：把动态文本安全地拼进 innerHTML
-function escapeHtml(s) {
-  if (s == null) return "";
-  return String(s)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-// 属性值转义：只转义 & 与 "，保留 < > 以便 data-tip 这类承载 HTML 的属性
-function escapeAttr(s) {
-  if (s == null) return "";
-  return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-}
-window.escapeHtml = escapeHtml;
-window.escapeAttr = escapeAttr;
-
-// 通用 switch 开关：返回隐藏 checkbox 与轨道，配合 .switch / .switch-input 样式使用
-function switchHtml(id, checked) {
-  return (
-    '<input id="' +
-    escapeAttr(id) +
-    '" type="checkbox" class="switch-input sr-only"' +
-    (checked ? " checked" : "") +
-    '><span class="switch' +
-    (checked ? " is-on" : "") +
-    '" aria-hidden="true"></span>'
-  );
-}
-window.switchHtml = switchHtml;
+// HTML 转义、属性转义和 Switch 结构由 web-base 提供
+window.escapeHtml = window.wb.escapeHtml;
+window.escapeAttr = window.wb.escapeAttr;
+window.switchHtml = window.wb.switchHtml;
 
 // 文本转义后，将箭头包装为系统字体以统一字形
 function formatArrowHtml(s) {
@@ -81,34 +54,9 @@ function isLocalAccess() {
 function hasDownloader() {
   return SEREIN_DOWNLOADER_TYPE === "downloader";
 }
-// 补全相对路径为绝对 URL（proxy_url 是本地相对路径，端点只认绝对地址）
-// 协议相对地址（//host/x）原样返回：Serein 不解析它，交给用户的浏览器 /
-// 下载器处理。只有相对路径需要相对本地 origin 补全——本地是 http，不能套 https。
-function absoluteUrl(u) {
-  if (typeof u === "string" && u.trim().indexOf("//") === 0) {
-    return u.trim();
-  }
-  try {
-    return new URL(u, location.origin).href;
-  } catch (e) {
-    return u;
-  }
-}
-
-// 唯一允许打开的协议。new URL() 对 "javascript:..." 不抛错，会原样保留该协议，
-// 于是 window.open 就能执行规则文件里带来的脚本。桌面分支由服务端
-// parseHTTPURL 兜底（core/server/open.go），浏览器分支原本毫无校验——
-// 而规则里的 official_website、以及检查结果里的 url / proxy_url 都是远程可控数据。
-var ALLOWED_URL_SCHEMES = ["http:", "https:"];
-function isAllowedUrl(u) {
-  try {
-    return (
-      ALLOWED_URL_SCHEMES.indexOf(new URL(u, location.origin).protocol) >= 0
-    );
-  } catch (e) {
-    return false;
-  }
-}
+// URL 补全和协议校验由 web-base 提供
+window.absoluteUrl = window.wb.absoluteUrl;
+window.isAllowedUrl = window.wb.isAllowedUrl;
 // 打开链接：桌面壳经服务端拉起系统浏览器；浏览器里直接开新标签
 function openUrl(url) {
   if (!url) return;

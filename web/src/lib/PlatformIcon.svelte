@@ -29,7 +29,7 @@
 <span class="icon-bg icon-bg-tight inline-flex">
     {#if icon}
         <img
-            src={"/assets/svg/" + icon + ".svg"}
+            src={window.wb.iconSrc(icon, "svg/" + icon + ".svg")}
             class="{cls} inline-block"
             alt={label}
             draggable="false"

@@ -57,7 +57,8 @@ function iconYes(alt, cls) {
 // iconImgRaw alt 走属性上下文：alt 可能是未转义的规则数据（如 platformLabel
 // 对未知平台直接返回 os 本身），一个双引号就能 breakout 属性
 function iconImgRaw(file, alt, sz) {
-  return `<img src="/assets/svg/${file}.svg" class="${sz} inline-block" alt="${escapeAttr(
-    alt
-  )}" draggable="false">`;
+  return `<img src="${window.wb.iconSrc(
+    file,
+    "svg/" + file + ".svg"
+  )}" class="${sz} inline-block" alt="${escapeAttr(alt)}" draggable="false">`;
 }
