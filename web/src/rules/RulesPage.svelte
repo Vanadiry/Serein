@@ -100,9 +100,9 @@
     }
 
     function chipCls(active) {
-        return active
-            ? "px-2 py-0.5 rounded-chip text-xs border border-primary bg-primary text-white cursor-pointer transition-colors"
-            : "px-2 py-0.5 rounded-chip text-xs border border-bord bg-transparent text-sub hover:text-text cursor-pointer transition-colors";
+        return (
+            "wb-btn wb-btn-xs " + (active ? "wb-btn-primary" : "wb-btn-outline")
+        );
     }
 
     function orderedPlatforms(r) {
@@ -421,9 +421,10 @@
                             {@const platList = orderedPlatforms(r)}
                             <div
                                 data-appid={r.app_id}
-                                class="bg-surface-alt border border-bord-mid rounded-card p-3 flex flex-col hover:border-bord-strong transition-colors"
+                                class="wb-card wb-card-bordered wb-hover-border flex flex-col"
+                                style="--wb-card-padding:0.75rem"
                             >
-                                <div class="text-sm font-semibold truncate">
+                                <div class="wb-card-title">
                                     <span
                                         role="note"
                                         class="select-text{st && st.nameClass
@@ -449,7 +450,7 @@
                                     {/if}
                                 </div>
                                 <div
-                                    class="select-text text-xs text-sub mt-1 truncate"
+                                    class="wb-card-subtitle select-text mt-1"
                                     title={r.description || r.app_id}
                                 >
                                     {r.description || r.app_id}
@@ -486,15 +487,13 @@
                                                 r.app_id,
                                                 selectedPlatforms(r)
                                             )}
-                                        class="flex-1 text-center text-xs border rounded-md py-1 cursor-pointer hover:border-primary transition-colors {added[
-                                            r.app_id
-                                        ]
-                                            ? 'text-success border-success/50'
-                                            : 'text-sub border-bord hover:text-text'}"
+                                        class="wb-btn wb-btn-xs wb-btn-outline flex-1"
                                     >
-                                        {added[r.app_id]
-                                            ? "✓"
-                                            : window.t("rules.track")}
+                                        {#if added[r.app_id]}
+                                            <span class="text-success">✓</span>
+                                        {:else}
+                                            {window.t("rules.track")}
+                                        {/if}
                                     </button>
                                     <button
                                         onclick={() =>
@@ -502,16 +501,18 @@
                                                 r.app_id,
                                                 selectedPlatforms(r)
                                             )}
-                                        class="flex-1 text-center text-xs border rounded-md py-1 cursor-pointer hover:border-primary transition-colors {copyFeedback[
-                                            r.app_id
-                                        ]
-                                            ? copyFeedback[r.app_id].cls +
-                                              ' border-bord'
-                                            : 'text-sub border-bord hover:text-text'}"
+                                        class="wb-btn wb-btn-xs wb-btn-outline flex-1"
                                     >
-                                        {copyFeedback[r.app_id]
-                                            ? copyFeedback[r.app_id].text
-                                            : window.t("common.copy")}
+                                        {#if copyFeedback[r.app_id]}
+                                            <span
+                                                class={copyFeedback[r.app_id]
+                                                    .cls}
+                                            >
+                                                {copyFeedback[r.app_id].text}
+                                            </span>
+                                        {:else}
+                                            {window.t("common.copy")}
+                                        {/if}
                                     </button>
                                 </div>
                             </div>
