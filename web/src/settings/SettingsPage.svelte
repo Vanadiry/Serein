@@ -19,6 +19,16 @@
                 ]
             },
             {
+                key: "theme_color",
+                label: window.t("settings.themeColor"),
+                section: window.t("settings.appearance"),
+                choices: [
+                    { k: "teal", l: window.t("settings.themeColorTeal") },
+                    { k: "pink", l: window.t("settings.themeColorPink") },
+                    { k: "miku", l: window.t("settings.themeColorMiku") }
+                ]
+            },
+            {
                 key: "language",
                 label: window.t("settings.language"),
                 section: window.t("settings.appearance"),
@@ -77,6 +87,7 @@
 
     let prefs = $state({
         theme: "auto",
+        theme_color: "teal",
         highlight_updates: "true",
         language: "auto"
     });
@@ -97,6 +108,7 @@
     function onPrefChange(key, value) {
         prefs[key] = value;
         if (key === "theme") window.setThemePreference(value);
+        if (key === "theme_color") window.setThemeColorPreference(value);
     }
 
     async function loadSettings() {
@@ -110,10 +122,13 @@
         if (!data) return;
         prefs = data.prefs || {
             theme: "auto",
+            theme_color: "teal",
             highlight_updates: "true",
             language: "auto"
         };
+        if (!prefs.theme_color) prefs.theme_color = "teal";
         if (prefs.theme) window.setThemePreference(prefs.theme);
+        window.setThemeColorPreference(prefs.theme_color);
         if (Array.isArray(data.languages) && data.languages.length) {
             languages = data.languages;
         }
