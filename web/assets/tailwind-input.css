@@ -180,6 +180,12 @@ body {
     "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", monospace;
 }
 
+/* web-base 部分组件硬编码了 ui-monospace，统一继承 Serein 的等宽字体栈 */
+.wb-card-trailing,
+.wb-kv-value {
+  font-family: inherit;
+}
+
 /* 系统 UI 字体栈：箭头、符号等需要稳定系统字形的场景 */
 .font-ui {
   font-family:
