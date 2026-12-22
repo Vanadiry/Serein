@@ -196,15 +196,43 @@
 
     function tooltipHtml(r) {
         var st = window.statusInfo(r.status);
-        return window.tooltipBody(
-            window.escapeHtml(r.app_id || "") +
-                (st
-                    ? "<br>" +
-                      window.t("software.statusPrefix", {
-                          status: window.escapeHtml(st.message)
+        var parts = [];
+        parts.push(
+            window.wb.tooltipHeader({
+                title: r.name || r.app_id,
+                subtitle: r.description
+                    ? window.t("software.descriptionPrefix", {
+                          description: window.escapeHtml(r.description)
                       })
-                    : "")
+                    : ""
+            }) +
+                window.wb.tooltipBody(
+                    window.t("software.appIdPrefix", {
+                        id: window.escapeHtml(r.app_id || "")
+                    })
+                )
         );
+        if (st) {
+            var dot =
+                st.level === "error" || st.level === "removed"
+                    ? "bg-err"
+                    : "bg-warn";
+            parts.push(
+                window.wb.tooltipBody(
+                    '<div class="flex items-start gap-2">' +
+                        '<span class="inline-block w-2 h-2 rounded-pill shrink-0 mt-1.5 ' +
+                        dot +
+                        '"></span>' +
+                        "<span>" +
+                        window.t("software.statusPrefix", {
+                            status: window.escapeHtml(st.message)
+                        }) +
+                        "</span>" +
+                        "</div>"
+                )
+            );
+        }
+        return parts.join(window.wb.tooltipDivider());
     }
 
     onMount(function () {
@@ -381,10 +409,7 @@
                                         title={r.name || r.app_id}
                                         data-tip={tooltipHtml(r)}
                                         onmouseenter={(e) =>
-                                            window.showTooltip(
-                                                e,
-                                                tooltipHtml(r)
-                                            )}
+                                            window.showTooltip(e)}
                                         onmouseleave={() =>
                                             window.hideTooltip()}
                                     >
