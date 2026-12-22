@@ -34,7 +34,6 @@
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
-  --topbar-h: 49px;
   --wb-bg: #1d1d1d;
   --wb-surface: #202028;
   --wb-surface-alt: #2a2a2a;
@@ -209,6 +208,9 @@ body.app-shell {
 }
 #topbar {
   flex-shrink: 0;
+}
+#topbar .wb-topbar-inner {
+  overflow: visible;
 }
 #page-scroll {
   flex: 1;
@@ -412,11 +414,11 @@ main > div:not(.hidden) {
     100vw - 32px - var(--safe-left, 0px) - var(--safe-right, 0px)
   );
   max-height: calc(
-    100vh - var(--topbar-h, 49px) - var(--safe-top, 0px) -
+    100vh - var(--topbar-h, 46px) - var(--safe-top, 0px) -
       var(--safe-bottom, 0px)
   );
   max-height: calc(
-    100dvh - var(--topbar-h, 49px) - var(--safe-top, 0px) -
+    100dvh - var(--topbar-h, 46px) - var(--safe-top, 0px) -
       var(--safe-bottom, 0px)
   );
   overflow-y: auto;

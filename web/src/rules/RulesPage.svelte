@@ -255,10 +255,10 @@
 </script>
 
 <div
-    class="max-w-[1200px] mx-auto px-6 pt-6 flex gap-6 min-h-[calc(100vh-49px)]"
+    class="max-w-[1200px] mx-auto px-6 pt-6 flex gap-6 min-h-[calc(100vh-47px)]"
 >
     <aside class="w-[200px] shrink-0 pr-4 border-r border-bord-mid">
-        <div class="sticky top-6 flex flex-col max-h-[calc(100vh-73px)]">
+        <div class="sticky top-6 flex flex-col max-h-[calc(100vh-71px)]">
             <div
                 class="shrink-0 text-sm text-sub font-semibold pb-2 mb-2 border-b border-bord-mid"
             >
@@ -288,7 +288,7 @@
 
     <main class="flex-1 min-w-0 pb-6">
         {#if !currentSource}
-            <div class="flex min-h-[calc(100vh-97px)] items-center">
+            <div class="flex min-h-[calc(100vh-95px)] items-center">
                 <div
                     id="welcome-view"
                     class="text-sub text-sm max-w-[820px] w-full pl-2"

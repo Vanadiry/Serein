@@ -25,7 +25,7 @@
 </script>
 
 <aside class="w-[200px] shrink-0 pr-4 border-r border-bord-mid">
-    <div class="sticky top-6 flex flex-col max-h-[calc(100vh-73px)]">
+    <div class="sticky top-6 flex flex-col max-h-[calc(100vh-71px)]">
         <div
             class="shrink-0 flex items-center justify-between gap-2 pb-2 mb-2 border-b border-bord-mid"
         >

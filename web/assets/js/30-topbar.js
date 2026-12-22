@@ -6,9 +6,9 @@ function renderTopbar(current) {
   tb.style.cssText = "position:sticky;top:0;z-index:50";
 
   function navCls(href) {
-    if (href === "/" && path === "/") return "bg-active text-text";
-    if (href !== "/" && path.startsWith(href)) return "bg-active text-text";
-    return "text-sub hover:bg-active hover:text-text";
+    var active =
+      (href === "/" && path === "/") || (href !== "/" && path.startsWith(href));
+    return "wb-btn wb-btn-ghost" + (active ? " is-active" : "");
   }
 
   const isIndex = path === "/" || path === "/index.html" || path === "";
@@ -25,44 +25,36 @@ function renderTopbar(current) {
   document.title = pageName ? pageName + " | Serein" : "Serein";
 
   tb.innerHTML = `
-    <div class="bg-bg border-b border-bord-light">
-      <div class="max-w-[1200px] mx-auto px-5 flex items-center gap-3 h-12 relative">
-        <h1 class="text-lg font-bold cursor-pointer shrink-0" onclick="location.href='/'">Serein</h1>
-        <nav class="flex gap-1 ml-2 items-center">
-          <a href="/" class="no-underline px-3 py-1.5 rounded-control text-sm ${navCls("/")}">${t("nav.apps")}</a>
-          <a href="/rules" class="no-underline px-3 py-1.5 rounded-control text-sm ${navCls("/rules")}">${t("nav.rules")}</a>
-          <a href="/search" class="no-underline px-3 py-1.5 rounded-control text-sm ${navCls("/search")}">${t("nav.search")}</a>
-          <a href="/settings" class="no-underline px-3 py-1.5 rounded-control text-sm ${navCls("/settings")}">${t("nav.settings")}</a>
+    <div class="bg-surface-raised border-b border-bord">
+      <div class="wb-topbar-inner relative">
+        <div class="wb-topbar-group">
+          <h1 class="text-lg font-bold shrink-0"><a href="/" class="no-underline">Serein</a></h1>
+        </div>
+        <nav class="wb-topbar-group">
+          <a href="/" class="${navCls("/")}">${t("nav.apps")}</a>
+          <a href="/rules" class="${navCls("/rules")}">${t("nav.rules")}</a>
+          <a href="/search" class="${navCls("/search")}">${t("nav.search")}</a>
+          <a href="/settings" class="${navCls("/settings")}">${t("nav.settings")}</a>
         </nav>
-        <div class="flex-1"></div>
-        <nav class="flex gap-1 items-center">
+        <div class="wb-topbar-spacer"></div>
+        <nav class="wb-topbar-group">
           ${
             isIndex
               ? `
-          <div id="index-check-actions" class="flex items-center gap-1"></div>
+          <div id="index-check-actions" class="wb-topbar-group"></div>
           `
               : isRules
                 ? `
-          <button id="btn-rule-check-dev" style="display:none" class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent">${t("topbar.ruleCheckDev")}</button>
-          <button id="btn-rule-check" class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent">${t("topbar.ruleCheck")}</button>
-          <button id="btn-sync-profile" class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent">${t("topbar.syncProfile")}</button>
-          <button id="btn-sync" class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent">${t("topbar.syncRules")}</button>
+          <button id="btn-rule-check-dev" style="display:none" class="wb-btn wb-btn-ghost">${t("topbar.ruleCheckDev")}</button>
+          <button id="btn-rule-check" class="wb-btn wb-btn-ghost">${t("topbar.ruleCheck")}</button>
+          <button id="btn-sync-profile" class="wb-btn wb-btn-ghost">${t("topbar.syncProfile")}</button>
+          <button id="btn-sync" class="wb-btn wb-btn-ghost">${t("topbar.syncRules")}</button>
           `
                 : ""
           }
         </nav>
       </div>
     </div>`;
-  var syncTopbarHeight = function () {
-    document.documentElement.style.setProperty(
-      "--topbar-h",
-      tb.getBoundingClientRect().height + "px"
-    );
-  };
-  syncTopbarHeight();
-  if (typeof ResizeObserver !== "undefined") {
-    new ResizeObserver(syncTopbarHeight).observe(tb);
-  }
   if (isRules) {
     document.getElementById("btn-sync").addEventListener("click", function () {
       confirmDialog(t("topbar.confirmSyncRules"), syncRules, {

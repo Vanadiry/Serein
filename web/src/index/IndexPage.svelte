@@ -229,9 +229,7 @@
     }
 
     function checkBtnHtml(action, label, disabled, title) {
-        var cls = disabled
-            ? "no-underline px-3 py-1.5 rounded-control text-sm text-sub opacity-50 cursor-not-allowed border-0 bg-transparent whitespace-nowrap"
-            : "no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent whitespace-nowrap";
+        var cls = "wb-btn wb-btn-ghost whitespace-nowrap";
         return (
             '<button type="button" data-check-action="' +
             action +
@@ -273,7 +271,7 @@
             '">' +
             '<button type="button" data-check-toggle-menu' +
             (hasUsable ? "" : ' data-check-menu-empty="1"') +
-            ' class="no-underline px-3 py-1.5 rounded-control text-sm text-sub hover:bg-active hover:text-text cursor-pointer border-0 bg-transparent whitespace-nowrap"><span class="check-more-label">' +
+            ' class="wb-btn wb-btn-ghost whitespace-nowrap"><span class="check-more-label">' +
             window.t("index.more") +
             '<img src="/assets/svg/chevron-down.svg" alt="" draggable="false" class="check-more-chevron"></span></button>' +
             (rendered && items.length
@@ -1009,7 +1007,7 @@
 </script>
 
 <div
-    class="max-w-[1200px] mx-auto px-6 pt-6 flex gap-6 min-h-[calc(100vh-49px)]"
+    class="max-w-[1200px] mx-auto px-6 pt-6 flex gap-6 min-h-[calc(100vh-47px)]"
 >
     <TrackerSidebar
         {trackers}
@@ -1024,7 +1022,7 @@
 
     <main class="flex-1 min-w-0 pb-6">
         {#if multiSelect}
-            <div class="flex min-h-[calc(100vh-97px)] items-center">
+            <div class="flex min-h-[calc(100vh-95px)] items-center">
                 <div
                     id="multi-view"
                     class="text-sub text-sm max-w-[820px] w-full pl-2"
@@ -1070,7 +1068,7 @@
                 </div>
             {/key}
         {:else if currentTracker && detailLoaded && softwareList.length === 0}
-            <div class="flex min-h-[calc(100vh-97px)] items-center">
+            <div class="flex min-h-[calc(100vh-95px)] items-center">
                 <div
                     id="placeholder"
                     class="text-sub text-sm max-w-[820px] w-full pl-2"
@@ -1089,7 +1087,7 @@
                 </div>
             </div>
         {:else}
-            <div class="flex min-h-[calc(100vh-97px)] items-center">
+            <div class="flex min-h-[calc(100vh-95px)] items-center">
                 <div
                     id="placeholder"
                     class="text-sub text-sm max-w-[820px] w-full pl-2"
