@@ -7,6 +7,7 @@
     let searched = $state(false);
     let apps = $state([]);
     let rules = $state([]);
+    let resultQuery = $state("");
 
     let inputEl;
     let timer;
@@ -21,6 +22,7 @@
             searched = false;
             apps = [];
             rules = [];
+            resultQuery = "";
             return;
         }
         active = true;
@@ -39,6 +41,7 @@
             rules = [];
         }
         if (mySeq !== seq) return;
+        resultQuery = q;
         searched = true;
         loading = false;
     }
@@ -66,6 +69,13 @@
         if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
         e.preventDefault();
         if (inputEl) inputEl.focus();
+    }
+
+    function highlight(text) {
+        return window.wb.highlightText(
+            text == null ? "" : String(text),
+            resultQuery
+        );
     }
 
     function versionText(cv) {
@@ -160,7 +170,7 @@
                         >
                             <div class="flex-1 min-w-0">
                                 <div class="text-sm font-semibold truncate">
-                                    {it.name || it.app_id}
+                                    {@html highlight(it.name || it.app_id)}
                                 </div>
                                 <div class="text-xs text-sub truncate mt-0.5">
                                     {versionText(it.current_version)}
@@ -199,11 +209,13 @@
                         >
                             <div class="flex-1 min-w-0">
                                 <div class="text-sm font-semibold truncate">
-                                    {it.name || it.app_id}
+                                    {@html highlight(it.name || it.app_id)}
                                 </div>
                                 <div class="text-xs text-sub truncate mt-0.5">
-                                    {it.description ||
-                                        window.t("search.noDescription")}
+                                    {@html highlight(
+                                        it.description ||
+                                            window.t("search.noDescription")
+                                    )}
                                 </div>
                             </div>
                             {#if it.source_name}
