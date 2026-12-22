@@ -15,7 +15,7 @@
             ? selectedTrackers.indexOf(t.id) >= 0
             : currentTracker === t.id;
         return on
-            ? "text-text bg-surface border-l-[2px] border-l-accent"
+            ? "text-text bg-surface border-l-[2px] border-l-primary"
             : "text-sub hover:text-text border-l-[2px] border-l-transparent hover:bg-surface hover:border-l-bord";
     }
 

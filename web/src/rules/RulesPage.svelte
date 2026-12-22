@@ -95,7 +95,7 @@
 
     function sourceCls(s) {
         return s.source_id === currentSource
-            ? "text-text bg-surface border-l-[2px] border-l-accent"
+            ? "text-text bg-surface border-l-[2px] border-l-primary"
             : "text-sub hover:text-text border-l-[2px] border-l-transparent hover:bg-surface hover:border-l-bord";
     }
 
