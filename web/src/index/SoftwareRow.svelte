@@ -54,25 +54,27 @@
     });
 
     function nameTooltip() {
-        return (
+        return window.tooltipBody(
             window.escapeHtml(app.app_id || "") +
-            (app.description
-                ? "<br>" + window.escapeHtml(app.description)
-                : "") +
-            (st
-                ? "<br>" +
-                  window.t("software.statusPrefix", {
-                      status: window.escapeHtml(st.message)
-                  })
-                : "")
+                (app.description
+                    ? "<br>" + window.escapeHtml(app.description)
+                    : "") +
+                (st
+                    ? "<br>" +
+                      window.t("software.statusPrefix", {
+                          status: window.escapeHtml(st.message)
+                      })
+                    : "")
         );
     }
 
     function confirmedTooltip(ts) {
-        return window.escapeHtml(
-            window.t("software.confirmedAt", {
-                time: formatLocalTime(ts)
-            })
+        return window.tooltipBody(
+            window.escapeHtml(
+                window.t("software.confirmedAt", {
+                    time: formatLocalTime(ts)
+                })
+            )
         );
     }
 </script>

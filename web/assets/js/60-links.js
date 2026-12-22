@@ -1,89 +1,3 @@
-var _tooltipEl = null;
-function _ensureTooltip() {
-  if (!_tooltipEl) {
-    _tooltipEl = document.createElement("div");
-    _tooltipEl.className =
-      "fixed bg-surface-raised border border-bord-strong text-xs text-sub rounded-control px-3 py-2 shadow-overlay pointer-events-none z-[200] transition-opacity duration-150";
-    _tooltipEl.style.display = "none";
-    _tooltipEl.style.opacity = "0";
-    _tooltipEl.style.lineHeight = "1.4";
-    document.body.appendChild(_tooltipEl);
-  }
-  return _tooltipEl;
-}
-
-function _positionTooltip(e) {
-  var tip = _ensureTooltip();
-  var maxW = window.innerWidth - 32;
-  var rect = e.target.getBoundingClientRect();
-
-  // 先隐藏，测量自然宽度后再决定是否换行
-  tip.style.opacity = "0";
-  tip.style.display = "block";
-  tip.style.visibility = "hidden";
-  tip.style.whiteSpace = "nowrap";
-  tip.style.maxWidth = "";
-  tip.style.wordBreak = "";
-  tip.style.overflowWrap = "";
-  tip.style.left = "0px";
-  tip.style.top = "0px";
-  tip.style.transform = "";
-  tip.style.right = "";
-
-  // 测量自然单行宽度
-  var naturalW = tip.getBoundingClientRect().width;
-  if (naturalW > maxW) {
-    tip.style.maxWidth = maxW + "px";
-    tip.style.whiteSpace = "normal";
-    tip.style.overflowWrap = "break-word";
-  }
-
-  // 定位
-  var left = rect.left + rect.width / 2;
-  var above = true;
-  tip.style.left = left + "px";
-  tip.style.top = rect.top - 8 + "px";
-  tip.style.transform = "translate(-50%, -100%)";
-  tip.style.visibility = "";
-
-  var tipRect = tip.getBoundingClientRect();
-  // 顶部溢出：翻转到元素下方
-  if (tipRect.top < 16) {
-    tip.style.top = rect.bottom + 8 + "px";
-    tip.style.transform = "translate(-50%, 0)";
-    above = false;
-    tipRect = tip.getBoundingClientRect();
-  }
-  if (tipRect.right > window.innerWidth - 16) {
-    tip.style.left = "auto";
-    tip.style.right = "16px";
-    tip.style.transform = above ? "translate(0, -100%)" : "translate(0, 0)";
-  }
-  if (tipRect.left < 16) {
-    tip.style.left = "16px";
-    tip.style.transform = above ? "translate(0, -100%)" : "translate(0, 0)";
-  }
-
-  tip.style.opacity = "1";
-}
-
-function showTooltip(e, html) {
-  // 若 html 未传，从 data-tip 读取
-  if (!html && e && e.target) {
-    var el = e.target.closest("[data-tip]");
-    if (el) html = el.getAttribute("data-tip");
-  }
-  if (!html) return;
-  _ensureTooltip().innerHTML = html;
-  _positionTooltip(e);
-}
-
-function hideTooltip() {
-  if (_tooltipEl) {
-    _tooltipEl.style.opacity = "0";
-  }
-}
-
 // 下载链接白名单
 function isDirectDownload(href) {
   return DOWNLOAD_EXTS.test(href);
@@ -110,10 +24,12 @@ function linkWithTooltip(href, innerHTML, os, opts) {
   opts = opts || {};
   if (opts.command) {
     var command = String(href);
-    var commandTip = window.highlightLink(command, {
-      kind: "command",
-      tone: "success"
-    });
+    var commandTip = window.tooltipBody(
+      window.highlightLink(command, {
+        kind: "command",
+        tone: "success"
+      })
+    );
     return (
       "<span" +
       ' data-dl="' +
@@ -126,7 +42,7 @@ function linkWithTooltip(href, innerHTML, os, opts) {
       "</span>"
     );
   }
-  var tipHTML = window.highlightLink(href);
+  var tipHTML = window.tooltipBody(window.highlightLink(href));
   var hrefAttr = escapeAttr(href);
   var dl = opts.proxy || href;
   var attrs =

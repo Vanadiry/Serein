@@ -196,14 +196,14 @@
 
     function tooltipHtml(r) {
         var st = window.statusInfo(r.status);
-        return (
+        return window.tooltipBody(
             window.escapeHtml(r.app_id || "") +
-            (st
-                ? "<br>" +
-                  window.t("software.statusPrefix", {
-                      status: window.escapeHtml(st.message)
-                  })
-                : "")
+                (st
+                    ? "<br>" +
+                      window.t("software.statusPrefix", {
+                          status: window.escapeHtml(st.message)
+                      })
+                    : "")
         );
     }
 
