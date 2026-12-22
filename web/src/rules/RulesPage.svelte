@@ -358,11 +358,15 @@
         {:else}
             <div id="card-view">
                 <div class="flex items-center gap-2 mb-4">
-                    <span class="w-[3px] h-[18px] bg-accent rounded-chip"
-                    ></span>
-                    <span id="source-title" class="font-bold text-sm">
-                        {currentSource}
-                    </span>
+                    <div class="wb-section-title min-w-0">
+                        <span class="wb-section-bar" aria-hidden="true"></span>
+                        <span
+                            id="source-title"
+                            class="wb-section-title-label text-sm"
+                        >
+                            {currentSource}
+                        </span>
+                    </div>
                     <span class="flex-1"></span>
                     <span id="filter-platforms" class="flex items-center gap-1">
                         <span class="text-xs text-sub mr-1">

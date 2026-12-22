@@ -151,10 +151,9 @@
     {:else}
         {#if apps.length}
             <div class="mb-6">
-                <div class="flex items-center gap-2 mb-3">
-                    <span class="w-[3px] h-[18px] bg-accent rounded-chip"
-                    ></span>
-                    <span class="font-bold text-sm">
+                <div class="wb-section-title mb-3">
+                    <span class="wb-section-bar" aria-hidden="true"></span>
+                    <span class="wb-section-title-label text-sm">
                         {window.t("search.apps")}
                     </span>
                     <span class="text-xs text-sub">({apps.length})</span>
@@ -190,10 +189,9 @@
         {/if}
         {#if rules.length}
             <div class="mb-6">
-                <div class="flex items-center gap-2 mb-3">
-                    <span class="w-[3px] h-[18px] bg-accent rounded-chip"
-                    ></span>
-                    <span class="font-bold text-sm">
+                <div class="wb-section-title mb-3">
+                    <span class="wb-section-bar" aria-hidden="true"></span>
+                    <span class="wb-section-title-label text-sm">
                         {window.t("search.rules")}
                     </span>
                     <span class="text-xs text-sub">({rules.length})</span>
