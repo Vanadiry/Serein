@@ -187,6 +187,11 @@ body {
   font-family: inherit;
 }
 
+/* 弹窗内的嵌套卡片不继承弹窗外层的浮层阴影 */
+.wb-modal .wb-card {
+  --wb-card-shadow: none;
+}
+
 /* 系统 UI 字体栈：箭头、符号等需要稳定系统字形的场景 */
 .font-ui {
   font-family:
