@@ -24,7 +24,8 @@ wb.configure({
 });
 
 wb.initTheme();
-wb.setThemePreference("auto", false);
+var prefs = window.SEREIN_PREFS || {};
+wb.setThemePreference(prefs.theme || "auto", false);
 wb.setThemeColorPreference("teal", false);
 
 window.wb = wb;

@@ -9,16 +9,18 @@ import (
 
 // Preferences 运行时前端偏好
 type Preferences struct {
+	Theme            string
 	HighlightUpdates string
 	Language         string
 }
 
 var preferenceDefaults = map[string]string{
+	"theme":             "auto",
 	"highlight_updates": "true",
 	"language":          "auto",
 }
 
-var DefaultPreferences = Preferences{HighlightUpdates: "true", Language: "auto"}
+var DefaultPreferences = Preferences{Theme: "auto", HighlightUpdates: "true", Language: "auto"}
 
 // PreferencePath 返回偏好覆盖文件路径
 func PreferencePath(home string) string {
@@ -71,6 +73,7 @@ func LoadPreferences(home string) (*Preferences, error) {
 		}
 	}
 	return &Preferences{
+		Theme:            values["theme"],
 		HighlightUpdates: values["highlight_updates"],
 		Language:         values["language"],
 	}, nil

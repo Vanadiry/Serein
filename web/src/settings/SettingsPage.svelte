@@ -9,6 +9,16 @@
     let prefSections = $derived.by(function () {
         const defs = [
             {
+                key: "theme",
+                label: window.t("settings.theme"),
+                section: window.t("settings.appearance"),
+                choices: [
+                    { k: "auto", l: window.t("settings.themeAuto") },
+                    { k: "dark", l: window.t("settings.themeDark") },
+                    { k: "light", l: window.t("settings.themeLight") }
+                ]
+            },
+            {
                 key: "language",
                 label: window.t("settings.language"),
                 section: window.t("settings.appearance"),
@@ -66,6 +76,7 @@
     ]);
 
     let prefs = $state({
+        theme: "auto",
         highlight_updates: "true",
         language: "auto"
     });
@@ -85,6 +96,7 @@
 
     function onPrefChange(key, value) {
         prefs[key] = value;
+        if (key === "theme") window.setThemePreference(value);
     }
 
     async function loadSettings() {
@@ -97,9 +109,11 @@
         }
         if (!data) return;
         prefs = data.prefs || {
+            theme: "auto",
             highlight_updates: "true",
             language: "auto"
         };
+        if (prefs.theme) window.setThemePreference(prefs.theme);
         if (Array.isArray(data.languages) && data.languages.length) {
             languages = data.languages;
         }

@@ -556,15 +556,15 @@ func TestServeThemeJS(t *testing.T) {
 		t.Fatal("应处理 theme.min.js")
 	}
 	body := rec.Body.String()
-	if !strings.HasPrefix(body, "window.SEREIN_PREFS={\"highlight_updates\":\"true\",\"language\":\"auto\"};\nwindow.SEREIN_LOCALE=\"zh-CN\";\n") {
+	if !strings.HasPrefix(body, "window.SEREIN_PREFS={\"highlight_updates\":\"true\",\"language\":\"auto\",\"theme\":\"auto\"};\nwindow.SEREIN_LOCALE=\"zh-CN\";\n") {
 		t.Fatalf("应注入默认偏好: %q", body)
 	}
-	if _, _, err := store.ApplyPreferenceOverrides(home, map[string]any{"highlight_updates": "false"}); err != nil {
+	if _, _, err := store.ApplyPreferenceOverrides(home, map[string]any{"theme": "light"}); err != nil {
 		t.Fatal(err)
 	}
 	rec = httptest.NewRecorder()
 	s.serveThemeJS(rec, "/assets/theme.min.js")
-	if !strings.Contains(rec.Body.String(), "window.SEREIN_PREFS={\"highlight_updates\":\"false\",\"language\":\"auto\"};\nwindow.SEREIN_LOCALE=\"zh-CN\";\n") {
+	if !strings.Contains(rec.Body.String(), "window.SEREIN_PREFS={\"highlight_updates\":\"true\",\"language\":\"auto\",\"theme\":\"light\"};\nwindow.SEREIN_LOCALE=\"zh-CN\";\n") {
 		t.Fatalf("应注入已保存偏好: %q", rec.Body.String())
 	}
 	if s.serveThemeJS(httptest.NewRecorder(), "/other.js") {

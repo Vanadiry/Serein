@@ -92,6 +92,10 @@
   },
   "settings": {
     "appearance": "Appearance",
+    "theme": "Interface Theme",
+    "themeAuto": "Follow System",
+    "themeDark": "Dark",
+    "themeLight": "Light",
     "language": "Interface Language",
     "languageAuto": "Follow System",
     "highlightUpdates": "Highlight Unconfirmed Updates",
