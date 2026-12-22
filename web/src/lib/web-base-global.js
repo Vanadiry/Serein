@@ -1,0 +1,32 @@
+import * as wb from "@vanadiry/web-base";
+
+wb.configure({
+  locale: window.SEREIN_LOCALE || document.documentElement.lang || "zh-CN",
+  localeBase: "/locales",
+  assetsBase: "/assets",
+  icons: {
+    close: "svg/close.svg"
+  },
+  theme: {
+    storageKey: "theme",
+    colorStorageKey: "theme_color",
+    defaultMode: "auto",
+    defaultColor: "teal",
+    colors: ["teal", "pink", "miku"]
+  },
+  t(key) {
+    return key;
+  },
+  openUrl(url) {
+    if (window.openUrl) window.openUrl(url);
+    else window.open(url, "_blank", "noopener");
+  }
+});
+
+wb.initTheme();
+
+var prefs = window.SEREIN_PREFS || {};
+wb.setThemePreference(prefs.theme || "auto", false);
+wb.setThemeColorPreference(prefs.theme_color || "teal", false);
+
+window.wb = wb;
