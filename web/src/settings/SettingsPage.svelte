@@ -153,13 +153,7 @@
             var res = await window.apiPost("/api/settings", updates);
             if (!res) return;
             if (res.error) {
-                window._makeToast(
-                    window.t("common.error"),
-                    window.escapeHtml(res.error),
-                    "bg-err",
-                    "bg-err/80",
-                    0
-                );
+                window.showError(window.escapeHtml(res.error));
                 return;
             }
             await loadSettings();

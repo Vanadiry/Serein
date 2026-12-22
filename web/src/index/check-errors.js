@@ -88,19 +88,18 @@ export function formatCheckErrors(errs) {
 
 export function showCheckDone(cancelled, errs, overflow, empty, lost) {
   if (lost) {
-    window._makeToast(
-      window.t("check.lostTitle"),
-      window.t("check.lostBody"),
-      "bg-err",
-      "bg-err/80",
-      0
-    );
+    window.showError(window.t("check.lostBody"));
     return;
   }
   if (empty) {
-    window
-      .showLoading(window.t("check.dialogTitle"), "")
-      .done(window.t("check.emptyBody"));
+    window.createToast({
+      title: window.t("common.success"),
+      body: window.t("check.emptyBody"),
+      titleClass: "bg-toast-success",
+      bodyClass: "bg-toast-success/80",
+      duration: 5,
+      replace: false
+    });
     return;
   }
   var items = formatCheckErrors(errs);
@@ -108,16 +107,16 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
     ? window.t("check.cancelledTitle")
     : window.t("check.doneTitle");
   if (!items.length) {
-    window
-      .showLoading(title, "")
-      .done(
-        cancelled
-          ? window.t("check.cancelledNoIssues")
-          : window.t("check.doneBody"),
-        "ok",
-        undefined,
-        title
-      );
+    window.createToast({
+      title: title,
+      body: cancelled
+        ? window.t("check.cancelledNoIssues")
+        : window.t("check.doneBody"),
+      titleClass: "bg-toast-success",
+      bodyClass: "bg-toast-success/80",
+      duration: 5,
+      replace: false
+    });
     return;
   }
   var hasRateLimit = items.some(function (e) {
@@ -181,14 +180,15 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
       lines(g.lines) +
       "</div>";
   });
-  window._makeToast(
-    window.t("check.errorCountTitle", {
+  window.createToast({
+    title: window.t("check.errorCountTitle", {
       title: title,
       count: items.length
     }),
-    body,
-    "bg-err",
-    "toast-error-body",
-    0
-  );
+    body: body,
+    titleClass: "bg-toast-error",
+    bodyClass: "toast-error-body",
+    duration: 0,
+    replace: false
+  });
 }

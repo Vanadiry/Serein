@@ -471,13 +471,14 @@
             });
             if (trigger.hasAttribute("data-check-menu-empty")) {
                 trigger.addEventListener("click", function () {
-                    window._makeToast(
-                        window.t("check.moreTitle"),
-                        window.t("check.moreEmpty"),
-                        "bg-warn",
-                        "bg-warn/80",
-                        3
-                    );
+                    window.createToast({
+                        title: window.t("check.moreTitle"),
+                        body: window.t("check.moreEmpty"),
+                        titleClass: "bg-toast-warning",
+                        bodyClass: "bg-toast-warning/80",
+                        duration: 3,
+                        replace: false
+                    });
                 });
             }
         }

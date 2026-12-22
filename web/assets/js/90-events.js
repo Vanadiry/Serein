@@ -30,22 +30,63 @@
         remember(d.id);
       }
       var body = escapeHtml(d.message).replace(/\n/g, "<br>");
-      // 消失时间在此显式给出；需要常驻的由后端把 sticky 置 true，
-      // 前端不按 context 猜
-      var secs = d.sticky
-        ? 0
-        : TOAST_TTL[d.level] !== undefined
-          ? TOAST_TTL[d.level]
-          : 8;
-      var style = TOAST_STYLE[d.level];
+      var LEVELS = {
+        ok: {
+          head: "bg-toast-success",
+          body: "bg-toast-success/80",
+          titleKey: "common.success",
+          ttl: 5
+        },
+        success: {
+          head: "bg-toast-success",
+          body: "bg-toast-success/80",
+          titleKey: "common.success",
+          ttl: 5
+        },
+        warn: {
+          head: "bg-toast-warning",
+          body: "bg-toast-warning/80",
+          titleKey: "common.warning",
+          ttl: 8
+        },
+        warning: {
+          head: "bg-toast-warning",
+          body: "bg-toast-warning/80",
+          titleKey: "common.warning",
+          ttl: 8
+        },
+        err: {
+          head: "bg-toast-error",
+          body: "bg-toast-error/80",
+          titleKey: "common.error",
+          ttl: 0
+        },
+        error: {
+          head: "bg-toast-error",
+          body: "bg-toast-error/80",
+          titleKey: "common.error",
+          ttl: 0
+        },
+        info: {
+          head: "bg-toast-progress",
+          body: "bg-toast-progress/80",
+          titleKey: "common.info",
+          ttl: 5
+        }
+      };
+      var style = LEVELS[d.level];
       if (style) {
-        _makeToast(
-          t(style.titleKey) + ": " + (d.context || t("events.contextBackend")),
-          body,
-          style.head,
-          style.body,
-          secs
-        );
+        window.createToast({
+          title: escapeHtml(
+            t(style.titleKey) + ": " + (d.context || t("events.contextBackend"))
+          ),
+          body: body,
+          titleClass: style.head,
+          bodyClass: style.body,
+          duration: d.sticky ? 0 : style.ttl,
+          replace: false,
+          merge: true
+        });
       }
     };
     es.onerror = function () {

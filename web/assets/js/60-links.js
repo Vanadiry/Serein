@@ -314,22 +314,24 @@ function copyLink(btn) {
 function copyCommandText(text) {
   window.copyToClipboard(text).then(
     function () {
-      _makeToast(
-        t("links.commandCopied"),
-        escapeHtml(text),
-        "bg-ok",
-        "bg-ok/80",
-        3
-      );
+      window.createToast({
+        title: t("links.commandCopied"),
+        body: escapeHtml(text),
+        titleClass: "bg-toast-success",
+        bodyClass: "bg-toast-success/80",
+        duration: 3,
+        replace: false
+      });
     },
     function () {
-      _makeToast(
-        t("common.copyFailed"),
-        t("links.clipboardFailed"),
-        "bg-err",
-        "bg-err/80",
-        5
-      );
+      window.createToast({
+        title: t("common.copyFailed"),
+        body: t("links.clipboardFailed"),
+        titleClass: "bg-toast-error",
+        bodyClass: "bg-toast-error/80",
+        duration: 5,
+        replace: false
+      });
     }
   );
 }

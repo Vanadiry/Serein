@@ -450,13 +450,14 @@ function startSyncProgress(taskId) {
     settled = true;
     evt.close();
     pm.close();
-    _makeToast(
-      t("progress.errorTitle"),
-      t("progress.syncLostBody"),
-      "bg-err",
-      "bg-err/80",
-      0
-    );
+    window.createToast({
+      title: t("progress.errorTitle"),
+      body: t("progress.syncLostBody"),
+      titleClass: "bg-toast-error",
+      bodyClass: "bg-toast-error/80",
+      duration: 0,
+      replace: false
+    });
     if (typeof loadSources === "function") loadSources();
   }
 
@@ -474,13 +475,14 @@ function startSyncProgress(taskId) {
       evt.close();
       pm.close();
       if (d.cancelled) {
-        _makeToast(
-          t("progress.cancelled"),
-          t("progress.syncCancelledBody"),
-          "bg-warn",
-          "bg-warn/80",
-          5
-        );
+        window.createToast({
+          title: t("progress.cancelled"),
+          body: t("progress.syncCancelledBody"),
+          titleClass: "bg-toast-warning",
+          bodyClass: "bg-toast-warning/80",
+          duration: 5,
+          replace: false
+        });
         if (typeof loadSources === "function") loadSources();
         return;
       }
@@ -511,13 +513,14 @@ function startSyncProgress(taskId) {
           );
         }
         if (!lines.length) lines.push(t("progress.syncDone"));
-        _makeToast(
-          t("progress.syncTitle"),
-          lines.map(escapeHtml).join("<br>"),
-          "bg-ok",
-          "bg-ok/80",
-          5
-        );
+        window.createToast({
+          title: t("progress.syncTitle"),
+          body: lines.map(escapeHtml).join("<br>"),
+          titleClass: "bg-toast-success",
+          bodyClass: "bg-toast-success/80",
+          duration: 5,
+          replace: false
+        });
       } else {
         var heading = function (title, count) {
           return (
@@ -595,13 +598,14 @@ function startSyncProgress(taskId) {
             "</div>";
         }
         var failCount = failures.length || fileErrors;
-        _makeToast(
-          t("progress.syncDoneFailTitle", { count: failCount }),
-          body,
-          "bg-err",
-          "toast-error-body",
-          0
-        );
+        window.createToast({
+          title: t("progress.syncDoneFailTitle", { count: failCount }),
+          body: body,
+          titleClass: "bg-toast-error",
+          bodyClass: "toast-error-body",
+          duration: 0,
+          replace: false
+        });
       }
       if (typeof loadSources === "function") loadSources();
       return;

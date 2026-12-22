@@ -168,17 +168,25 @@ async function syncProfile() {
     var msg = res.updated
       ? t("topbar.profileUpdated")
       : t("topbar.profileLatest");
-    _makeToast(t("topbar.syncProfile"), msg, "bg-ok", "bg-ok/80", 5);
+    window.createToast({
+      title: t("topbar.syncProfile"),
+      body: escapeHtml(msg),
+      titleClass: "bg-toast-success",
+      bodyClass: "bg-toast-success/80",
+      duration: 5,
+      replace: false
+    });
   } catch (e) {
     pm.close();
     if (e && e.name === "AbortError") {
-      _makeToast(
-        t("topbar.cancelled"),
-        t("topbar.profileNotUpdated"),
-        "bg-warn",
-        "bg-warn/80",
-        5
-      );
+      window.createToast({
+        title: t("topbar.cancelled"),
+        body: t("topbar.profileNotUpdated"),
+        titleClass: "bg-toast-warning",
+        bodyClass: "bg-toast-warning/80",
+        duration: 5,
+        replace: false
+      });
       return;
     }
     showRequestError(e);

@@ -62,15 +62,16 @@ function openUrl(url) {
   if (!url) return;
   var abs = absoluteUrl(url);
   if (!isAllowedUrl(abs)) {
-    _makeToast(
-      t("errors.openBlockedTitle"),
-      t("errors.openBlockedScheme", {
+    window.createToast({
+      title: t("errors.openBlockedTitle"),
+      body: t("errors.openBlockedScheme", {
         url: escapeHtml(String(url).slice(0, 120))
       }),
-      "bg-warn",
-      "bg-warn/80",
-      5
-    );
+      titleClass: "bg-toast-warning",
+      bodyClass: "bg-toast-warning/80",
+      duration: 5,
+      replace: false
+    });
     return;
   }
   if (isDesktop()) {
