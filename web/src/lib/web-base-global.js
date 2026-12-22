@@ -30,3 +30,14 @@ wb.setThemePreference(prefs.theme || "auto", false);
 wb.setThemeColorPreference(prefs.theme_color || "teal", false);
 
 window.wb = wb;
+window.showModal = wb.showModal;
+window.createModal = wb.createModal;
+window.closeModal = wb.closeModal;
+window.confirmDialog = wb.confirmDialog;
+window.confirmAction = wb.confirmAction;
+window.modalFocusables = wb.modalFocusables;
+window.modalHeader = wb.modalHeader;
+window.modalBody = wb.modalBody;
+window.modalFooter = wb.modalFooter;
+window.modalDivider = wb.modalDivider;
+window.modalCloseButton = wb.modalCloseButton;

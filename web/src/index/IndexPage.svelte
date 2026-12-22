@@ -735,7 +735,7 @@
         <div class="text-base font-bold mb-4">${window.t("index.newTracker")}</div>
         <input id="new-tracker-name" class="input w-full mb-3" placeholder="${window.t("index.trackerNamePlaceholder")}">
         <div class="flex gap-2">
-          <button onclick="closeModal(this.closest('.fixed'))" class="flex-1 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">${window.t("common.cancel")}</button>
+          <button type="button" data-modal-close class="flex-1 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">${window.t("common.cancel")}</button>
           <button id="btn-create-tracker" class="flex-1 px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default">${window.t("common.create")}</button>
         </div>
       </div>`);
@@ -843,7 +843,7 @@
                 window.escapeHtml(subtitle) +
                 "</div>" +
                 "</div>" +
-                '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="' +
+                '<button type="button" data-modal-close aria-label="' +
                 window.escapeAttr(window.t("common.close")) +
                 '" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
                 "</div>" +

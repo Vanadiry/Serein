@@ -288,7 +288,7 @@ function openLinksModal(appId, site, appName) {
         "</div>"
       : "") +
     "</div>" +
-    '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="' +
+    '<button type="button" data-modal-close aria-label="' +
     escapeAttr(t("common.close")) +
     '" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
     "</div>" +
@@ -625,7 +625,7 @@ async function openLicensesModal() {
       escapeHtml(t("links.licensesSubtitle")) +
       "</div>" +
       "</div>" +
-      '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="' +
+      '<button type="button" data-modal-close aria-label="' +
       escapeAttr(t("common.close")) +
       '" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
       "</div>" +
@@ -646,7 +646,7 @@ function externalUrlModal(url, opts) {
   var extra = opts.showDownloader
     ? '<button type="button" data-url="' +
       urlAttr +
-      '" onclick="downloadFile(this.dataset.url);closeModal(this.closest(\'.fixed\'))" class="w-full mt-2 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">' +
+      '" onclick="downloadFile(this.dataset.url)" data-modal-close class="w-full mt-2 px-4 py-1.5 rounded-control border border-bord bg-transparent text-sub text-sm cursor-pointer hover:bg-active hover:text-text">' +
       escapeHtml(t("links.sendAnyway")) +
       "</button>"
     : "";
@@ -664,7 +664,7 @@ function externalUrlModal(url, opts) {
           "</div>"
         : "") +
       "</div>" +
-      '<button type="button" onclick="closeModal(this.closest(\'.fixed\'))" aria-label="' +
+      '<button type="button" data-modal-close aria-label="' +
       escapeAttr(t("common.close")) +
       '" class="modal-close"><img src="/assets/svg/close.svg" alt="" draggable="false"></button>' +
       "</div>" +
@@ -683,7 +683,7 @@ function externalUrlModal(url, opts) {
       "</button>" +
       '<button type="button" data-url="' +
       urlAttr +
-      '" onclick="openUrl(this.dataset.url);closeModal(this.closest(\'.fixed\'))" class="flex-1 px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90">' +
+      '" onclick="openUrl(this.dataset.url)" data-modal-close class="flex-1 px-4 py-1.5 rounded-control bg-accent text-white text-sm font-semibold cursor-pointer border-0 hover:opacity-90">' +
       escapeHtml(t("links.open")) +
       "</button>" +
       "</div>" +

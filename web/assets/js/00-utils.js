@@ -96,5 +96,3 @@ fetch(API + "/api/config")
   .catch(function () {});
 
 window.linkWithTooltip = linkWithTooltip;
-window.closeModal = closeModal;
-window.confirmDialog = confirmDialog;
