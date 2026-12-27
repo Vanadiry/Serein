@@ -74,12 +74,12 @@
         if (st) {
             var dot =
                 st.level === "error" || st.level === "removed"
-                    ? "bg-danger"
-                    : "bg-warning";
+                    ? " is-danger"
+                    : "";
             parts.push(
                 window.wb.tooltipBody(
                     '<div class="flex items-start gap-2">' +
-                        '<span class="inline-block w-2 h-2 rounded-pill shrink-0 mt-1.5 ' +
+                        '<span class="ui-dot shrink-0 mt-1.5' +
                         dot +
                         '"></span>' +
                         "<span>" +
@@ -133,10 +133,10 @@
             {/if}
             {#if st}
                 <span
-                    class="inline-block w-2 h-2 rounded-pill align-middle {st.level ===
-                        'error' || st.level === 'removed'
-                        ? 'bg-danger'
-                        : 'bg-warning'}"
+                    class="ui-dot align-middle{st.level === 'error' ||
+                    st.level === 'removed'
+                        ? ' is-danger'
+                        : ''}"
                 ></span>
             {/if}
         </div>

@@ -403,8 +403,8 @@ html.light #index-check-actions .check-more-chevron {
   cursor: not-allowed;
 }
 
-/* 工作区更新圆点 */
-.workspace-dot {
+/* 通用状态圆点 */
+.ui-dot {
   display: inline-block;
   width: 8px;
   height: 8px;
@@ -412,7 +412,10 @@ html.light #index-check-actions .check-more-chevron {
   background: var(--wb-warning);
   flex-shrink: 0;
 }
-.workspace-dot.is-empty {
+.ui-dot.is-danger {
+  background: var(--wb-danger);
+}
+.ui-dot.is-empty {
   background: transparent;
 }
 .workspace-switcher-dot {

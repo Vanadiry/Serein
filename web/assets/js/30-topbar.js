@@ -68,7 +68,7 @@ function renderWorkspaceSwitcher() {
 
   if (curWs.has_updates) {
     var dot = document.createElement("span");
-    dot.className = "workspace-dot workspace-switcher-dot";
+    dot.className = "ui-dot workspace-switcher-dot";
     btn.appendChild(dot);
   }
   host.appendChild(btn);
@@ -89,7 +89,7 @@ function workspaceMenuHtml() {
     list
       .map(function (w) {
         var dot =
-          '<span class="workspace-dot' +
+          '<span class="ui-dot' +
           (w.has_updates ? "" : " is-empty") +
           '"></span>';
         var cls =
