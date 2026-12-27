@@ -191,6 +191,7 @@ paths:
                   status: { type: string }
                   platforms:
                     type: object
+                    description: 编辑后的版本号，含服务端写入的 _confirmed_at
                     additionalProperties: { type: string }
                   locked: { type: boolean }
         "400": { description: 缺少 app_id 或 locked/versions 均为空 }
