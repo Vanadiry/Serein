@@ -11,61 +11,11 @@ export function formatCheckErrors(errs) {
   var out = [];
   errs.forEach(function (e) {
     var rawMsg = cleanGitHubError(String(e.message || ""));
-    var lowerMsg = rawMsg.toLowerCase();
-    if (
-      (rawMsg.indexOf("私网地址") !== -1 && rawMsg.indexOf("已拦截") !== -1) ||
-      (lowerMsg.indexOf("private address") !== -1 &&
-        lowerMsg.indexOf("blocked") !== -1)
-    ) {
-      window._hasPrivateBlocked = true;
-    }
-    if (
-      lowerMsg.indexOf("reset by peer") !== -1 ||
-      lowerMsg.indexOf("connection reset") !== -1 ||
-      lowerMsg.indexOf("broken pipe") !== -1 ||
-      lowerMsg.indexOf("unexpected eof") !== -1 ||
-      lowerMsg.indexOf("i/o timeout") !== -1 ||
-      lowerMsg.indexOf("tls handshake timeout") !== -1 ||
-      lowerMsg.indexOf("client.timeout") !== -1 ||
-      lowerMsg.indexOf("no such host") !== -1
-    ) {
-      window._hasNetworkError = true;
-    }
     var msg = window.escapeHtml(rawMsg);
     if (/^HTTP 403/.test(msg)) {
-      var challengePatterns = [
-        "challenges.cloudflare.com",
-        "_cf_chl_opt",
-        "cf_chl",
-        "turnstile",
-        "captcha",
-        "recaptcha",
-        "hcaptcha",
-        "/cdn-cgi/challenge-platform",
-        "akamai",
-        "challenge-platform",
-        "distil",
-        "perimeterx",
-        "datadome",
-        "imperva",
-        "incapsula",
-        "sucuri",
-        "Just a moment",
-        "Checking your browser"
-      ];
-      var isChallenge = false;
-      for (var ci = 0; ci < challengePatterns.length; ci++) {
-        if (msg.indexOf(challengePatterns[ci]) !== -1) {
-          isChallenge = true;
-          break;
-        }
-      }
-      if (isChallenge) {
-        window._hasChallenge = true;
-        msg = "HTTP 403 (Challenge)";
-      } else {
-        msg = "HTTP 403";
-      }
+      msg = window.isChallengeError(rawMsg)
+        ? "HTTP 403 (Challenge)"
+        : "HTTP 403";
     }
     var label =
       '<span class="text-warning">' +
@@ -80,7 +30,7 @@ export function formatCheckErrors(errs) {
     out.push({
       tracker: e.tracker || "",
       text: label + ": " + msg,
-      raw: String(e.message || "")
+      raw: rawMsg
     });
   });
   return out;
@@ -119,21 +69,15 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
     });
     return;
   }
-  var hasRateLimit = items.some(function (e) {
-    return e.raw.indexOf("API rate limit exceeded") >= 0;
-  });
-  var hasAbuse = items.some(function (e) {
-    return e.raw.indexOf("abuse detection") >= 0;
-  });
-  var tips = [];
-  if (hasRateLimit) tips.push(window.t("check.tipRateLimit"));
-  if (hasAbuse) tips.push(window.t("check.tipAbuse"));
-  if (window._hasChallenge) tips.push(window.t("check.tipChallenge"));
-  window._hasChallenge = false;
-  if (window._hasPrivateBlocked) tips.push(window.t("check.tipPrivate"));
-  window._hasPrivateBlocked = false;
-  if (window._hasNetworkError) tips.push(window.t("check.tipNetwork"));
-  window._hasNetworkError = false;
+  var tips = window
+    .errorHintKeys(
+      items.map(function (e) {
+        return e.raw;
+      })
+    )
+    .map(function (key) {
+      return window.t(key);
+    });
 
   var heading = function (title, count) {
     return (

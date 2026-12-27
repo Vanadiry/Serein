@@ -96,4 +96,85 @@ fetch(API + "/api/config")
   })
   .catch(function () {});
 
+// 常见网络与服务端错误归类，供检查与规则同步的失败弹窗复用
+var ERROR_CHALLENGE_PATTERNS = [
+  "challenges.cloudflare.com",
+  "_cf_chl_opt",
+  "cf_chl",
+  "turnstile",
+  "captcha",
+  "recaptcha",
+  "hcaptcha",
+  "/cdn-cgi/challenge-platform",
+  "akamai",
+  "challenge-platform",
+  "distil",
+  "perimeterx",
+  "datadome",
+  "imperva",
+  "incapsula",
+  "sucuri",
+  "Just a moment",
+  "Checking your browser"
+];
+function isChallengeError(msg) {
+  if (!/\bHTTP 403\b/.test(msg)) return false;
+  for (var i = 0; i < ERROR_CHALLENGE_PATTERNS.length; i++) {
+    if (msg.indexOf(ERROR_CHALLENGE_PATTERNS[i]) !== -1) return true;
+  }
+  return false;
+}
+function errorHintKeys(messages) {
+  var flags = {
+    rateLimit: false,
+    abuse: false,
+    challenge: false,
+    privateBlocked: false,
+    network: false,
+    server: false
+  };
+  (messages || []).forEach(function (message) {
+    var msg = String(message || "");
+    var lower = msg.toLowerCase();
+    if (msg.indexOf("API rate limit exceeded") !== -1) flags.rateLimit = true;
+    if (msg.indexOf("abuse detection") !== -1) flags.abuse = true;
+    if (isChallengeError(msg)) flags.challenge = true;
+    if (
+      (msg.indexOf("私网地址") !== -1 && msg.indexOf("已拦截") !== -1) ||
+      (lower.indexOf("private address") !== -1 &&
+        lower.indexOf("blocked") !== -1)
+    ) {
+      flags.privateBlocked = true;
+    }
+    if (
+      lower.indexOf("reset by peer") !== -1 ||
+      lower.indexOf("connection reset") !== -1 ||
+      lower.indexOf("broken pipe") !== -1 ||
+      lower.indexOf("unexpected eof") !== -1 ||
+      lower.indexOf("i/o timeout") !== -1 ||
+      lower.indexOf("tls handshake timeout") !== -1 ||
+      lower.indexOf("client.timeout") !== -1 ||
+      lower.indexOf("no such host") !== -1
+    ) {
+      flags.network = true;
+    }
+    if (
+      /HTTP (?:429|5\d\d)/i.test(msg) ||
+      lower.indexOf("backend.max_conn") !== -1
+    ) {
+      flags.server = true;
+    }
+  });
+  var keys = [];
+  if (flags.rateLimit) keys.push("check.tipRateLimit");
+  if (flags.abuse) keys.push("check.tipAbuse");
+  if (flags.challenge) keys.push("check.tipChallenge");
+  if (flags.privateBlocked) keys.push("check.tipPrivate");
+  if (flags.network) keys.push("check.tipNetwork");
+  if (flags.server) keys.push("check.tipServer");
+  return keys;
+}
+window.isChallengeError = isChallengeError;
+window.errorHintKeys = errorHintKeys;
+
 window.linkWithTooltip = linkWithTooltip;

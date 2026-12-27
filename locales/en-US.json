@@ -198,6 +198,7 @@
     "tipChallenge": "A browser verification may have been triggered. Try opening the page manually.",
     "tipPrivate": "Some requests were blocked because they resolved to private addresses. If the network is trusted, set allow_private to true in the config.",
     "tipNetwork": "Some requests failed due to connection resets, timeouts, or DNS errors. Check the network or proxy settings.",
+    "tipServer": "Some requests hit upstream server errors or temporary throttling, try again later or lower fetch concurrency.",
     "tipHeading": "Tips",
     "groupCount": "{count} items",
     "errorCountTitle": "{title} ({count} errors)",

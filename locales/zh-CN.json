@@ -198,6 +198,7 @@
     "tipChallenge": "似乎触发了人机验证，请尝试手动访问页面。",
     "tipPrivate": "部分请求因解析到私网地址被拦截。若确认当前网络环境安全，可将配置中 allow_private 设置为 true 放行私网与保留地址。",
     "tipNetwork": "部分请求出现连接被重置、超时或 DNS 解析失败，可能是网络环境或代理问题。",
+    "tipServer": "部分请求遇到上游服务端错误或临时限流，请稍后重试或降低拉取并发。",
     "tipHeading": "提示",
     "groupCount": "{count} 条",
     "errorCountTitle": "{title}（{count} 个错误）",

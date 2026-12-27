@@ -361,6 +361,18 @@ function cleanSyncError(msg) {
   return m ? m[1] : msg;
 }
 
+// 根据失败明细生成与检查结果一致的“提示”文案
+function syncErrorTips(failures) {
+  var keys = window.errorHintKeys(
+    (failures || []).map(function (f) {
+      return f && f.error;
+    })
+  );
+  return keys.map(function (key) {
+    return t(key);
+  });
+}
+
 function startSyncProgress(taskId) {
   var sourcesSkipped = 0,
     sourcesUpdated = 0,
@@ -468,6 +480,18 @@ function startSyncProgress(taskId) {
           return '<div class="check-error-line">' + text + "</div>";
         };
         var body = "";
+        var tips = syncErrorTips(failures);
+        if (tips.length) {
+          body +=
+            '<div class="check-error-section">' +
+            heading(t("check.tipHeading")) +
+            tips
+              .map(function (text) {
+                return line(escapeHtml(text));
+              })
+              .join("") +
+            "</div>";
+        }
         var resultLines = [];
         if (updated > 0) {
           resultLines.push(
