@@ -3,7 +3,9 @@ package server
 import (
 	"net/http"
 	"net/url"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/vanadiry/serein/core/checker"
 )
@@ -32,6 +34,26 @@ func TestProxySignVerify(t *testing.T) {
 	}
 	if s.verifyProxy(q.Get("url"), q.Get("name"), "1", q.Get("sig")) {
 		t.Fatal("过期应失败")
+	}
+}
+
+func TestProxyURLExpiry(t *testing.T) {
+	secret, _ := newProxySecret()
+	s := &Server{proxySecret: secret}
+	now := time.Now().Unix()
+	u := s.proxyURL("https://example.com/a/vspackage", "a.vsix")
+	pu, err := url.Parse(u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exp, err := strconv.ParseInt(pu.Query().Get("exp"), 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := int64(proxyExpiry / time.Second)
+	got := exp - now
+	if got < want-2 || got > want+2 {
+		t.Fatalf("签名有效期 = %ds, want ~%ds", got, want)
 	}
 }
 

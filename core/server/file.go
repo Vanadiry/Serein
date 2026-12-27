@@ -21,7 +21,7 @@ import (
 )
 
 // proxyExpiry 下载代理签名有效期
-const proxyExpiry = 24 * time.Hour
+const proxyExpiry = time.Hour
 
 // maxProxyName 落盘文件名长度上限（字节）
 const maxProxyName = 200
