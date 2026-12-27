@@ -594,7 +594,10 @@
     "workspaceMissingConfig": "Workspace {id} is missing workspace.toml and was skipped",
     "workspaceInvalidConfig": "Workspace {id} has an invalid workspace.toml ({detail}) and was skipped",
     "workspaceInvalidName": "Workspace directory name {id} is invalid and was skipped",
-    "noWorkspace": "No workspace is available"
+    "noWorkspace": "No workspace is available",
+    "downloadDirRelativeIgnored": "Download directory {value} in {layer} is relative but there is no absolute base path from upper layers; ignored",
+    "downloadDirExpandFailed": "Failed to expand download directory {value} in {layer}: {detail}",
+    "trackerEntryNotFound": "Tracker {tracker} does not contain entry {app_id}"
   },
   "schema": {
     "invalidStructure": "invalid structure",

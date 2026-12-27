@@ -594,7 +594,10 @@
     "workspaceMissingConfig": "工作区 {id} 缺少 workspace.toml，已跳过",
     "workspaceInvalidConfig": "工作区 {id} 的 workspace.toml 无法解析：{detail}，已跳过",
     "workspaceInvalidName": "工作区目录名 {id} 不合法，已跳过",
-    "noWorkspace": "没有可用的工作区"
+    "noWorkspace": "没有可用的工作区",
+    "downloadDirRelativeIgnored": "下载目录 {layer} 配置中的 {value} 是相对路径，但上层没有可用的绝对路径，已忽略",
+    "downloadDirExpandFailed": "下载目录 {layer} 配置中的 {value} 展开失败：{detail}",
+    "trackerEntryNotFound": "Tracker {tracker} 中未找到条目 {app_id}"
   },
   "schema": {
     "invalidStructure": "结构不合法",
