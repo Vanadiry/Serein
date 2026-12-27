@@ -1040,11 +1040,25 @@
             workspaces,
             allWorkspaceCounts
         });
-        loadCurrentWorkspace();
-        loadCheckState();
-        loadTrackers();
         (async function () {
+            await loadCurrentWorkspace();
             var qp = new URLSearchParams(location.search);
+            var wid = qp.get("workspace_id") || qp.get("workspace");
+            if (wid && wid !== currentWorkspaceId) {
+                var res;
+                try {
+                    res = await window.apiPost("/api/workspaces/select", {
+                        id: wid
+                    });
+                } catch (e) {
+                    window.showRequestError(e);
+                }
+                if (res && !res.error) {
+                    currentWorkspaceId = res.current || wid;
+                    workspaces = res.workspaces || workspaces;
+                }
+            }
+            await Promise.all([loadCheckState(), loadTrackers()]);
             var tid = qp.get("tracker");
             var aid = qp.get("app");
             if (!tid) return;

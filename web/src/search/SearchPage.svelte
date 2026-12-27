@@ -90,6 +90,14 @@
             : window.t("common.notRecorded");
     }
 
+    function appHref(it) {
+        var params = new URLSearchParams();
+        if (it.workspace_id) params.set("workspace_id", it.workspace_id);
+        params.set("tracker", it.tracker_id);
+        params.set("app", it.app_id);
+        return "/?" + params.toString();
+    }
+
     onMount(function () {
         window.renderTopbar(window.t("nav.search"));
         var q = new URLSearchParams(location.search).get("q");
@@ -159,12 +167,9 @@
                     <span class="text-xs text-sub">({apps.length})</span>
                 </div>
                 <div class="flex flex-col gap-1">
-                    {#each apps as it (it.tracker_id + ":" + it.app_id)}
+                    {#each apps as it (it.workspace_id + ":" + it.tracker_id + ":" + it.app_id)}
                         <a
-                            href={"/?tracker=" +
-                                encodeURIComponent(it.tracker_id) +
-                                "&app=" +
-                                encodeURIComponent(it.app_id)}
+                            href={appHref(it)}
                             class="wb-card wb-card-row wb-card-bordered wb-hover-border cursor-pointer no-underline"
                         >
                             <div class="wb-card-row-content">
