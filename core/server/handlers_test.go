@@ -519,7 +519,7 @@ func TestHandleSearchTrackerReadFails(t *testing.T) {
 	}
 	s := newTestServer(home)
 	rec := httptest.NewRecorder()
-	s.handleSearch(rec, httptest.NewRequest("GET", "/api/search?q=x", nil))
+	s.handleSearch(rec, httptest.NewRequest("POST", "/api/search", strings.NewReader(`{"q":"x"}`)))
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("tracker 读取失败应返回 500，得到 %d body=%s", rec.Code, rec.Body)
 	}

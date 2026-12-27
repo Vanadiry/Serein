@@ -29,9 +29,7 @@
         loading = true;
         var mySeq = ++seq;
         try {
-            var d =
-                (await window.api("/api/search?q=" + encodeURIComponent(q))) ||
-                {};
+            var d = (await window.apiPost("/api/search", { q: q })) || {};
             if (mySeq !== seq) return;
             apps = d.apps || [];
             rules = d.rules || [];
@@ -181,9 +179,12 @@
                                         {versionText(it.current_version)}
                                     </div>
                                 </div>
-                                {#if it.tracker_name}
+                                {#if it.workspace_name || it.tracker_name}
                                     <span class="wb-card-trailing">
-                                        {it.tracker_name}
+                                        {it.workspace_name ||
+                                            ""}{#if it.workspace_name && it.tracker_name}
+                                            ·
+                                        {/if}{it.tracker_name || ""}
                                     </span>
                                 {/if}
                             </div>

@@ -1,10 +1,14 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -24,8 +28,13 @@ func TestSearchHandler(t *testing.T) {
 	s.config.Serein.Platforms = []string{"macos"}
 
 	search := func(q string) ([]map[string]any, []map[string]any) {
+		t.Helper()
 		rec := httptest.NewRecorder()
-		s.handleSearch(rec, httptest.NewRequest("GET", "/api/search?q="+q, nil))
+		body, _ := json.Marshal(map[string]string{"q": q})
+		s.handleSearch(rec, httptest.NewRequest("POST", "/api/search", bytes.NewReader(body)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("搜索失败 code=%d body=%s", rec.Code, rec.Body)
+		}
 		var out struct {
 			Apps  []map[string]any `json:"apps"`
 			Rules []map[string]any `json:"rules"`
@@ -61,5 +70,45 @@ func TestSearchHandler(t *testing.T) {
 	// 空 q
 	if a, r := search(""); len(a) != 0 || len(r) != 0 {
 		t.Fatalf("空 q 应为空: %v %v", a, r)
+	}
+}
+
+func TestSearchHandlerRejectsInvalidBody(t *testing.T) {
+	s := newTestServer(t.TempDir())
+	rec := httptest.NewRecorder()
+	s.handleSearch(rec, httptest.NewRequest("POST", "/api/search", strings.NewReader(`{bad`)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("非法请求体应返回 400，得到 %d body=%s", rec.Code, rec.Body)
+	}
+}
+
+func TestSearchHandlerNoLimit(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(testWorkspaceDir(home), "tracker")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	b.WriteString("display_name = \"Many\"\n")
+	for i := 0; i < 35; i++ {
+		fmt.Fprintf(&b, "[[tracker]]\napp_id = \"app-%02d\"\n", i)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "many.toml"), []byte(b.String()), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	rec := httptest.NewRecorder()
+	s.handleSearch(rec, httptest.NewRequest("POST", "/api/search", strings.NewReader(`{"q":"app-"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
+	}
+	var out struct {
+		Apps []map[string]any `json:"apps"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Apps) != 35 {
+		t.Fatalf("应返回全部 35 条，实际 %d", len(out.Apps))
 	}
 }

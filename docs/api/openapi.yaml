@@ -546,15 +546,21 @@ paths:
 
   # Search
   /api/search:
-    get:
+    post:
       tags: [Search]
       summary: 搜索规则与所有工作区的 Tracker 条目
-      description: 应用结果跨所有工作区检索，同一应用出现在多个工作区或 Tracker 时分别返回；apps 合计最多 30 条，rules 不受此限制。
-      parameters:
-        - name: q
-          in: query
-          schema: { type: string }
-          description: 关键词，对名称、app_id、描述做不区分大小写的子串匹配。
+      description: 应用结果跨所有工作区检索，同一应用出现在多个工作区或 Tracker 时分别返回；不限制返回条数，匹配多少返回多少。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [q]
+              properties:
+                q:
+                  type: string
+                  description: 关键词，对名称、app_id、描述做不区分大小写的子串匹配。
       responses:
         "200":
           description: OK
@@ -569,6 +575,7 @@ paths:
                   rules:
                     type: array
                     items: { $ref: "#/components/schemas/RuleItem" }
+        "400": { description: 请求体不合法 }
 
   # Download
   /api/file:

@@ -288,7 +288,7 @@ func (s *Server) registerRoutes() {
 
 	s.mux.HandleFunc("GET /api/rules", s.handleRules)
 	s.mux.HandleFunc("POST /api/rules/check", s.handleRulesCheck)
-	s.mux.HandleFunc("GET /api/search", s.handleSearch)
+	s.mux.HandleFunc("POST /api/search", s.handleSearch)
 
 	s.mux.Handle("GET /locales/", http.StripPrefix("/locales/", http.FileServer(http.FS(locales.FS))))
 

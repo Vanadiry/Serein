@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"sort"
 	"strings"
@@ -9,9 +10,17 @@ import (
 	"github.com/vanadiry/serein/core/store"
 )
 
-// GET /api/search?q=  跨所有工作区与 Tracker 搜索应用 + 规则（匹配 name / app_id / 描述）
+// POST /api/search  跨所有工作区与 Tracker 搜索应用 + 规则（匹配 name / app_id / 描述）
 func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	limitBody(w, r)
+	var body struct {
+		Q string `json:"q"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, s.t("errors.invalidBody", nil))
+		return
+	}
+	q := strings.TrimSpace(body.Q)
 	if q == "" {
 		writeJSON(w, http.StatusOK, map[string]any{"apps": []any{}, "rules": []any{}})
 		return
@@ -92,13 +101,6 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		return strings.ToLower(appItems[i].Name) < strings.ToLower(appItems[j].Name)
 	})
 
-	const limit = 30
-	if len(appItems) > limit {
-		appItems = appItems[:limit]
-	}
-	if len(ruleItems) > limit {
-		ruleItems = ruleItems[:limit]
-	}
 	if appItems == nil {
 		appItems = []appHit{}
 	}
