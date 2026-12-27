@@ -320,17 +320,23 @@ func TestBuildCheckList(t *testing.T) {
 	}
 	s := newTestServer(home)
 
-	list := s.buildCheckList(nil, nil)
+	list, err := s.buildCheckList(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(list) != 1 || list[0].id != "apps" || len(list[0].entries) != 2 {
 		t.Fatalf("全量列表: %+v", list)
 	}
 
-	list = s.buildCheckList(nil, map[string][]string{"apps": {"a"}})
+	list, err = s.buildCheckList(nil, map[string][]string{"apps": {"a"}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(list) != 1 || len(list[0].entries) != 1 || list[0].entries[0].AppID != "a" {
 		t.Fatalf("按 id 过滤: %+v", list)
 	}
 
-	if l := s.buildCheckList([]string{"nope"}, nil); len(l) != 0 {
+	if l, err := s.buildCheckList([]string{"nope"}, nil); err != nil || len(l) != 0 {
 		t.Fatalf("不存在的 tracker 应为空: %+v", l)
 	}
 }

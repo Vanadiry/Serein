@@ -132,7 +132,9 @@ paths:
       description: |
         检查 Tracker，异步执行。scope 为 all 时检查全部，为 missing 时只检查当前没有可用结果的项目（含失败项），
         为 failed 时只重新检查上次明确失败的项目，为 trackers 时检查 tracker_ids 指定的 Tracker，
-        为 ids 时按 Tracker 分组检查给定 id。missing / failed 可附带 tracker_ids 限定 Tracker 范围。
+        为 ids 时按工作区与 Tracker 分组检查给定 id。missing / failed 可附带 tracker_ids 限定 Tracker 范围。
+        workspace_id 可指定目标工作区，省略时为当前工作区；all_workspaces 为 true 时检查所有工作区的
+        all / missing / failed，不能与 workspace_id、tracker_ids 或 ids 同时使用。
         进度见 /api/progress/{task_id}。
       requestBody:
         required: true
@@ -145,6 +147,12 @@ paths:
                 scope:
                   type: string
                   enum: [all, missing, failed, trackers, ids]
+                workspace_id:
+                  type: string
+                  description: 目标工作区 id，省略时为当前工作区
+                all_workspaces:
+                  type: boolean
+                  description: 仅用于 scope 为 all / missing / failed，检查所有工作区
                 tracker_ids:
                   type: array
                   items: { type: string }
@@ -152,9 +160,11 @@ paths:
                 ids:
                   type: object
                   additionalProperties:
-                    type: array
-                    items: { type: string }
-                  description: scope 为 ids 时必填，key 为 Tracker 名。
+                    type: object
+                    additionalProperties:
+                      type: array
+                      items: { type: string }
+                  description: "scope 为 ids 时必填，结构为 { workspace_id: { tracker_id: [app_id...] } }"
               example: { scope: "all" }
       responses:
         "200":
@@ -163,6 +173,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TaskResponse"
+        "400": { description: 参数不合法或 all_workspaces 组合冲突 }
+        "404": { description: 工作区不存在 }
   /api/check/confirm:
     post:
       tags: [Check]

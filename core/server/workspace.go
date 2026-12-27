@@ -101,6 +101,28 @@ func (s *Server) workspaceByID(id string) (store.Workspace, string, error) {
 	return w, dir, nil
 }
 
+type workspaceDirPair struct {
+	workspace store.Workspace
+	dir       string
+}
+
+// workspaceDirPairs 返回全部有效工作区及其目录
+func (s *Server) workspaceDirPairs() ([]workspaceDirPair, error) {
+	list, err := store.LoadWorkspaces(s.home)
+	if err != nil {
+		return nil, err
+	}
+	pairs := make([]workspaceDirPair, 0, len(list))
+	for _, w := range list {
+		dir, err := store.WorkspaceDir(s.home, w.ID)
+		if err != nil {
+			return nil, err
+		}
+		pairs = append(pairs, workspaceDirPair{workspace: w, dir: dir})
+	}
+	return pairs, nil
+}
+
 // snapshotWorkspaces 返回当前选中 id 与最新扫描列表；没有有效工作区时 current 为空
 func (s *Server) snapshotWorkspaces() (string, []store.Workspace, error) {
 	list, err := store.LoadWorkspaces(s.home)

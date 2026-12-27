@@ -254,7 +254,7 @@ func TestCheckStateAllChecked(t *testing.T) {
 	// 执行过 scope=all 即进入全部模式，取消也不退回单 Tracker 模式
 	p := progress.NewProgress(0)
 	p.Cancel()
-	s.runCheckAllAsync(nil, p, true, true, true)
+	s.runCheckAllAsync(nil, p, true, true, []string{testWorkspaceID})
 	if !state() {
 		t.Fatal("执行过 scope=all 应标记 all_checked")
 	}

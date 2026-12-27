@@ -53,6 +53,7 @@
     "invalidTrackerName": "Tracker 名称包含不合法字符",
     "invalidWorkspaceId": "工作区 id 不合法",
     "workspaceNotFound": "工作区不存在",
+    "allWorkspacesConflict": "all_workspaces 仅支持 scope 为 all、missing、failed，且不能与 workspace_id、tracker_ids、ids 同时使用",
     "trackerExists": "Tracker 已存在",
     "crossSiteBlocked": "跨站请求已拦截",
     "originNotAllowed": "请求来源不合法",

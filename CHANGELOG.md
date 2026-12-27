@@ -15,6 +15,7 @@
 - 检查数据按工作区隔离，`/api/check/result/{tracker_id}` 支持可选 `workspace_id` 查询参数
 - Tracker 详情行与搜索结果附带工作区和 Tracker 归属字段
 - Tracker 详情、确认版本与编辑接口支持可选 `workspace_id`
+- `POST /api/check` 支持 `all_workspaces` 与按工作区组织的 `ids`，检查错误与完成事件附带工作区信息
 
 ### Fixed
 

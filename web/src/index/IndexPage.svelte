@@ -13,6 +13,7 @@
     let multiSelect = $state(false);
     let selectedTrackers = $state([]);
     let allChecked = $state(false);
+    let currentWorkspaceId = $state("");
 
     let prevMainView = "placeholder";
     let detailSeq = 0;
@@ -693,9 +694,22 @@
         );
     }
 
-    function refreshApp(appId) {
+    async function loadCurrentWorkspace() {
+        try {
+            var data = await window.api("/api/workspaces");
+            currentWorkspaceId = (data && data.current) || "";
+        } catch (e) {
+            window.showRequestError(e);
+        }
+    }
+
+    async function refreshApp(appId) {
+        if (!currentWorkspaceId) await loadCurrentWorkspace();
         runCheck(
-            { scope: "ids", ids: { [currentTracker]: [appId] } },
+            {
+                scope: "ids",
+                ids: { [currentWorkspaceId]: { [currentTracker]: [appId] } }
+            },
             function (cancelled, errs, overflow, empty, lost) {
                 showCheckDone(cancelled, errs, overflow, empty, lost);
                 return finishCheckTracker(cancelled);
@@ -952,6 +966,7 @@
             selectedTrackers,
             allChecked
         });
+        loadCurrentWorkspace();
         loadCheckState();
         loadTrackers();
         (async function () {

@@ -24,7 +24,7 @@ func TestCheckErrorsRideOnDoneEvent(t *testing.T) {
 	report := ce.scoped(tracker)
 	report(CheckError{Name: "整条目失败", Message: "boom"})
 	// 结果里的 per-platform 错误与告警也要收进来
-	recordResultErrors(ce, nil, tracker, tracker, []checker.CheckResponse{{
+	recordResultErrors(ce, nil, testWorkspaceID, "W", tracker, tracker, []checker.CheckResponse{{
 		AppID: "HMCL", Name: "HMCL",
 		Platforms: map[string]checker.CheckPlatform{
 			"windows": {Error: "HTTP 500"},
@@ -79,7 +79,7 @@ func TestCheckErrorsRideOnDoneEvent(t *testing.T) {
 func TestRecordResultErrorsCollectsFailedApps(t *testing.T) {
 	ce := &checkErrs{}
 	failed := &checkTargets{}
-	recordResultErrors(ce, failed, "trk", "Tracker", []checker.CheckResponse{
+	recordResultErrors(ce, failed, testWorkspaceID, "W", "trk", "Tracker", []checker.CheckResponse{
 		{AppID: "bad", Name: "Bad", Platforms: map[string]checker.CheckPlatform{
 			"windows": {Error: "HTTP 500"},
 			"macos":   {LatestVersion: "1"},
@@ -89,7 +89,7 @@ func TestRecordResultErrorsCollectsFailedApps(t *testing.T) {
 		}},
 	})
 	got := failed.snapshot()
-	if len(got) != 1 || len(got["trk"]) != 1 || got["trk"][0] != "bad" {
+	if len(got[testWorkspaceID]) != 1 || len(got[testWorkspaceID]["trk"]) != 1 || got[testWorkspaceID]["trk"][0] != "bad" {
 		t.Fatalf("failed 应只含 bad，实际 %v", got)
 	}
 	if len(ce.snapshot()) != 2 {
@@ -122,7 +122,7 @@ d_position = "(https://example\\.com/[^\"]+)"
 	ce := &checkErrs{}
 	failed := &checkTargets{}
 	tasks := s.buildCheckTasks([]checkAllTracker{{
-		id: "trk", name: "Tracker", typ: "app",
+		workspaceID: testWorkspaceID, workspaceName: "W", id: "trk", name: "Tracker", typ: "app",
 		entries: []store.TrackerEntry{{AppID: "a"}},
 	}}, ce, failed)
 	if len(tasks) != 1 {
@@ -130,7 +130,7 @@ d_position = "(https://example\\.com/[^\"]+)"
 	}
 	tasks[0].reportError(errors.New("boom"))
 	got := failed.snapshot()
-	if len(got["trk"]) != 1 || got["trk"][0] != "a" {
+	if len(got[testWorkspaceID]["trk"]) != 1 || got[testWorkspaceID]["trk"][0] != "a" {
 		t.Fatalf("failed 未记录任务失败: %v", got)
 	}
 	errs := ce.snapshot()

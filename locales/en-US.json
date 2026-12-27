@@ -53,6 +53,7 @@
     "invalidTrackerName": "id contains invalid characters",
     "invalidWorkspaceId": "workspace id is invalid",
     "workspaceNotFound": "workspace not found",
+    "allWorkspacesConflict": "all_workspaces only supports scope all, missing, or failed and cannot be combined with workspace_id, tracker_ids, or ids",
     "trackerExists": "Tracker already exists",
     "crossSiteBlocked": "Cross-site request blocked",
     "originNotAllowed": "Origin not allowed",
