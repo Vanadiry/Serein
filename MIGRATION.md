@@ -2,6 +2,35 @@
 
 [English](docs/en/MIGRATION.md)
 
+## v5
+
+适用于从 v4 升级至 v5。  
+本次启用了工作区目录结构，并移除了部分旧接口与下载器。
+
+### 工作区目录
+
+旧的主目录下 `tracker/`、`user/` 不再读取，程序只读取 `workspaces/<id>/` 下的 Tracker 与用户数据。  
+升级前需要手动迁移：
+
+1. 新建 `workspaces/<id>/`（`<id>` 为工作区目录名，如 `main`）
+2. 将原 `tracker/` 内容移到 `workspaces/<id>/tracker/`
+3. 将原 `user/software.json`、`user/lock.json` 移到 `workspaces/<id>/user/`
+4. 按需在 `workspaces/<id>/workspace.toml` 中配置展示名与排序
+5. 将原 `user/settings/preferences.json` 移到 `settings/preferences.json`
+6. 删除旧的 `tracker/`、`user/` 目录
+
+工作区 ID 即目录名，不能包含路径分隔符。程序启动时若不存在有效工作区，会自动创建 `_default`。  
+程序内不再提供创建 Tracker 的入口与 `POST /api/tracker/new` 接口，需要手动创建 Tracker 文件。
+
+### 移除 NDM 下载器
+
+`downloader.method` 不再支持 `ndm`。请改用 `browser`、`aria2` 或 `command`，例如：
+
+```toml
+[downloader]
+method = ["aria2", "command"]
+```
+
 ## v4.2
 
 适用于从 v4 升级至 v4.2。  
@@ -48,7 +77,6 @@ api_token = "随机令牌"
 | 未配置 `downloader` | 保持默认 |
 | `downloader = ""` | 删除该项，或改为 `method = ["browser"]` |
 | `downloader = "browser"` | 改为 `method = ["browser"]` |
-| `downloader = "ndm"` | 改为 `method = ["ndm"]` |
 | `downloader = "aria2c {url}"`（自定义命令） | 改为 `method = ["command"]` 并配置 `command.args` |
 
 ### aria2
@@ -70,7 +98,7 @@ aria2.secret = "..."
 
 ```toml
 [downloader]
-method = ["aria2", "ndm"]
+method = ["aria2", "command"]
 ```
 
 ### 源配置
