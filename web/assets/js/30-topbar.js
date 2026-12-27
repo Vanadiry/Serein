@@ -51,8 +51,7 @@ function renderWorkspaceSwitcher() {
   btn.title = t("topbar.workspace");
 
   var label = document.createElement("span");
-  label.className = "truncate";
-  label.style.maxWidth = "10rem";
+  label.className = "workspace-switcher-label";
   label.textContent = curWs.name || curWs.id;
   btn.appendChild(label);
 
@@ -85,13 +84,10 @@ function workspaceMenuHtml() {
   var list = workspaceState.list || [];
   var current = workspaceState.current;
   return (
-    '<div class="check-menu-list">' +
+    '<div class="check-menu-list workspace-menu-list">' +
     list
       .map(function (w) {
-        var dot =
-          '<span class="ui-dot' +
-          (w.has_updates ? "" : " is-empty") +
-          '"></span>';
+        var dot = w.has_updates ? '<span class="ui-dot"></span>' : "";
         var cls =
           "check-menu-item workspace-menu-item" +
           (w.id === current ? " is-active" : "");

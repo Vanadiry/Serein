@@ -415,18 +415,26 @@ html.light #index-check-actions .check-more-chevron {
 .ui-dot.is-danger {
   background: var(--wb-danger);
 }
-.ui-dot.is-empty {
-  background: transparent;
-}
 .workspace-switcher-dot {
   margin-left: 2px;
+}
+#workspace-switcher-btn {
+  min-width: 7rem;
+  justify-content: space-between;
+}
+.workspace-switcher-label {
+  white-space: nowrap;
 }
 .workspace-switcher-chevron {
   transition: transform var(--wb-motion-fast, 150ms) ease;
 }
 #workspace-switcher-btn[aria-expanded="true"] .workspace-switcher-chevron,
-#workspace-switcher-btn[data-wb-floating-open="true"] .workspace-switcher-chevron {
+#workspace-switcher-btn[data-wb-floating-open="true"]
+  .workspace-switcher-chevron {
   transform: rotate(180deg);
+}
+.wb-floating-card:has(.workspace-menu-list) {
+  min-width: 7rem;
 }
 .workspace-menu-item {
   display: flex;
@@ -434,13 +442,12 @@ html.light #index-check-actions .check-more-chevron {
   gap: 8px;
 }
 .workspace-menu-item.is-active {
+  background: var(--wb-active-raised, var(--wb-active));
   color: var(--wb-text);
   font-weight: 600;
 }
 .workspace-menu-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 应用列表锁定标记：白图标半透明显示为灰色，浅色模式反转为黑色 */
