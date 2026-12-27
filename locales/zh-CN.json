@@ -211,7 +211,16 @@
     "preRequestNoResult": "未取得前置请求结果",
     "preRequestStepMissing": "未找到 pre_request.{id} 的结果",
     "directMissingVersion": "{typ}：未能提取版本号",
-    "directMissingLink": "{typ}：未能提取下载链接"
+    "directMissingLink": "{typ}：未能提取下载链接",
+    "allWorkspaces": "检查所有工作区",
+    "allWorkspacesMissing": "检查所有工作区无结果项",
+    "allWorkspacesFailed": "检查所有工作区失败项",
+    "allWorkspacesTitle": "检查所有工作区中所有软件的更新",
+    "allWorkspacesMissingTitle": "检查所有工作区中无结果的项目",
+    "allWorkspacesFailedTitle": "重新检查所有工作区中失败的应用",
+    "confirmAllWorkspaces": "将检查所有工作区中所有软件的更新",
+    "confirmAllWorkspacesMissing": "将检查所有工作区中无结果的项目",
+    "confirmAllWorkspacesFailed": "将重新检查所有工作区中失败的应用"
   },
   "software": {
     "statusPrefix": "状态：{status}",

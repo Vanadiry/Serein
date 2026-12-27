@@ -211,7 +211,16 @@
     "preRequestNoResult": "Pre-request result was not obtained",
     "preRequestStepMissing": "No result found for pre_request.{id}",
     "directMissingVersion": "{typ}: failed to extract version",
-    "directMissingLink": "{typ}: failed to extract download link"
+    "directMissingLink": "{typ}: failed to extract download link",
+    "allWorkspaces": "Check All Workspaces",
+    "allWorkspacesMissing": "Check All Workspaces Missing",
+    "allWorkspacesFailed": "Check All Workspaces Failed",
+    "allWorkspacesTitle": "Check updates for all apps in all workspaces",
+    "allWorkspacesMissingTitle": "Check missing items in all workspaces",
+    "allWorkspacesFailedTitle": "Recheck failed apps in all workspaces",
+    "confirmAllWorkspaces": "Check updates for all apps in all workspaces",
+    "confirmAllWorkspacesMissing": "Check missing items in all workspaces",
+    "confirmAllWorkspacesFailed": "Recheck failed apps in all workspaces"
   },
   "software": {
     "statusPrefix": "Status: {status}",

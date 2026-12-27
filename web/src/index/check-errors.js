@@ -28,6 +28,7 @@ export function formatCheckErrors(errs) {
         "]</span>";
     }
     out.push({
+      workspace: e.workspace_name || e.workspace_id || "",
       tracker: e.tracker || "",
       text: label + ": " + msg,
       raw: rawMsg
@@ -102,12 +103,22 @@ export function showCheckDone(cancelled, errs, overflow, empty, lost) {
       lines(tips) +
       "</div>";
   }
+  var workspaceSet = {};
+  items.forEach(function (it) {
+    if (it.workspace) workspaceSet[it.workspace] = true;
+  });
+  var showWorkspace = Object.keys(workspaceSet).length > 1;
   var groups = [];
   var byName = {};
   items.forEach(function (it) {
-    var key = it.tracker || "";
+    var key =
+      (showWorkspace ? it.workspace || "" : "") + "\u0000" + (it.tracker || "");
     if (!byName[key]) {
-      byName[key] = { name: key, lines: [] };
+      var name = it.tracker || "";
+      if (showWorkspace && it.workspace) {
+        name = name ? it.workspace + " / " + name : it.workspace;
+      }
+      byName[key] = { name: name, lines: [] };
       groups.push(byName[key]);
     }
     byName[key].lines.push(it.text);
