@@ -1,8 +1,8 @@
 var workspaceSwitcherSeq = 0;
+var workspaceState = { list: [], current: "" };
+var workspaceSwitcherHandle = null;
 
 async function refreshWorkspaceSwitcher() {
-  var host = document.getElementById("workspace-switcher");
-  if (!host) return;
   var seq = ++workspaceSwitcherSeq;
   var data;
   try {
@@ -10,68 +10,141 @@ async function refreshWorkspaceSwitcher() {
   } catch (e) {
     return;
   }
-  if (seq !== workspaceSwitcherSeq || !document.contains(host)) return;
-  var list = (data && data.workspaces) || [];
-  var current = (data && data.current) || "";
+  if (seq !== workspaceSwitcherSeq) return;
+  workspaceState.list = (data && data.workspaces) || [];
+  workspaceState.current = (data && data.current) || "";
+  renderWorkspaceSwitcher();
+}
+
+function renderWorkspaceSwitcher() {
+  var host = document.getElementById("workspace-switcher");
+  if (!host) return;
+  if (workspaceSwitcherHandle) {
+    try {
+      workspaceSwitcherHandle.destroy();
+    } catch (e) {}
+    workspaceSwitcherHandle = null;
+  }
+  var list = workspaceState.list || [];
   if (list.length <= 1) {
     host.style.display = "none";
     host.innerHTML = "";
     return;
   }
-  var sel = document.getElementById("workspace-select");
-  if (!sel) {
-    sel = document.createElement("select");
-    sel.id = "workspace-select";
-    sel.className = "wb-input";
-    sel.style.cssText =
-      "height:2rem;padding:0 .5rem;font-size:.8125rem;line-height:1.5;";
-    sel.setAttribute("aria-label", t("topbar.workspace"));
-    sel.title = t("topbar.workspace");
-    sel.addEventListener("change", onWorkspaceSelectChange);
-    host.appendChild(sel);
+  var current = workspaceState.current;
+  var curWs = null;
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].id === current) {
+      curWs = list[i];
+      break;
+    }
   }
-  sel.innerHTML = "";
-  list.forEach(function (w) {
-    var opt = document.createElement("option");
-    opt.value = w.id;
-    opt.textContent = w.name || w.id;
-    if (w.id === current) opt.selected = true;
-    sel.appendChild(opt);
+  if (!curWs) curWs = list[0];
+
+  host.innerHTML = "";
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "workspace-switcher-btn";
+  btn.className = "wb-btn wb-btn-ghost";
+  btn.style.cssText = "display:inline-flex;align-items:center;gap:6px;";
+  btn.setAttribute("aria-label", t("topbar.workspace"));
+  btn.title = t("topbar.workspace");
+
+  var label = document.createElement("span");
+  label.className = "truncate";
+  label.style.maxWidth = "10rem";
+  label.textContent = curWs.name || curWs.id;
+  btn.appendChild(label);
+
+  var chevron = document.createElement("img");
+  chevron.src =
+    window.wb && window.wb.iconSrc
+      ? window.wb.iconSrc("chevron-down", "svg/chevron-down.svg")
+      : "/assets/svg/chevron-down.svg";
+  chevron.alt = "";
+  chevron.draggable = false;
+  chevron.className = "w-4 h-4";
+  btn.appendChild(chevron);
+
+  if (curWs.has_updates) {
+    var dot = document.createElement("span");
+    dot.className = "workspace-dot workspace-switcher-dot";
+    btn.appendChild(dot);
+  }
+  host.appendChild(btn);
+  workspaceSwitcherHandle = window.wb.bindFloatingCard(btn, {
+    content: workspaceMenuHtml,
+    placement: "bottom",
+    align: "start",
+    ariaLabel: t("topbar.workspace")
   });
-  sel.value = current;
-  sel.dataset.current = current;
-  sel.disabled = false;
   host.style.display = "inline-flex";
 }
 
-async function onWorkspaceSelectChange(e) {
-  var sel = e.currentTarget;
-  var prev = sel.dataset.current || "";
-  var id = sel.value;
-  if (!id || id === prev) return;
-  sel.disabled = true;
+function workspaceMenuHtml() {
+  var list = workspaceState.list || [];
+  var current = workspaceState.current;
+  return (
+    '<div class="check-menu-list">' +
+    list
+      .map(function (w) {
+        var dot =
+          '<span class="workspace-dot' +
+          (w.has_updates ? "" : " is-empty") +
+          '"></span>';
+        var cls =
+          "check-menu-item workspace-menu-item" +
+          (w.id === current ? " is-active" : "");
+        return (
+          '<button type="button" class="' +
+          cls +
+          '" data-workspace-id="' +
+          escapeAttr(w.id) +
+          '">' +
+          dot +
+          '<span class="workspace-menu-name">' +
+          escapeHtml(w.name || w.id) +
+          "</span></button>"
+        );
+      })
+      .join("") +
+    "</div>"
+  );
+}
+
+async function selectWorkspace(id) {
+  if (!id || id === workspaceState.current) return;
+  var prev = workspaceState.current;
   var res;
   try {
     res = await apiPost("/api/workspaces/select", { id: id });
-  } catch (err) {
-    sel.value = prev;
-    sel.disabled = false;
+  } catch (e) {
     if (typeof showRequestError === "function") showRequestError();
     return;
   }
-  if (!res || res.error) {
-    sel.value = prev;
-    sel.disabled = false;
-    return;
-  }
-  sel.dataset.current = res.current || id;
-  sel.disabled = false;
+  if (!res || res.error) return;
+  workspaceState.current = res.current || id;
+  workspaceState.list = res.workspaces || workspaceState.list;
+  renderWorkspaceSwitcher();
   window.dispatchEvent(
     new CustomEvent("serein:workspace-changed", {
-      detail: { current: sel.dataset.current, previous: prev }
+      detail: { current: workspaceState.current, previous: prev }
     })
   );
 }
+
+document.addEventListener("click", function (e) {
+  if (!e.target || !e.target.closest) return;
+  var item = e.target.closest(
+    ".wb-floating-card .workspace-menu-item[data-workspace-id]"
+  );
+  if (!item) return;
+  var id = item.getAttribute("data-workspace-id");
+  if (workspaceSwitcherHandle) workspaceSwitcherHandle.close();
+  selectWorkspace(id);
+});
+
+window.refreshWorkspaceSwitcher = refreshWorkspaceSwitcher;
 
 // 顶栏
 function renderTopbar(current) {

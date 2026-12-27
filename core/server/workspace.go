@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/vanadiry/serein/core/log"
 	"github.com/vanadiry/serein/core/store"
 	"github.com/vanadiry/serein/locales"
 )
@@ -16,8 +17,9 @@ var (
 )
 
 type workspaceItem struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	HasUpdates bool   `json:"has_updates"`
 }
 
 type workspaceResponse struct {
@@ -25,12 +27,38 @@ type workspaceResponse struct {
 	Workspaces []workspaceItem `json:"workspaces"`
 }
 
-func workspaceItems(list []store.Workspace) []workspaceItem {
+func (s *Server) workspaceItems(list []store.Workspace) []workspaceItem {
 	out := make([]workspaceItem, 0, len(list))
 	for _, w := range list {
-		out = append(out, workspaceItem{ID: w.ID, Name: w.DisplayName()})
+		item := workspaceItem{ID: w.ID, Name: w.DisplayName()}
+		if dir, err := store.WorkspaceDir(s.home, w.ID); err == nil {
+			item.HasUpdates = s.workspaceHasUpdates(w.ID, dir)
+		}
+		out = append(out, item)
 	}
 	return out
+}
+
+// workspaceHasUpdates 报告工作区缓存里是否存在可确认的更新（锁定应用不计入）
+func (s *Server) workspaceHasUpdates(workspaceID, base string) bool {
+	locked, err := store.LoadLockedApps(base)
+	if err != nil {
+		log.LogfWarn("[workspace] load locked apps %s: %v", workspaceID, err)
+		locked = map[string]bool{}
+	}
+	s.resultsMu.RLock()
+	defer s.resultsMu.RUnlock()
+	for key, bucket := range s.results {
+		if key.workspaceID != workspaceID {
+			continue
+		}
+		for _, resp := range bucket {
+			if hasActionableUpdate(resp, locked) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func findWorkspace(list []store.Workspace, id string) (store.Workspace, bool) {
@@ -148,7 +176,7 @@ func (s *Server) handleWorkspaces(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, workspaceResponse{Current: current, Workspaces: workspaceItems(list)})
+	writeJSON(w, http.StatusOK, workspaceResponse{Current: current, Workspaces: s.workspaceItems(list)})
 }
 
 // POST /api/workspaces/select
@@ -182,7 +210,7 @@ func (s *Server) handleWorkspaceSelect(w http.ResponseWriter, r *http.Request) {
 	s.workspaceMu.Lock()
 	s.currentWorkspace = w2.ID
 	s.workspaceMu.Unlock()
-	writeJSON(w, http.StatusOK, workspaceResponse{Current: w2.ID, Workspaces: workspaceItems(list)})
+	writeJSON(w, http.StatusOK, workspaceResponse{Current: w2.ID, Workspaces: s.workspaceItems(list)})
 }
 
 // workspaceErrorStatus 将工作区解析错误映射为 HTTP 状态码

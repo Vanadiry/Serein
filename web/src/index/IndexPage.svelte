@@ -40,6 +40,9 @@
     async function loadTrackers() {
         try {
             trackers = (await window.api("/api/tracker/list/all")) || [];
+            if (typeof window.refreshWorkspaceSwitcher === "function") {
+                window.refreshWorkspaceSwitcher();
+            }
         } catch (e) {
             window.showRequestError(e);
         }
@@ -524,8 +527,10 @@
         else if (action === "selected-missing") checkSelected("missing");
         else if (action === "selected-failed") checkSelected("failed");
         else if (action === "all-workspaces") checkAllWorkspaces("all");
-        else if (action === "all-workspaces-missing") checkAllWorkspaces("missing");
-        else if (action === "all-workspaces-failed") checkAllWorkspaces("failed");
+        else if (action === "all-workspaces-missing")
+            checkAllWorkspaces("missing");
+        else if (action === "all-workspaces-failed")
+            checkAllWorkspaces("failed");
     }
 
     function onTopbarActionsClick(e) {

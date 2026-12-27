@@ -194,7 +194,11 @@ paths:
               additionalProperties: { type: string }
               properties:
                 app_id: { type: string }
-                workspace_id: { type: string, description: 目标工作区 id，省略时为当前工作区 }
+                workspace_id:
+                  {
+                    type: string,
+                    description: 目标工作区 id，省略时为当前工作区,
+                  }
       responses:
         "200":
           description: OK
@@ -230,7 +234,11 @@ paths:
               required: [app_id]
               properties:
                 app_id: { type: string }
-                workspace_id: { type: string, description: 目标工作区 id，省略时为当前工作区 }
+                workspace_id:
+                  {
+                    type: string,
+                    description: 目标工作区 id，省略时为当前工作区,
+                  }
                 locked: { type: boolean, description: 仅修改锁状态时传入 }
                 versions:
                   type: object
@@ -251,7 +259,10 @@ paths:
                     description: 编辑后的版本号，含服务端写入的 _confirmed_at
                     additionalProperties: { type: string }
                   locked: { type: boolean }
-        "400": { description: 缺少 app_id、locked/versions 均为空或 workspace_id 不合法 }
+        "400":
+          {
+            description: 缺少 app_id、locked/versions 均为空或 workspace_id 不合法,
+          }
         "404": { description: 工作区不存在 }
         "500": { description: 写入失败 }
   /api/check/state:
@@ -666,6 +677,11 @@ components:
       properties:
         id: { type: string }
         name: { type: string }
+        has_updates:
+          {
+            type: boolean,
+            description: 该工作区缓存中是否存在未锁定的可确认更新,
+          }
     WorkspaceResponse:
       type: object
       properties:

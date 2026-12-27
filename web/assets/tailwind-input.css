@@ -403,6 +403,36 @@ html.light #index-check-actions .check-more-chevron {
   cursor: not-allowed;
 }
 
+/* 工作区更新圆点 */
+.workspace-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--wb-warning);
+  flex-shrink: 0;
+}
+.workspace-dot.is-empty {
+  background: transparent;
+}
+.workspace-switcher-dot {
+  margin-left: 2px;
+}
+.workspace-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workspace-menu-item.is-active {
+  color: var(--wb-text);
+  font-weight: 600;
+}
+.workspace-menu-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* 应用列表锁定标记：白图标半透明显示为灰色，浅色模式反转为黑色 */
 .lock-mark img {
   display: block;

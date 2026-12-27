@@ -315,6 +315,42 @@ func TestCheckStateIsolatedByWorkspace(t *testing.T) {
 	}
 }
 
+func TestWorkspaceHasUpdatesFlag(t *testing.T) {
+	home := t.TempDir()
+	ensureTestWorkspace(home)
+	secondDir := writeTestWorkspace(t, home, "second", 1)
+	if err := store.SaveLockedApps(secondDir, map[string]bool{"locked": true}); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	s.registerRoutes()
+
+	s.setCheckResults(store.DefaultWorkspaceID, "t", []checker.CheckResponse{{
+		AppID:     "a",
+		Platforms: map[string]checker.CheckPlatform{"windows": {VersionStatus: checker.VersionStatusUpdate}},
+	}})
+	s.setCheckResults("second", "t", []checker.CheckResponse{{
+		AppID:     "locked",
+		Platforms: map[string]checker.CheckPlatform{"windows": {VersionStatus: checker.VersionStatusUpdate}},
+	}})
+	rec := httptest.NewRecorder()
+	s.mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/workspaces", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
+	}
+	got := decodeWorkspaceResponse(t, rec)
+	byID := map[string]bool{}
+	for _, w := range got.Workspaces {
+		byID[w.ID] = w.HasUpdates
+	}
+	if !byID[store.DefaultWorkspaceID] {
+		t.Fatal("默认工作区应有更新圆点")
+	}
+	if byID["second"] {
+		t.Fatal("仅锁定应用的更新不应显示圆点")
+	}
+}
+
 func TestTrackerDetailAndEditsAcceptWorkspaceID(t *testing.T) {
 	home := t.TempDir()
 	defaultDir := ensureTestWorkspace(home)
