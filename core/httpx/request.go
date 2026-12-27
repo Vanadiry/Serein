@@ -21,15 +21,28 @@ const (
 	maxErrBodyBytes = 8 << 10 // 错误响应体上限 8KB
 )
 
+type urlFlight struct {
+	done     chan struct{}
+	body     []byte
+	err      error
+	waiters  int
+	cancel   context.CancelFunc
+	finished bool
+}
+
 var (
 	urlCache = make(map[string][]byte)
+	inflight = make(map[string]*urlFlight)
 	cacheMu  sync.Mutex
+	cacheGen uint64
 )
 
 // ClearURLCache 清空 URL 请求缓存。check-all 调用前清一次，批量内共享去重
 func ClearURLCache() {
 	cacheMu.Lock()
 	urlCache = make(map[string][]byte)
+	inflight = make(map[string]*urlFlight)
+	cacheGen++
 	cacheMu.Unlock()
 }
 
@@ -43,6 +56,7 @@ func CheckStatus(resp *http.Response) error {
 }
 
 // Request 发起 GET 请求，带响应大小限制，并缓存结果
+// 同一 method + URL + UA + headers 的在途请求会合并为一次上游请求
 // SSRF 校验在 RoundTrip 层统一做（见 guardTransport），这里不再重复
 func Request(ctx context.Context, client *http.Client, rawURL, ua string, headers map[string]string) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
@@ -68,8 +82,64 @@ func Request(ctx context.Context, client *http.Client, rawURL, ua string, header
 		cacheMu.Unlock()
 		return body, nil
 	}
+	if f, ok := inflight[key]; ok {
+		f.waiters++
+		cacheMu.Unlock()
+		return waitURLFlight(ctx, f)
+	}
+	flightCtx, cancel := context.WithCancel(context.Background())
+	f := &urlFlight{done: make(chan struct{}), waiters: 1, cancel: cancel}
+	gen := cacheGen
+	inflight[key] = f
 	cacheMu.Unlock()
 
+	go func() {
+		defer cancel()
+		flightReq, reqErr := http.NewRequestWithContext(flightCtx, req.Method, rawURL, nil)
+		var body []byte
+		var reqErr2 error
+		if reqErr != nil {
+			reqErr2 = reqErr
+		} else {
+			flightReq.Header = req.Header.Clone()
+			body, reqErr2 = doRequest(client, flightReq)
+		}
+
+		cacheMu.Lock()
+		if reqErr2 == nil && cacheGen == gen {
+			urlCache[key] = body
+		}
+		if inflight[key] == f {
+			delete(inflight, key)
+		}
+		f.body = body
+		f.err = reqErr2
+		f.finished = true
+		close(f.done)
+		cacheMu.Unlock()
+	}()
+
+	return waitURLFlight(ctx, f)
+}
+
+func waitURLFlight(ctx context.Context, f *urlFlight) ([]byte, error) {
+	select {
+	case <-f.done:
+		return f.body, f.err
+	case <-ctx.Done():
+		cacheMu.Lock()
+		if !f.finished {
+			f.waiters--
+			if f.waiters <= 0 {
+				f.cancel()
+			}
+		}
+		cacheMu.Unlock()
+		return nil, ctx.Err()
+	}
+}
+
+func doRequest(client *http.Client, req *http.Request) ([]byte, error) {
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -79,7 +149,6 @@ func Request(ctx context.Context, client *http.Client, rawURL, ua string, header
 	if err := CheckStatus(resp); err != nil {
 		return nil, err
 	}
-
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxRespBytes+1))
 	if err != nil {
 		return nil, err
@@ -87,11 +156,6 @@ func Request(ctx context.Context, client *http.Client, rawURL, ua string, header
 	if len(body) > maxRespBytes {
 		return nil, fmt.Errorf("%s", locales.Get("httpx.responseTooLarge", map[string]any{"limit": maxRespBytes}))
 	}
-
-	cacheMu.Lock()
-	urlCache[key] = body
-	cacheMu.Unlock()
-
 	return body, nil
 }
 
