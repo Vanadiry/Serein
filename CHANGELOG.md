@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [v4.2.0] - 2026-12-27
+
+> 本次新增了一些配置，详见[迁移说明](MIGRATION.md)
 
 ### Added
 
