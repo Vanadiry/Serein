@@ -5,6 +5,40 @@ info:
 servers:
   - url: http://127.0.0.1:12510
 paths:
+  # Workspace
+  /api/workspaces:
+    get:
+      tags: [Workspace]
+      summary: 列出工作区与当前选中工作区
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceResponse"
+  /api/workspaces/select:
+    post:
+      tags: [Workspace]
+      summary: 切换当前工作区（仅保存在服务端内存）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceResponse"
+        "400": { description: id 缺失或不合法 }
+        "404": { description: 工作区不存在 }
   # Tracker
   /api/tracker/list/all:
     get:
@@ -598,6 +632,19 @@ paths:
 
 components:
   schemas:
+    Workspace:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+    WorkspaceResponse:
+      type: object
+      properties:
+        current: { type: string }
+        workspaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/Workspace"
     TaskResponse:
       type: object
       properties:

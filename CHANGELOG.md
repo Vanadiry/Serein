@@ -6,6 +6,10 @@
 
 - Tracker 与用户数据改为存放在 `workspaces/<id>/` 目录中
 
+### Added
+
+- 新增 `/api/workspaces` 与 `/api/workspaces/select` 接口，用于查询和切换当前工作区
+
 ### Fixed
 
 - 修复 Windows 上 Tracker 路径为普通文件时被静默当成空目录的问题

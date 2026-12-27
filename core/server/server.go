@@ -59,6 +59,10 @@ type Server struct {
 	// 当前生效语言
 	locale atomic.Value
 
+	// 当前工作区 id，仅保存在进程内存
+	workspaceMu      sync.RWMutex
+	currentWorkspace string
+
 	// userMu 保护 user/software.json（已确认的版本号）的读改写全过程
 	// 读和写都要加锁，不只是防“后写覆盖先写”
 	// LoadUserData 读到解析不了的文件会把它改名留档，这时另一个请求若正在往同一路径写
@@ -258,6 +262,9 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/call/browser", s.handleCallBrowser)
 	s.mux.HandleFunc("POST /api/call/downloader", s.handleCallDownloader)
 	s.mux.HandleFunc("GET /api/file", s.handleFile)
+
+	s.mux.HandleFunc("GET /api/workspaces", s.handleWorkspaces)
+	s.mux.HandleFunc("POST /api/workspaces/select", s.handleWorkspaceSelect)
 
 	s.mux.HandleFunc("GET /api/tracker/list/all", s.handleTrackerListAll)
 	s.mux.HandleFunc("GET /api/tracker/list/{tracker_id}", s.handleTrackerListByID)

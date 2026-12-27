@@ -51,6 +51,8 @@
     "onlyLocal": "Only available locally",
     "missingId": "missing id",
     "invalidTrackerName": "id contains invalid characters",
+    "invalidWorkspaceId": "workspace id is invalid",
+    "workspaceNotFound": "workspace not found",
     "trackerExists": "Tracker already exists",
     "crossSiteBlocked": "Cross-site request blocked",
     "originNotAllowed": "Origin not allowed",
