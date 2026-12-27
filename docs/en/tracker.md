@@ -4,7 +4,7 @@
 
 [简体中文](../tracker.md)
 
-Tracker files are stored in the `tracker` directory of the home directory. Each `.toml` file is one Tracker, and you can create multiple files.
+Tracker files are stored under `workspaces/<id>/tracker/` in a workspace. Each `.toml` file is one Tracker, and you can create multiple files.
 
 The basic format is:
 
@@ -12,15 +12,19 @@ The basic format is:
 display_name = "Tracker Name"  # Optional, for frontend display only
 order = 1                      # Optional, sort order (smaller numbers first)
 type = "app"                   # Optional, Tracker type (defaults to app, or msvsix / openvsx)
+download_dir = ""              # Optional, default download directory for this Tracker
 
 [[tracker]]
 app_id = "vanadiry-seshat"
 platforms = ["macos"]          # Platforms to track.
+download_dir = ""              # Optional, entry-level directory overriding the Tracker top-level
 
 [[tracker]]
 app_id = "vanadiry-serein"
 platforms = ["windows", "linux"]
 ```
+
+A Tracker's `download_dir` applies after the global and workspace directories; the entry-level value overrides the Tracker top-level rather than joining. See [Configuration](config.md) and [Downloader](downloader.md) for path syntax, relative/absolute handling, and fallback rules.
 
 `platforms` in a Tracker takes precedence over `platforms` in the configuration file.  
 If the configuration file tracks platforms A and B, but the Tracker only specifies A, only platform A updates will be checked.  

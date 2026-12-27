@@ -16,14 +16,24 @@ The array is tried in order; if one item fails, continue to the next. If all fai
 [downloader]
 method = ["aria2", "command"]
 # browser requires no extra configuration
+# download_dir = ""              # Global base download directory; leave empty to follow the downloader
 
 # aria2.endpoint is the JSON-RPC address; defaults to http://127.0.0.1:6800/jsonrpc when omitted
 aria2.endpoint = "http://127.0.0.1:6800/jsonrpc"
 # aria2.secret is a required secret
 aria2.secret = "xxx"
-# command.args is an argument array; first item is the program path; {url} is replaced with the download link; path may contain spaces
-command.args = ["aria2c", "{url}"]
+# command.args is an argument array; first item is the program path
+# {url} is replaced with the download link; {dir} is replaced with the resolved download directory (empty when unresolved)
+command.args = ["aria2c", "--dir={dir}", "{url}"]
 ```
+
+## Download Directory
+
+See [Configuration](config.md) and [Tracker](tracker.md) for download directory resolution rules.
+
+- `aria2`: passed through `options.dir`
+- `command`: replaces `{dir}` with the final directory
+- `browser`: ignored
 
 ## Mister Download Manager
 

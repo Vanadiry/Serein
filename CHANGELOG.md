@@ -14,6 +14,7 @@
 
 - 新增 `/api/workspaces` 与 `/api/workspaces/select` 接口，用于查询和切换当前工作区
 - 新增工作区切换下拉框
+- 支持 `[downloader].download_dir`、工作区与 Tracker 的 `download_dir`，aria2 与 command 下载器接收解析后的目录
 
 ### Changed
 
@@ -25,6 +26,7 @@
 - 检查菜单新增跨工作区检查全部、缺失项与失败项入口，跨工作区错误按工作区分组显示
 - 检查状态接口补充所有工作区的无结果项与失败项数量，检查菜单跨工作区项显示数量
 - `workspace.toml` 支持 `name` 配置工作区展示名，未配置时使用目录名
+- 远程访问时统一使用浏览器打开，不调用本机下载器
 
 ### Fixed
 

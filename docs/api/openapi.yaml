@@ -616,7 +616,11 @@ paths:
     post:
       tags: [Download]
       summary: 发送到下载器
-      description: 按 downloader 配置顺序分发。下载器运行失败时继续下一项，最终回落到浏览器。
+      description: |
+        按 downloader 配置顺序分发。下载器运行失败时继续下一项，最终回落到浏览器。
+        workspace_id / tracker_id / app_id 三个标识齐全且有效时，按 1. 全局 2. 工作区 3. Tracker/条目 顺序解析下载目录；
+        任一缺失或解析失败时回退到全局 download_dir（全局为空则不传目录），并通过前端事件报告错误。
+        仅本机访问可用，远程访问时前端直接使用浏览器打开。
       requestBody:
         required: true
         content:
@@ -626,6 +630,10 @@ paths:
               required: [url]
               properties:
                 url: { type: string, description: http(s) 绝对地址 }
+                workspace_id: { type: string, description: 工作区 id }
+                tracker_id:
+                  { type: string, description: Tracker 文件名（不含 .toml） }
+                app_id: { type: string, description: 应用 ID }
       responses:
         "200":
           description: OK
