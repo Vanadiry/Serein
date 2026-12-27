@@ -54,6 +54,7 @@
     "trackerExists": "Tracker 已存在",
     "crossSiteBlocked": "跨站请求已拦截",
     "originNotAllowed": "请求来源不合法",
+    "hostNotAllowed": "请求 Host 不合法",
     "unknownSyncType": "未知同步类型，应当为 rules 或 profile",
     "syncRulesRunning": "已有规则同步任务正在运行",
     "sourceDevNotConfigured": "未配置 source_dev",

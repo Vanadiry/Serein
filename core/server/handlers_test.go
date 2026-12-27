@@ -491,6 +491,101 @@ func TestSameOriginGuard(t *testing.T) {
 	}
 }
 
+func TestNormalizeHost(t *testing.T) {
+	cases := map[string]string{
+		"localhost:12510":  "localhost",
+		"[::1]:12510":      "::1",
+		"LOCALHOST.:12510": "localhost",
+		"127.0.0.1":        "127.0.0.1",
+		"  [::1]  ":        "::1",
+		"":                 "",
+	}
+	for in, want := range cases {
+		if got := normalizeHost(in); got != want {
+			t.Errorf("normalizeHost(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestHostGuard(t *testing.T) {
+	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
+	newGuard := func(host string) http.Handler {
+		s := &Server{config: store.Config{Serein: store.SereinConfig{Host: host, Port: 12510}}}
+		return s.hostGuard(next)
+	}
+	serve := func(h http.Handler, host string) int {
+		r := httptest.NewRequest("GET", "http://example/x", nil)
+		r.Host = host
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		return rec.Code
+	}
+
+	h := newGuard("127.0.0.1")
+	for _, host := range []string{
+		"127.0.0.1:12510",
+		"localhost:12510",
+		"[::1]:12510",
+		"LOCALHOST:12510",
+		"localhost.:12510",
+	} {
+		if code := serve(h, host); code != http.StatusOK {
+			t.Errorf("Host %q 应放行，得到 %d", host, code)
+		}
+	}
+	for _, host := range []string{
+		"evil.example:12510",
+		"evil.example",
+		"127.0.0.1.evil.com:12510",
+		"evil.localhost:12510",
+		"",
+	} {
+		if code := serve(h, host); code != http.StatusForbidden {
+			t.Errorf("Host %q 应拒绝，得到 %d", host, code)
+		}
+	}
+
+	// 配置具体监听主机时允许它，并拒绝子域伪造
+	h = newGuard("192.168.1.50")
+	if code := serve(h, "192.168.1.50:12510"); code != http.StatusOK {
+		t.Errorf("配置监听主机应放行，得到 %d", code)
+	}
+	if code := serve(h, "192.168.1.50.evil.com:12510"); code != http.StatusForbidden {
+		t.Errorf("伪造子域应拒绝，得到 %d", code)
+	}
+
+	// 通配监听地址不能进入白名单，否则 DNS rebinding 仍可绕过
+	set := buildAllowedHosts(store.Config{Serein: store.SereinConfig{Host: "0.0.0.0", Port: 12510}})
+	if _, ok := set["0.0.0.0"]; ok {
+		t.Error("通配地址 0.0.0.0 不应加入 Host 白名单")
+	}
+	set = buildAllowedHosts(store.Config{Serein: store.SereinConfig{Host: "::", Port: 12510}})
+	if _, ok := set["::"]; ok {
+		t.Error("通配地址 :: 不应加入 Host 白名单")
+	}
+
+	// DNS rebinding：同源 POST 即使通过 sameOriginGuard，也要被 hostGuard 拦住
+	s := &Server{config: store.Config{Serein: store.SereinConfig{Host: "127.0.0.1", Port: 12510}}}
+	chain := s.hostGuard(s.sameOriginGuard(next))
+	r := httptest.NewRequest("POST", "http://evil.example:12510/api/call/downloader", nil)
+	r.Header.Set("Sec-Fetch-Site", "same-origin")
+	r.Header.Set("Origin", "http://evil.example:12510")
+	rec := httptest.NewRecorder()
+	chain.ServeHTTP(rec, r)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("DNS rebinding 请求应被拒绝，得到 %d", rec.Code)
+	}
+	// 正常的本机同源 POST 不受影响
+	r = httptest.NewRequest("POST", "http://localhost:12510/api/call/downloader", nil)
+	r.Header.Set("Sec-Fetch-Site", "same-origin")
+	r.Header.Set("Origin", "http://localhost:12510")
+	rec = httptest.NewRecorder()
+	chain.ServeHTTP(rec, r)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("本机同源 POST 应放行，得到 %d", rec.Code)
+	}
+}
+
 func TestWithCORS(t *testing.T) {
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
 	h := withCORS()(next)

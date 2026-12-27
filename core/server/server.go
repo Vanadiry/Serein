@@ -29,12 +29,13 @@ import (
 )
 
 type Server struct {
-	home       string
-	config     store.Config
-	mux        *http.ServeMux
-	webFS      fs.FS
-	ln         net.Listener
-	actualAddr string
+	home         string
+	config       store.Config
+	allowedHosts map[string]struct{}
+	mux          *http.ServeMux
+	webFS        fs.FS
+	ln           net.Listener
+	actualAddr   string
 
 	rulesMu sync.RWMutex
 	rules   map[string]store.Rule
@@ -145,6 +146,92 @@ func withCORS() func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// normalizeHost 提取 Host 的主机部分并规范化，去掉端口、方括号、大小写与末尾点
+func normalizeHost(raw string) string {
+	h := strings.TrimSpace(raw)
+	if h == "" {
+		return ""
+	}
+	if host, _, err := net.SplitHostPort(h); err == nil {
+		h = host
+	} else if strings.HasPrefix(h, "[") && strings.HasSuffix(h, "]") {
+		h = strings.TrimSuffix(strings.TrimPrefix(h, "["), "]")
+	}
+	if i := strings.LastIndex(h, "%"); i >= 0 {
+		h = h[:i]
+	}
+	h = strings.TrimSuffix(strings.ToLower(h), ".")
+	if h == "" {
+		return ""
+	}
+	if ip := net.ParseIP(h); ip != nil {
+		return ip.String()
+	}
+	return h
+}
+
+// addAllowedHost 加入 Host 白名单，通配监听地址不加入，避免白名单失效
+func addAllowedHost(set map[string]struct{}, raw string) {
+	h := normalizeHost(raw)
+	if h == "" || h == "0.0.0.0" || h == "::" {
+		return
+	}
+	set[h] = struct{}{}
+}
+
+// buildAllowedHosts 构造允许访问本服务的 Host 白名单
+// 包含本机回环别名、配置的监听主机、本机网卡地址与本机主机名
+// 不解析请求 Host，避免攻击者域名重新解析到本机后被误放行
+func buildAllowedHosts(cfg store.Config) map[string]struct{} {
+	set := make(map[string]struct{})
+	for _, h := range []string{"127.0.0.1", "localhost", "::1"} {
+		addAllowedHost(set, h)
+	}
+	host := normalizeHost(cfg.Serein.Host)
+	if host != "" && host != "0.0.0.0" && host != "::" {
+		addAllowedHost(set, host)
+	}
+	if addrs, err := net.InterfaceAddrs(); err == nil {
+		for _, addr := range addrs {
+			switch v := addr.(type) {
+			case *net.IPNet:
+				if !v.IP.IsUnspecified() {
+					addAllowedHost(set, v.IP.String())
+				}
+			case *net.IPAddr:
+				if !v.IP.IsUnspecified() {
+					addAllowedHost(set, v.IP.String())
+				}
+			}
+		}
+	}
+	if name, err := os.Hostname(); err == nil {
+		addAllowedHost(set, name)
+		short := strings.SplitN(name, ".", 2)[0]
+		if short != "" {
+			addAllowedHost(set, short)
+			addAllowedHost(set, short+".local")
+		}
+	}
+	return set
+}
+
+// hostGuard 校验 Host 白名单，防止 DNS rebinding 借浏览器访问本机接口
+func (s *Server) hostGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		allowed := s.allowedHosts
+		if allowed == nil {
+			allowed = buildAllowedHosts(s.config)
+		}
+		h := normalizeHost(r.Host)
+		if _, ok := allowed[h]; !ok || h == "" {
+			writeError(w, http.StatusForbidden, s.t("errors.hostNotAllowed", nil))
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // sameOriginGuard CSRF
@@ -344,7 +431,15 @@ func New(home string, webFS fs.FS) (*Server, error) {
 	} else {
 		log.LogfWarn("[profile] %v", profileErr)
 	}
-	s := &Server{home: home, config: cfg, mux: http.NewServeMux(), webFS: webFS, rules: make(map[string]store.Rule), results: make(map[string]map[string]checker.CheckResponse)}
+	s := &Server{
+		home:         home,
+		config:       cfg,
+		allowedHosts: buildAllowedHosts(cfg),
+		mux:          http.NewServeMux(),
+		webFS:        webFS,
+		rules:        make(map[string]store.Rule),
+		results:      make(map[string]map[string]checker.CheckResponse),
+	}
 	if profileErr == nil {
 		s.setProfile(profile)
 	}
@@ -474,7 +569,7 @@ func (s *Server) Serve() error {
 			return err
 		}
 	}
-	srv := newHTTPServer(withCORS()(s.sameOriginGuard(loggingMiddleware(s.mux))))
+	srv := newHTTPServer(s.hostGuard(withCORS()(s.sameOriginGuard(loggingMiddleware(s.mux)))))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

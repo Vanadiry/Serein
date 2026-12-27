@@ -54,6 +54,7 @@
     "trackerExists": "Tracker already exists",
     "crossSiteBlocked": "Cross-site request blocked",
     "originNotAllowed": "Origin not allowed",
+    "hostNotAllowed": "Invalid request Host",
     "unknownSyncType": "unknown sync type: must be rules or profile",
     "syncRulesRunning": "A rule sync task is already running",
     "sourceDevNotConfigured": "source_dev is not configured",
