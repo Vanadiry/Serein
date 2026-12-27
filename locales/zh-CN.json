@@ -346,6 +346,8 @@
     "programNotFound": "未找到 {program}",
     "programStartFailed": "无法启动 {program}",
     "aria2EndpointInvalid": "downloader.aria2.endpoint 不合法",
+    "contextMissing": "下载请求缺少 workspace_id、tracker_id 或 app_id，已回退到全局下载目录",
+    "contextResolveFailed": "无法解析下载上下文（{detail}），已回退到全局下载目录",
     "aria2ConnectFailed": "连接失败：{detail}",
     "aria2ReadFailed": "读取响应失败：{detail}",
     "aria2InvalidResponse": "响应不合法",

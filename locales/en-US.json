@@ -346,6 +346,8 @@
     "programNotFound": "Program not found: {program}",
     "programStartFailed": "Failed to start {program}",
     "aria2EndpointInvalid": "downloader.aria2.endpoint is invalid",
+    "contextMissing": "Download request is missing workspace_id, tracker_id, or app_id; fell back to the global download directory",
+    "contextResolveFailed": "Failed to resolve download context ({detail}); fell back to the global download directory",
     "aria2ConnectFailed": "Connection failed: {detail}",
     "aria2ReadFailed": "Failed to read response: {detail}",
     "aria2InvalidResponse": "Invalid response",

@@ -225,6 +225,17 @@ func workspaceErrorStatus(err error) int {
 	}
 }
 
+func (s *Server) workspaceErrorText(err error) string {
+	switch {
+	case errors.Is(err, errInvalidWorkspaceID):
+		return s.t("errors.invalidWorkspaceId", nil)
+	case errors.Is(err, errWorkspaceNotFound):
+		return s.t("errors.workspaceNotFound", nil)
+	default:
+		return err.Error()
+	}
+}
+
 func (s *Server) writeWorkspaceError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, errInvalidWorkspaceID):
