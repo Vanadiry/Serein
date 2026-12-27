@@ -19,7 +19,7 @@ platforms = ["macos", "windows"] # 全局平台偏好，可被 Tracker 中的记
 # allow_private = false          # 是否允许访问私网与保留地址
 
 [downloader]
-# method = ["browser"]            # 下载器数组：browser | ndm | aria2 | command，按顺序回退到浏览器
+# method = ["browser"]            # 下载器数组：browser | aria2 | command，按顺序回退到浏览器
 # aria2.endpoint = "http://127.0.0.1:6800/jsonrpc" # JSON-RPC 地址
 # aria2.secret = "xxx"            # 密钥
 # command.args = ["aria2c", "{url}"] # 第一项为程序路径，{url} 会替换为下载链接，路径可包含空格

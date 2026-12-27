@@ -21,7 +21,7 @@ platforms = ["macos", "windows"] # Global platform preference; can be overridden
 # allow_private = false          # Whether to allow access to private and reserved addresses
 
 [downloader]
-# method = ["browser"]            # Downloader array: browser | ndm | aria2 | command; falls back to browser in order
+# method = ["browser"]            # Downloader array: browser | aria2 | command; falls back to browser in order
 # aria2.endpoint = "http://127.0.0.1:6800/jsonrpc" # JSON-RPC address
 # aria2.secret = "xxx"            # Secret
 # command.args = ["aria2c", "{url}"] # First item is the program path; {url} is replaced with the download link; path may contain spaces

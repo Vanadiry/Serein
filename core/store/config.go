@@ -172,7 +172,7 @@ func (c Config) Validate() []string {
 	usedDownloaders := map[string]bool{}
 	for _, dl := range c.Downloader.EffectiveDownloaders() {
 		switch dl {
-		case "browser", "ndm", "aria2", "command":
+		case "browser", "aria2", "command":
 			usedDownloaders[dl] = true
 		default:
 			errs = append(errs, locales.Get("store.downloaderMethodInvalid", map[string]any{"method": dl}))

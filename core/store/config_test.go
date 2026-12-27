@@ -63,7 +63,7 @@ func TestDownloadConfigParse(t *testing.T) {
 	// method 只接受数组
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
-	if err := os.WriteFile(path, []byte("[downloader]\nmethod = \"ndm\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("[downloader]\nmethod = \"browser\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := LoadConfig(dir); err == nil {
@@ -127,6 +127,7 @@ func TestValidateDownloadConfig(t *testing.T) {
 	}{
 		{"默认浏览器合法", base(), ""},
 		{"未识别下载器", base("aria2", "aria1"), "downloader.method"},
+		{"已移除的 ndm 下载器", base("ndm"), "downloader.method"},
 		{"空字符串下载器", base(""), "downloader.method"},
 		{"aria2 缺少密钥", base("aria2"), "downloader.aria2.secret 不能为空"},
 		{"aria2 非法端点", func() Config {

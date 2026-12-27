@@ -337,8 +337,6 @@
   },
   "download": {
     "openedInBrowser": "已在浏览器中打开",
-    "ndmNotRunning": "Neat Download Manager 未运行",
-    "sentNdm": "已发送到 Neat Download Manager",
     "aria2Failed": "aria2 RPC 调用失败",
     "sentAria2": "已发送到 aria2",
     "commandInvoked": "已调用 {program}",
@@ -449,7 +447,7 @@
     "hostRequired": "serein.host 不能为空",
     "portRange": "serein.port 值为 {port}，不合法，应当在 1 到 65535 之间",
     "concurrencyRange": "{field} 值为 {value}，不合法，应当大于等于 1",
-    "downloaderMethodInvalid": "downloader.method 值 {method} 不合法，应当为 browser、ndm、aria2 或 command",
+    "downloaderMethodInvalid": "downloader.method 值 {method} 不合法，应当为 browser、aria2 或 command",
     "aria2EndpointInvalid": "downloader.aria2.endpoint 不合法，应当为 http 或 https 地址",
     "aria2SecretRequired": "downloader.aria2.secret 不能为空",
     "commandArgsRequired": "downloader.command.args 不能为空",

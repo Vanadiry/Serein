@@ -2,10 +2,13 @@
 
 ## [Unreleased]
 
+> 从 v4 升级前请阅读[迁移说明](MIGRATION.md)。
+
 ### Breaking Changes
 
 - Tracker 与用户数据改为存放在 `workspaces/<id>/` 目录中
 - 移除 `POST /api/tracker/new` 与前端新建 Tracker 入口
+- 移除 NDM 下载器支持
 
 ### Added
 

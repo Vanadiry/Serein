@@ -5,7 +5,6 @@
 在 `[downloader]` 节配置 `method` 数组，留空则为默认：
 
 - `browser`（默认）：在浏览器中打开下载链接
-- `ndm`：发送到 Neat Download Manager
 - `aria2`：发送到 aria2 RPC
 - `command`：调用本地命令
 
@@ -14,7 +13,7 @@
 ```toml
 [downloader]
 method = ["aria2", "command"]
-# ndm 与 browser 不需要额外配置
+# browser 不需要额外配置
 
 # aria2.endpoint 为 JSON-RPC 地址，省略时为 http://127.0.0.1:6800/jsonrpc
 aria2.endpoint = "http://127.0.0.1:6800/jsonrpc"

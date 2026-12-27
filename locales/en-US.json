@@ -337,8 +337,6 @@
   },
   "download": {
     "openedInBrowser": "Opened in browser",
-    "ndmNotRunning": "Neat Download Manager is not running",
-    "sentNdm": "Sent to Neat Download Manager",
     "aria2Failed": "aria2 RPC call failed",
     "sentAria2": "Sent to aria2",
     "commandInvoked": "Invoked {program}",
@@ -449,7 +447,7 @@
     "hostRequired": "serein.host cannot be empty",
     "portRange": "serein.port value {port} is invalid; expected 1 to 65535",
     "concurrencyRange": "{field} value {value} is invalid; expected >= 1",
-    "downloaderMethodInvalid": "downloader.method value {method} is invalid; expected browser, ndm, aria2, or command",
+    "downloaderMethodInvalid": "downloader.method value {method} is invalid; expected browser, aria2, or command",
     "aria2EndpointInvalid": "downloader.aria2.endpoint is invalid; expected an http or https URL",
     "aria2SecretRequired": "downloader.aria2.secret cannot be empty",
     "commandArgsRequired": "downloader.command.args cannot be empty",

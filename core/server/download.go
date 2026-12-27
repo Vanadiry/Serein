@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gorilla/websocket"
 	"github.com/vanadiry/serein/core/log"
 	"github.com/vanadiry/serein/core/store"
 )
@@ -52,14 +51,6 @@ func (s *Server) dispatchDownload(targetURL string) (string, string) {
 		case "browser":
 			openBrowser(targetURL)
 			return "ok", s.t("download.openedInBrowser", nil)
-
-		case "ndm":
-			if err := sendToNDM(targetURL); err != nil {
-				log.LogfWarn("[download] ndm: %v", err)
-				failures = append(failures, s.t("download.ndmNotRunning", nil))
-				continue
-			}
-			return "ok", s.t("download.sentNdm", nil)
 
 		case "aria2":
 			if err := s.sendToAria2(s.config.Downloader.Aria2, targetURL); err != nil {
@@ -170,16 +161,3 @@ func (s *Server) sendToAria2(cfg store.Aria2DownloadConfig, targetURL string) er
 	return nil
 }
 
-func sendToNDM(url string) error {
-	dialer := websocket.Dialer{
-		Subprotocols:     []string{"neatextension.v1"},
-		HandshakeTimeout: 5 * time.Second,
-	}
-	conn, _, err := dialer.Dial("ws://127.0.0.1:10007/download", nil)
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-	msg := fmt.Sprintf("1:GET\r\n2:%s\r\n6:normal\r\nReferer: %s\r\n", url, url)
-	return conn.WriteMessage(websocket.TextMessage, []byte(msg))
-}

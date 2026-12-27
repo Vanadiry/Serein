@@ -13,7 +13,6 @@ func TestDownloaderDisplay(t *testing.T) {
 	}{
 		{nil, "浏览器"},
 		{store.DownloaderList{"browser"}, "浏览器"},
-		{store.DownloaderList{"ndm"}, "Neat Download Manager"},
 		{store.DownloaderList{"aria2"}, "aria2"},
 		{store.DownloaderList{"command"}, "自定义命令"},
 		{store.DownloaderList{"aria2", "command"}, "aria2 → 自定义命令"},
@@ -33,7 +32,7 @@ func TestDownloaderType(t *testing.T) {
 	}{
 		{nil, "browser"},
 		{store.DownloaderList{"browser"}, "browser"},
-		{store.DownloaderList{"ndm"}, "downloader"},
+		{store.DownloaderList{"aria2"}, "downloader"},
 		{store.DownloaderList{"aria2", "browser"}, "downloader"},
 		{store.DownloaderList{"browser", "aria2"}, "browser"},
 	}
@@ -47,7 +46,7 @@ func TestDownloaderType(t *testing.T) {
 
 func TestDownloaderUses(t *testing.T) {
 	cfg := store.DownloaderConfig{Method: store.DownloaderList{"aria2", "command"}}
-	if !downloaderUses(cfg, "aria2") || !downloaderUses(cfg, "command") || downloaderUses(cfg, "ndm") {
+	if !downloaderUses(cfg, "aria2") || !downloaderUses(cfg, "command") || downloaderUses(cfg, "browser") {
 		t.Error("aria2 与 command 应视为使用中")
 	}
 	cfg.Method = store.DownloaderList{"browser", "aria2"}

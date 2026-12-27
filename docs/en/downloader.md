@@ -7,7 +7,6 @@
 Configure the `method` array in the `[downloader]` section; leaving it empty uses the default:
 
 - `browser` (default): open the download link in the browser
-- `ndm`: send to Neat Download Manager
 - `aria2`: send to aria2 RPC
 - `command`: invoke a local command
 
@@ -16,7 +15,7 @@ The array is tried in order; if one item fails, continue to the next. If all fai
 ```toml
 [downloader]
 method = ["aria2", "command"]
-# ndm and browser require no extra configuration
+# browser requires no extra configuration
 
 # aria2.endpoint is the JSON-RPC address; defaults to http://127.0.0.1:6800/jsonrpc when omitted
 aria2.endpoint = "http://127.0.0.1:6800/jsonrpc"

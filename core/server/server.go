@@ -364,8 +364,6 @@ func (s *Server) downloaderLabel(method string) string {
 	switch method {
 	case "browser":
 		return s.t("download.browserLabel", nil)
-	case "ndm":
-		return "Neat Download Manager"
 	case "aria2":
 		return "aria2"
 	case "command":
@@ -407,7 +405,7 @@ func downloaderType(cfg store.DownloaderConfig) string {
 		return "browser"
 	}
 	switch methods[0] {
-	case "ndm", "aria2", "command":
+	case "aria2", "command":
 		return "downloader"
 	default:
 		return "browser"

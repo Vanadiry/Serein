@@ -97,12 +97,12 @@ func TestHandleConfig(t *testing.T) {
 
 	// 单下载器
 	cfg := store.Config{Downloader: store.DownloaderConfig{
-		Method: store.DownloaderList{"ndm"},
+		Method: store.DownloaderList{"browser"},
 		Aria2:  store.Aria2DownloadConfig{Secret: "unused"},
 	}}
 	kv, _ = load(t, cfg)
-	if kv["downloader"] != "Neat Download Manager" {
-		t.Errorf("ndm 下载器 = %q", kv["downloader"])
+	if kv["downloader"] != "浏览器" {
+		t.Errorf("browser 下载器 = %q", kv["downloader"])
 	}
 	if _, ok := kv["aria2_endpoint"]; ok {
 		t.Error("未列出的 aria2 配置不应展示")
@@ -774,7 +774,7 @@ func TestServeAppJS(t *testing.T) {
 		"assets/app.min.js": &fstest.MapFile{Data: []byte(`var a="__DL__";var b="__DL_TYPE__";`)},
 	}
 	s := &Server{webFS: webFS, config: store.Config{}}
-	s.config.Downloader.Method = store.DownloaderList{"ndm"}
+	s.config.Downloader.Method = store.DownloaderList{"aria2"}
 	s.config.Serein.APIToken = "tok123"
 
 	rec := httptest.NewRecorder()
@@ -782,7 +782,7 @@ func TestServeAppJS(t *testing.T) {
 		t.Fatal("应处理 app.min.js")
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `"Neat Download Manager"`) || !strings.Contains(body, `"downloader"`) {
+	if !strings.Contains(body, `"aria2"`) || !strings.Contains(body, `"downloader"`) {
 		t.Fatalf("注入结果 = %q", body)
 	}
 	if !strings.HasPrefix(body, `window.SEREIN_API_TOKEN="tok123";`+"\n") {
