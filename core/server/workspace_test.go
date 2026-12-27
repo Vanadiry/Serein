@@ -73,7 +73,7 @@ func TestHandleWorkspacesListAndSelect(t *testing.T) {
 		t.Fatalf("工作区排序异常: %+v", got.Workspaces)
 	}
 	if got.Workspaces[1].Name != store.DefaultWorkspaceID {
-		t.Fatalf("展示名应暂用 id: %+v", got.Workspaces[1])
+		t.Fatalf("未配置 name 时展示名应使用目录名: %+v", got.Workspaces[1])
 	}
 
 	// 切换后当前工作区与数据都跟着变

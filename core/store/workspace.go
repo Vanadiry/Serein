@@ -18,6 +18,7 @@ import (
 const DefaultWorkspaceID = "_default"
 
 const DefaultWorkspaceTOML = `# Serein 工作区
+# name = ""            # 可选，工作区展示名，留空则使用目录名
 order = 0            # 排序号，数字小的在前
 # download_dir = ""  # 下载目录基础路径，可留空
 `
@@ -25,15 +26,22 @@ order = 0            # 排序号，数字小的在前
 // Workspace 工作区元信息；id 即目录名
 type Workspace struct {
 	ID          string `json:"id"`
+	Name        string `json:"name"`
 	Order       int    `json:"order"`
 	DownloadDir string `json:"-"`
 }
 
-// DisplayName 展示名暂用 id
-func (w Workspace) DisplayName() string { return w.ID }
+// DisplayName 返回工作区展示名，未配置时使用目录名
+func (w Workspace) DisplayName() string {
+	if name := strings.TrimSpace(w.Name); name != "" {
+		return name
+	}
+	return w.ID
+}
 
 // workspaceMeta workspace.toml 的字段
 type workspaceMeta struct {
+	Name        string `toml:"name"`
 	Order       int    `toml:"order"`
 	DownloadDir string `toml:"download_dir"`
 }
@@ -135,7 +143,7 @@ func LoadWorkspaces(home string) ([]Workspace, error) {
 			continue
 		}
 		clearWorkspaceWarn(metaPath)
-		list = append(list, Workspace{ID: id, Order: meta.Order, DownloadDir: meta.DownloadDir})
+		list = append(list, Workspace{ID: id, Name: strings.TrimSpace(meta.Name), Order: meta.Order, DownloadDir: meta.DownloadDir})
 	}
 	sort.Slice(list, func(i, j int) bool {
 		if list[i].Order != list[j].Order {

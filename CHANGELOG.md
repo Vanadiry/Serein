@@ -18,6 +18,7 @@
 - Tracker 详情、确认版本与编辑接口支持可选 `workspace_id`
 - `POST /api/check` 支持 `all_workspaces` 与按工作区组织的 `ids`，检查错误与完成事件附带工作区信息
 - 检查菜单新增跨工作区检查全部、缺失项与失败项入口，跨工作区错误按工作区分组显示
+- `workspace.toml` 支持 `name` 配置工作区展示名，未配置时使用目录名
 
 ### Fixed
 

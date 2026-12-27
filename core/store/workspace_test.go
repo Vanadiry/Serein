@@ -88,7 +88,7 @@ func TestInitRecreatesDefaultOnlyWhenNoWorkspace(t *testing.T) {
 
 func TestLoadWorkspacesSortsAndSkipsInvalid(t *testing.T) {
 	home := t.TempDir()
-	writeWorkspaceMeta(t, home, "b", "order = 1\ndownload_dir = \"/tmp/b\"\n")
+	writeWorkspaceMeta(t, home, "b", "name = \"乙工作区\"\norder = 1\ndownload_dir = \"/tmp/b\"\n")
 	writeWorkspaceMeta(t, home, "a", "order = 1\n")
 	writeWorkspaceMeta(t, home, "c", "order = 0\n")
 	writeWorkspaceMeta(t, home, "broken", "order = [\n")
@@ -108,6 +108,12 @@ func TestLoadWorkspacesSortsAndSkipsInvalid(t *testing.T) {
 	}
 	if list[2].DownloadDir != "/tmp/b" {
 		t.Fatalf("download_dir 未解析: %+v", list[2])
+	}
+	if list[2].Name != "乙工作区" || list[2].DisplayName() != "乙工作区" {
+		t.Fatalf("name 未解析: %+v", list[2])
+	}
+	if list[1].Name != "" || list[1].DisplayName() != "a" {
+		t.Fatalf("未配置 name 应回落到目录名: %+v", list[1])
 	}
 
 	// 再次扫描同一个坏状态不应重复发事件
