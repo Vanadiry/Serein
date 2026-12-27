@@ -418,10 +418,6 @@ html.light #index-check-actions .check-more-chevron {
 .workspace-switcher-dot {
   margin-left: 2px;
 }
-#workspace-switcher-btn {
-  min-width: 7rem;
-  justify-content: space-between;
-}
 .workspace-switcher-label {
   white-space: nowrap;
 }

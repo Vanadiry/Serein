@@ -121,6 +121,35 @@ func TestHandleCheckCrossWorkspaceScopes(t *testing.T) {
 	}
 }
 
+func TestHandleCheckStateAllWorkspaceCounts(t *testing.T) {
+	home := t.TempDir()
+	defaultDir := ensureTestWorkspace(home)
+	secondDir := writeTestWorkspace(t, home, "second", 1)
+	// VSIX Tracker 的条目始终可检查，不依赖规则文件
+	writeRawTracker(t, defaultDir, "v", "display_name = \"V\"\ntype = \"msvsix\"\n\n[tracker]\napp_id = [\"a.b\", \"c.d\"]\n")
+	writeRawTracker(t, secondDir, "v", "display_name = \"V\"\ntype = \"msvsix\"\n\n[tracker]\napp_id = [\"x.y\"]\n")
+	s := newTestServer(home)
+	s.registerRoutes()
+	s.mergeFailedState("second", map[string][]string{"v": {"x.y"}}, map[string][]string{"v": {"x.y"}})
+
+	rec := httptest.NewRecorder()
+	s.mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/check/state", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
+	}
+	var out struct {
+		AllChecked bool `json:"all_checked"`
+		AllMissing int  `json:"all_workspaces_missing"`
+		AllFailed  int  `json:"all_workspaces_failed"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.AllMissing != 3 || out.AllFailed != 1 {
+		t.Fatalf("所有工作区统计异常: %+v body=%s", out, rec.Body)
+	}
+}
+
 func TestCheckTargetsNestedWorkspace(t *testing.T) {
 	var f checkTargets
 	f.add("w1", "t", "a")

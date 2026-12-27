@@ -13,6 +13,7 @@
     let multiSelect = $state(false);
     let selectedTrackers = $state([]);
     let allChecked = $state(false);
+    let allWorkspaceCounts = $state({ missing: 0, failed: 0 });
     let currentWorkspaceId = $state("");
     let workspaces = $state([]);
 
@@ -33,7 +34,8 @@
             multiSelect,
             selectedTrackers,
             allChecked,
-            workspaces
+            workspaces,
+            allWorkspaceCounts
         });
     });
 
@@ -52,6 +54,10 @@
         try {
             var st = await window.api("/api/check/state");
             allChecked = !!(st && st.all_checked);
+            allWorkspaceCounts = {
+                missing: Number(st && st.all_workspaces_missing) || 0,
+                failed: Number(st && st.all_workspaces_failed) || 0
+            };
         } catch (e) {
             window.showRequestError(e);
         }
@@ -321,6 +327,7 @@
             return sum + checkableCount(t);
         }, 0);
         var multiWorkspace = (st.workspaces || []).length > 1;
+        var wsCounts = st.allWorkspaceCounts || { missing: 0, failed: 0 };
         return {
             cur: cur,
             actions: {
@@ -384,15 +391,23 @@
                 },
                 allWorkspacesMissing: {
                     action: "all-workspaces-missing",
-                    label: window.t("check.allWorkspacesMissing"),
-                    enabled: multiWorkspace,
-                    title: window.t("check.allWorkspacesMissingTitle")
+                    label: window.t("check.allWorkspacesMissing", {
+                        count: wsCounts.missing
+                    }),
+                    enabled: multiWorkspace && wsCounts.missing > 0,
+                    title: window.t("check.allWorkspacesMissingTitle", {
+                        count: wsCounts.missing
+                    })
                 },
                 allWorkspacesFailed: {
                     action: "all-workspaces-failed",
-                    label: window.t("check.allWorkspacesFailed"),
-                    enabled: multiWorkspace,
-                    title: window.t("check.allWorkspacesFailedTitle")
+                    label: window.t("check.allWorkspacesFailed", {
+                        count: wsCounts.failed
+                    }),
+                    enabled: multiWorkspace && wsCounts.failed > 0,
+                    title: window.t("check.allWorkspacesFailedTitle", {
+                        count: wsCounts.failed
+                    })
                 }
             }
         };
@@ -713,9 +728,13 @@
     function checkAllWorkspaces(scope) {
         var msg;
         if (scope === "missing") {
-            msg = window.t("check.confirmAllWorkspacesMissing");
+            msg = window.t("check.confirmAllWorkspacesMissing", {
+                count: allWorkspaceCounts.missing
+            });
         } else if (scope === "failed") {
-            msg = window.t("check.confirmAllWorkspacesFailed");
+            msg = window.t("check.confirmAllWorkspacesFailed", {
+                count: allWorkspaceCounts.failed
+            });
         } else {
             msg = window.t("check.confirmAllWorkspaces");
         }
@@ -1062,7 +1081,8 @@
             multiSelect,
             selectedTrackers,
             allChecked,
-            workspaces
+            workspaces,
+            allWorkspaceCounts
         });
         loadCurrentWorkspace();
         loadCheckState();

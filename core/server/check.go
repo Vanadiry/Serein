@@ -1599,6 +1599,31 @@ func (s *Server) isAllChecked(workspaceID string) bool {
 	return s.allChecked[workspaceID]
 }
 
+// allWorkspaceCheckCounts 统计所有工作区的无结果项与失败项数量
+func (s *Server) allWorkspaceCheckCounts() (missing, failed int, err error) {
+	pairs, err := s.workspaceDirPairs()
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, p := range pairs {
+		missingList, err := s.buildMissingCheckListForWorkspace(p.workspace, p.dir)
+		if err != nil {
+			return 0, 0, err
+		}
+		for _, tr := range missingList {
+			missing += len(tr.entries)
+		}
+		failedList, err := s.buildFailedCheckListForWorkspace(p.workspace, p.dir, nil)
+		if err != nil {
+			return 0, 0, err
+		}
+		for _, tr := range failedList {
+			failed += len(tr.entries)
+		}
+	}
+	return missing, failed, nil
+}
+
 // GET /api/check/state
 func (s *Server) handleCheckState(w http.ResponseWriter, r *http.Request) {
 	ws, _, err := s.resolveWorkspace()
@@ -1606,8 +1631,15 @@ func (s *Server) handleCheckState(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	missing, failed, err := s.allWorkspaceCheckCounts()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"all_checked": s.isAllChecked(ws.ID),
+		"all_checked":            s.isAllChecked(ws.ID),
+		"all_workspaces_missing": missing,
+		"all_workspaces_failed":  failed,
 	})
 }
 

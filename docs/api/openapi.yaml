@@ -269,7 +269,7 @@ paths:
     get:
       tags: [Check]
       summary: 读取检查状态
-      description: 状态只存在于内存中，进程重启后重置，按当前工作区统计。all_checked 表示本轮进程内当前工作区是否完整执行过 scope=all 的检查（取消不算）。
+      description: 状态只存在于内存中，进程重启后重置，按当前工作区统计。all_checked 表示本轮进程内当前工作区是否完整执行过 scope=all 的检查（取消不算）。all_workspaces_missing / all_workspaces_failed 为所有工作区的无结果项与失败项总数。
       responses:
         "200":
           description: OK
@@ -279,6 +279,8 @@ paths:
                 type: object
                 properties:
                   all_checked: { type: boolean }
+                  all_workspaces_missing: { type: integer }
+                  all_workspaces_failed: { type: integer }
   /api/check/result/{tracker_id}:
     get:
       tags: [Check]
