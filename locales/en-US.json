@@ -577,6 +577,7 @@
     "trackerParsePrefix": "Failed to parse tracker file {path}",
     "lockReadFailed": "Failed to read lock data",
     "readTrackerDirFailed": "Failed to read tracker directory",
+    "trackerNotDir": "Tracker path {path} is not a directory",
     "walkRuleDirFailed": "Failed to walk rule directory",
     "walkRulesFailed": "Failed to walk rule directory",
     "mkdirFailed": "Failed to create directory {path}",

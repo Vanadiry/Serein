@@ -80,14 +80,28 @@ func decodeTrackerFile(path string) (trackerMeta, []TrackerEntry, error) {
 	return meta, a.Trackers, nil
 }
 
-// LoadAllTrackerInfo 扫描 base/tracker/ 下所有 .toml，返回文件元信息列表
-func LoadAllTrackerInfo(base string) ([]TrackerInfo, error) {
+// trackerDirEntries 读取 base/tracker 目录项，路径不是目录时返回错误
+// Windows 上 os.ReadDir 对普通文件不会报错，会把它当成只有一个非 .toml 条目的目录，必须显式检查
+func trackerDirEntries(base string) ([]os.DirEntry, error) {
 	dir := filepath.Join(base, "tracker")
-	entries, err := os.ReadDir(dir)
+	info, err := os.Stat(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil
 		}
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("%s", locales.Get("store.trackerNotDir", map[string]any{"path": dir}))
+	}
+	return os.ReadDir(dir)
+}
+
+// LoadAllTrackerInfo 扫描 base/tracker/ 下所有 .toml，返回文件元信息列表
+func LoadAllTrackerInfo(base string) ([]TrackerInfo, error) {
+	dir := filepath.Join(base, "tracker")
+	entries, err := trackerDirEntries(base)
+	if err != nil {
 		return nil, fmt.Errorf("%s: %w", locales.Get("store.readTrackerDirFailed", nil), err)
 	}
 
@@ -133,11 +147,8 @@ func LoadTrackerFile(base, name string) ([]TrackerEntry, error) {
 
 func loadTrackerFiles(base, name string) ([]TrackerEntry, error) {
 	dir := filepath.Join(base, "tracker")
-	entries, err := os.ReadDir(dir)
+	entries, err := trackerDirEntries(base)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
 		return nil, fmt.Errorf("read tracker dir: %w", err)
 	}
 

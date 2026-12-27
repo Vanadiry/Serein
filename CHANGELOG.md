@@ -6,6 +6,10 @@
 
 - Tracker 与用户数据改为存放在 `workspaces/<id>/` 目录中
 
+### Fixed
+
+- 修复 Windows 上 Tracker 路径为普通文件时被静默当成空目录的问题
+
 ## [v4.2.0] - 2026-12-27
 
 > 本次新增了一些配置，详见[迁移说明](MIGRATION.md)

@@ -577,6 +577,7 @@
     "trackerParsePrefix": "解析 tracker 文件失败 {path}",
     "lockReadFailed": "读取锁定数据失败",
     "readTrackerDirFailed": "读取 Tracker 目录失败",
+    "trackerNotDir": "Tracker 路径 {path} 不是目录",
     "walkRuleDirFailed": "遍历规则目录失败",
     "walkRulesFailed": "遍历规则目录失败",
     "mkdirFailed": "创建目录 {path} 失败",
