@@ -16,6 +16,9 @@ func TestSearchHandler(t *testing.T) {
 		[]byte("display_name = \"A\"\n[[tracker]]\napp_id = \"Firefox\"\n[[tracker]]\napp_id = \"VLC\"\n"), 0644)
 	os.WriteFile(filepath.Join(home, "rules", "Firefox.toml"),
 		[]byte("[info]\napp_id = \"Firefox\"\nname = \"Firefox\"\ndescription = \"浏览器\"\nplatforms = [\"macos\"]\n"), 0644)
+	secondDir := writeTestWorkspace(t, home, "second", 1)
+	os.WriteFile(filepath.Join(secondDir, "tracker", "b.toml"),
+		[]byte("display_name = \"B\"\n[[tracker]]\napp_id = \"Other\"\n"), 0644)
 
 	s := newTestServer(home)
 	s.config.Serein.Platforms = []string{"macos"}
@@ -49,6 +52,11 @@ func TestSearchHandler(t *testing.T) {
 	apps, rules = search("vlc")
 	if len(apps) != 1 || apps[0]["app_id"] != "VLC" || len(rules) != 0 {
 		t.Fatalf("app_id 匹配 apps=%v rules=%v", apps, rules)
+	}
+	// 跨所有工作区检索，结果带工作区归属
+	apps, rules = search("other")
+	if len(apps) != 1 || apps[0]["app_id"] != "Other" || apps[0]["workspace_id"] != "second" || apps[0]["workspace_name"] != "second" || apps[0]["tracker_id"] != "b" {
+		t.Fatalf("跨工作区搜索异常: apps=%v rules=%v", apps, rules)
 	}
 	// 空 q
 	if a, r := search(""); len(a) != 0 || len(r) != 0 {

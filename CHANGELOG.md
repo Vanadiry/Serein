@@ -9,6 +9,7 @@
 ### Added
 
 - 新增 `/api/workspaces` 与 `/api/workspaces/select` 接口，用于查询和切换当前工作区
+- 新增工作区切换下拉框
 
 ### Changed
 

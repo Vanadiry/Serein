@@ -1,3 +1,78 @@
+var workspaceSwitcherSeq = 0;
+
+async function refreshWorkspaceSwitcher() {
+  var host = document.getElementById("workspace-switcher");
+  if (!host) return;
+  var seq = ++workspaceSwitcherSeq;
+  var data;
+  try {
+    data = await api("/api/workspaces");
+  } catch (e) {
+    return;
+  }
+  if (seq !== workspaceSwitcherSeq || !document.contains(host)) return;
+  var list = (data && data.workspaces) || [];
+  var current = (data && data.current) || "";
+  if (list.length <= 1) {
+    host.style.display = "none";
+    host.innerHTML = "";
+    return;
+  }
+  var sel = document.getElementById("workspace-select");
+  if (!sel) {
+    sel = document.createElement("select");
+    sel.id = "workspace-select";
+    sel.className = "wb-input";
+    sel.style.cssText =
+      "height:2rem;padding:0 .5rem;font-size:.8125rem;line-height:1.5;";
+    sel.setAttribute("aria-label", t("topbar.workspace"));
+    sel.title = t("topbar.workspace");
+    sel.addEventListener("change", onWorkspaceSelectChange);
+    host.appendChild(sel);
+  }
+  sel.innerHTML = "";
+  list.forEach(function (w) {
+    var opt = document.createElement("option");
+    opt.value = w.id;
+    opt.textContent = w.name || w.id;
+    if (w.id === current) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  sel.value = current;
+  sel.dataset.current = current;
+  sel.disabled = false;
+  host.style.display = "inline-flex";
+}
+
+async function onWorkspaceSelectChange(e) {
+  var sel = e.currentTarget;
+  var prev = sel.dataset.current || "";
+  var id = sel.value;
+  if (!id || id === prev) return;
+  sel.disabled = true;
+  var res;
+  try {
+    res = await apiPost("/api/workspaces/select", { id: id });
+  } catch (err) {
+    sel.value = prev;
+    sel.disabled = false;
+    if (typeof showRequestError === "function") showRequestError();
+    return;
+  }
+  if (!res || res.error) {
+    sel.value = prev;
+    sel.disabled = false;
+    return;
+  }
+  sel.dataset.current = res.current || id;
+  sel.disabled = false;
+  window.dispatchEvent(
+    new CustomEvent("serein:workspace-changed", {
+      detail: { current: sel.dataset.current, previous: prev }
+    })
+  );
+}
+
 // 顶栏
 function renderTopbar(current) {
   const tb = document.getElementById("topbar");
@@ -29,6 +104,7 @@ function renderTopbar(current) {
       <div class="wb-topbar-inner relative">
         <div class="wb-topbar-group">
           <h1 class="text-lg font-bold shrink-0"><a href="/" class="no-underline">Serein</a></h1>
+          <div id="workspace-switcher" class="items-center" style="display:none"></div>
         </div>
         <nav class="wb-topbar-group">
           <a href="/" class="${navCls("/")}">${t("nav.apps")}</a>
@@ -55,6 +131,7 @@ function renderTopbar(current) {
         </nav>
       </div>
     </div>`;
+  refreshWorkspaceSwitcher();
   if (isRules) {
     document.getElementById("btn-sync").addEventListener("click", function () {
       confirmDialog(t("topbar.confirmSyncRules"), syncRules, {

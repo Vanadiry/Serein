@@ -953,12 +953,31 @@
         };
     }
 
+    function onWorkspaceChanged(e) {
+        currentWorkspaceId = (e && e.detail && e.detail.current) || "";
+        detailSeq++;
+        trackers = [];
+        currentTracker = null;
+        checkResults = {};
+        softwareList = [];
+        detailLoaded = false;
+        multiSelect = false;
+        selectedTrackers = [];
+        allChecked = false;
+        loadCheckState();
+        loadTrackers();
+    }
+
     onMount(function () {
         window.renderTopbar(window.t("nav.apps"));
         window.loadTrackers = loadTrackers;
         var slot = document.getElementById("index-check-actions");
         if (slot) slot.addEventListener("click", onTopbarActionsClick);
         document.addEventListener("click", onCheckMenuClick);
+        document.addEventListener(
+            "serein:workspace-changed",
+            onWorkspaceChanged
+        );
         renderCheckActions({
             trackers,
             currentTracker,
@@ -989,6 +1008,10 @@
         detailSeq++;
         destroyCheckMenu();
         document.removeEventListener("click", onCheckMenuClick);
+        document.removeEventListener(
+            "serein:workspace-changed",
+            onWorkspaceChanged
+        );
         var slot = document.getElementById("index-check-actions");
         if (slot) {
             slot.removeEventListener("click", onTopbarActionsClick);

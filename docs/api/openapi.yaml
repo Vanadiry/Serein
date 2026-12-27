@@ -551,8 +551,8 @@ paths:
   /api/search:
     get:
       tags: [Search]
-      summary: 搜索规则与 Tracker 条目
-      description: apps 合计最多 30 条，rules 不受此限制。
+      summary: 搜索规则与所有工作区的 Tracker 条目
+      description: 应用结果跨所有工作区检索，同一应用出现在多个工作区或 Tracker 时分别返回；apps 合计最多 30 条，rules 不受此限制。
       parameters:
         - name: q
           in: query

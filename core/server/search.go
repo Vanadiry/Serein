@@ -9,7 +9,7 @@ import (
 	"github.com/vanadiry/serein/core/store"
 )
 
-// GET /api/search?q=  跨 Tracker 搜索应用 + 规则（匹配 name / app_id / 描述）
+// GET /api/search?q=  跨所有工作区与 Tracker 搜索应用 + 规则（匹配 name / app_id / 描述）
 func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if q == "" {
@@ -19,7 +19,7 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	ql := strings.ToLower(q)
 	rules := s.getRules()
 
-	// 规则命中
+	// 规则命中（全局共享）
 	var ruleHits []store.Rule
 	for _, rule := range rules {
 		if textMatches(ql, rule.Info.Name, rule.Info.AppID, rule.Info.Description) {
@@ -28,7 +28,7 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	ruleItems := formatRuleList(s.home, ruleHits)
 
-	// 应用命中（遍历所有 Tracker）
+	// 应用命中（遍历所有工作区下的所有 Tracker）
 	type appHit struct {
 		WorkspaceID    string            `json:"workspace_id"`
 		WorkspaceName  string            `json:"workspace_name"`
@@ -39,50 +39,53 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		TrackerName    string            `json:"tracker_name"`
 		CurrentVersion map[string]string `json:"current_version"`
 	}
-	ws, base, err := s.resolveWorkspace()
+	pairs, err := s.workspaceDirPairs()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	infos, err := store.LoadAllTrackerInfo(base)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	userData := s.loadUserDataAt(base)
 	var appItems []appHit
-	for _, ti := range infos {
-		entries, err := store.LoadTrackerFile(base, ti.ID)
+	for _, p := range pairs {
+		ws, base := p.workspace, p.dir
+		infos, err := store.LoadAllTrackerInfo(base)
 		if err != nil {
-			log.LogfWarn("[search] load tracker %s: %v", ti.ID, err)
-			continue
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
 		}
-		for _, e := range entries {
-			name := e.AppID
-			desc := ""
-			if rule, ok := rules[e.AppID]; ok {
-				name = rule.Info.Name
-				desc = rule.Info.Description
-			}
-			if !textMatches(ql, e.AppID, name, desc) {
+		userData := s.loadUserDataAt(base)
+		for _, ti := range infos {
+			entries, err := store.LoadTrackerFile(base, ti.ID)
+			if err != nil {
+				log.LogfWarn("[search] load tracker %s/%s: %v", ws.ID, ti.ID, err)
 				continue
 			}
-			cv := map[string]string{}
-			for _, p := range store.PlatformsFor(e, s.config.Serein.Platforms) {
-				if v := userData[e.AppID][p]; v != "" {
-					cv[p] = v
+			for _, e := range entries {
+				name := e.AppID
+				desc := ""
+				if rule, ok := rules[e.AppID]; ok {
+					name = rule.Info.Name
+					desc = rule.Info.Description
 				}
+				if !textMatches(ql, e.AppID, name, desc) {
+					continue
+				}
+				cv := map[string]string{}
+				for _, platform := range store.PlatformsFor(e, s.config.Serein.Platforms) {
+					if v := userData[e.AppID][platform]; v != "" {
+						cv[platform] = v
+					}
+				}
+				appItems = append(appItems, appHit{
+					WorkspaceID:    ws.ID,
+					WorkspaceName:  ws.DisplayName(),
+					AppID:          e.AppID,
+					Name:           name,
+					Description:    desc,
+					TrackerID:      ti.ID,
+					TrackerName:    ti.DisplayName,
+					CurrentVersion: cv,
+				})
 			}
-			appItems = append(appItems, appHit{
-				WorkspaceID:    ws.ID,
-				WorkspaceName:  ws.DisplayName(),
-				AppID:          e.AppID,
-				Name:           name,
-				Description:    desc,
-				TrackerID:      ti.ID,
-				TrackerName:    ti.DisplayName,
-				CurrentVersion: cv,
-			})
 		}
 	}
 	sort.SliceStable(appItems, func(i, j int) bool {

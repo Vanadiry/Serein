@@ -93,7 +93,8 @@
     "profileUpdated": "动态配置已更新",
     "profileLatest": "动态配置已是最新",
     "cancelled": "已终止",
-    "profileNotUpdated": "动态配置未更新"
+    "profileNotUpdated": "动态配置未更新",
+    "workspace": "工作区"
   },
   "settings": {
     "appearance": "外观",

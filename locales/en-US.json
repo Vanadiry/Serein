@@ -93,7 +93,8 @@
     "profileUpdated": "Profile updated",
     "profileLatest": "Profile is up to date",
     "cancelled": "Cancelled",
-    "profileNotUpdated": "Profile was not updated"
+    "profileNotUpdated": "Profile was not updated",
+    "workspace": "Workspace"
   },
   "settings": {
     "appearance": "Appearance",
