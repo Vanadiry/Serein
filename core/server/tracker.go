@@ -46,7 +46,11 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 		checkableCounts[ti.ID] = len(checkableEntries(typ, entries, rules))
 	}
 	failedState := s.getFailedState()
-	lockedApps, _ := store.LoadLockedApps(s.home)
+	lockedApps, err := store.LoadLockedApps(s.home)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	out := make([]item, 0, len(list))
 	s.resultsMu.RLock()
 	for _, ti := range list {
@@ -123,7 +127,11 @@ func (s *Server) handleTrackerListByID(w http.ResponseWriter, r *http.Request) {
 		rules = s.getRules()
 	}
 	userData = s.loadUserData()
-	lockedApps, _ := store.LoadLockedApps(s.home)
+	lockedApps, err := store.LoadLockedApps(s.home)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 
 	type detail struct {
 		AppID           string            `json:"app_id"`

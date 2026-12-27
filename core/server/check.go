@@ -209,16 +209,14 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.userMu.Lock()
-	var lockedApps map[string]bool
+	lockedApps, err := store.LoadLockedApps(s.home)
+	if err != nil {
+		s.userMu.Unlock()
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	var oldLocked map[string]bool
 	if lockChanged {
-		var err error
-		lockedApps, err = store.LoadLockedApps(s.home)
-		if err != nil {
-			s.userMu.Unlock()
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
 		oldLocked = make(map[string]bool, len(lockedApps))
 		for id, v := range lockedApps {
 			oldLocked[id] = v
@@ -257,9 +255,6 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 		} else {
 			confirmed = map[string]string{}
 		}
-	}
-	if !lockChanged {
-		lockedApps, _ = store.LoadLockedApps(s.home)
 	}
 	locked := lockedApps[body.AppID]
 	s.userMu.Unlock()
@@ -464,7 +459,11 @@ func (s *Server) confirmVersion(appID string, versions map[string]string) (map[s
 	s.userMu.Lock()
 	defer s.userMu.Unlock()
 
-	locked, _ := store.LoadLockedApps(s.home)
+	locked, err := store.LoadLockedApps(s.home)
+	if err != nil {
+		// 读不到锁定列表时拒绝确认，避免把已锁定应用当成未锁定放行
+		return nil, err
+	}
 	if locked[appID] {
 		return nil, errAppLocked
 	}

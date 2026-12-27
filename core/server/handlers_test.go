@@ -464,6 +464,28 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 	}
 }
 
+// lock.json 无法读取时确认更新应拒绝，不能当成未锁定放行
+func TestHandleCheckConfirmRejectsWhenLockReadFails(t *testing.T) {
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, "user", "lock.json"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	rec := httptest.NewRecorder()
+	s.handleCheckConfirm(rec, httptest.NewRequest("POST", "/api/check/confirm",
+		strings.NewReader(`{"app_id":"a","macos":"2.0"}`)))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("锁定列表读取失败应返回 500，得到 %d body=%s", rec.Code, rec.Body)
+	}
+	ud, err := store.LoadUserData(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ud["a"]["macos"] != "" {
+		t.Fatalf("读取锁定列表失败时不应写入版本: %+v", ud)
+	}
+}
+
 // 版本写入失败时，已写入的 lock 状态要回滚
 func TestHandleCheckEditRollsBackLockOnVersionFailure(t *testing.T) {
 	home := t.TempDir()
@@ -803,6 +825,34 @@ func TestHandleTrackerListByIDLocked(t *testing.T) {
 	}
 	if got, ok := out[1]["locked"].(bool); !ok || got {
 		t.Errorf("b 应返回 locked=false: %v", out[1])
+	}
+}
+
+// lock.json 读取失败时 Tracker 列表应明确报错，不把锁定状态显示成未锁定
+func TestHandleTrackerListLockReadFails(t *testing.T) {
+	home := t.TempDir()
+	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	if err := os.MkdirAll(filepath.Join(home, "user", "lock.json"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\nplatforms = [\"windows\"]\n"
+	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+
+	rec := httptest.NewRecorder()
+	s.handleTrackerListAll(rec, httptest.NewRequest("GET", "/api/tracker/list/all", nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("list/all 应按 500，得到 %d body=%s", rec.Code, rec.Body)
+	}
+
+	rec2 := httptest.NewRecorder()
+	r := httptest.NewRequest("GET", "/api/tracker/list/apps", nil)
+	r.SetPathValue("tracker_id", "apps")
+	s.handleTrackerListByID(rec2, r)
+	if rec2.Code != http.StatusInternalServerError {
+		t.Fatalf("list/{id} 应按 500，得到 %d body=%s", rec2.Code, rec2.Body)
 	}
 }
 
