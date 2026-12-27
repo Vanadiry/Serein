@@ -515,10 +515,10 @@ func syncLeaves(ctx context.Context, rulesDir, home string, root *sourceNode, le
 	contents, leafFailed, dlFailures, dlErrors := downloadLeaves(ctx, rulesDir, leaves, concurrency, p, pg)
 	st.failures = append(st.failures, dlFailures...)
 	st.fileErrs += dlErrors
+	// 单文件下载失败仍提交其余成功文件，但该源计入失败并保留失败文件的旧 token
+	incomplete := make([]bool, len(leaves))
 	for i := range leaves {
-		if leafFailed[i] {
-			st.failed++
-		}
+		incomplete[i] = leafFailed[i] || len(contents[i]) < len(leaves[i].need)
 	}
 	// 取消时不提交
 	if ctx.Err() != nil {
@@ -534,10 +534,14 @@ func syncLeaves(ctx context.Context, rulesDir, home string, root *sourceNode, le
 		return false
 	}
 	defer lock.Release()
-	updated, removedFiles, commitFailures := commitLeaves(rulesDir, leaves, contents, leafFailed)
+	updated, removedFiles, commitFailures, commitFailed := commitLeaves(rulesDir, leaves, contents, leafFailed)
 	st.updated += updated
 	st.failures = append(st.failures, commitFailures...)
-	st.failed += len(commitFailures)
+	for i := range leaves {
+		if incomplete[i] || commitFailed[i] {
+			st.failed++
+		}
+	}
 	// 不变量 C 加门禁 1：本轮有任何规则子源没抓成功，就无法区分“上游删掉了它”与“这次没抓到”
 	// 此时一律不动目录，误删的代价远大于留下一个陈旧目录
 	if walkFailed {
@@ -611,7 +615,7 @@ func downloadLeaves(ctx context.Context, rulesDir string, leaves []leafSrc, conc
 				name := task.rel
 				switch {
 				case err != nil:
-					leafFailed[task.leaf] = true
+					// 单文件失败不放弃整个源：其余文件照常提交，marker 只推进成功项
 					fileErrors++
 					failures = append(failures, syncFailure{Source: task.id, File: task.rel, Error: syncErrorText(err)})
 					name += locales.Get("store.syncFileFailedSuffix", nil)
@@ -645,9 +649,11 @@ func downloadLeaves(ctx context.Context, rulesDir string, leaves []leafSrc, conc
 			rel, ok := safeRelPath(base, f)
 			if !ok {
 				events.Emit("warn", "[sync]", locales.Get("store.syncSkipInvalidPath", map[string]any{"file": fmt.Sprintf("%q", f), "source": l.id}))
+				mu.Lock()
 				leafFailed[i] = true
 				fileErrors++
 				failures = append(failures, syncFailure{Source: l.id, File: f, Error: locales.Get("store.syncInvalidFilePath", nil)})
+				mu.Unlock()
 				continue
 			}
 			mu.Lock()
@@ -681,27 +687,71 @@ func downloadLeaves(ctx context.Context, rulesDir string, leaves []leafSrc, conc
 // 下次同步据此跳过，该规则文件永久缺失。放在两步之后则退化成“标记未推进”，可自愈
 // 任一文件写失败即放弃本源剩余步骤：目标目录可能已写入部分新内容，但标记不推进
 // 下次同步会重做本源。不返回“整树换入”那种“旧内容原样保留”的更强保证。原地写拿不到那个保证，代价是崩溃后需要一次重拉而非零成本回滚
-func commitLeaves(rulesDir string, leaves []leafSrc, contents []map[string][]byte, leafFailed []bool) (int, []string, []syncFailure) {
+// 单文件下载失败时其余文件照常写入，marker 对成功项用新 token、对失败项保留旧 token
+// 下次同步只重试失败项，也不会把缺失文件误判为已是最新
+// 返回每个叶子是否提交失败，供调用方统一计数（避免与下载失败重复）
+func commitLeaves(rulesDir string, leaves []leafSrc, contents []map[string][]byte, leafFailed []bool) (int, []string, []syncFailure, []bool) {
 	updated := 0
 	var removed []string
 	var failures []syncFailure
+	commitFailed := make([]bool, len(leaves))
 	for i := range leaves {
 		if leafFailed[i] {
 			continue
 		}
 		l := leaves[i]
+		partial := len(contents[i]) < len(l.need)
+		if partial && len(contents[i]) == 0 {
+			// 待下载文件全失败：没有可落盘的新内容，保留原目录等待下次重试
+			continue
+		}
 		dest := filepath.Join(rulesDir, l.destDir)
-		leafRemoved, err := commitLeafInPlaceTracked(dest, contents[i], l.files, l.rawBody)
+		markerBody := l.rawBody
+		if partial {
+			var err error
+			markerBody, err = partialMarkerBody(l, loadLocalFileTokens(dest), contents[i])
+			if err != nil {
+				events.Emit("error", "[sync]", locales.Get("store.syncCommitFailed", map[string]any{"id": l.id, "detail": err}))
+				log.LogfWarn("[sync] commit %s failed: %v", l.id, err)
+				failures = append(failures, syncFailure{Source: l.id, Error: err.Error()})
+				commitFailed[i] = true
+				continue
+			}
+		}
+		leafRemoved, err := commitLeafInPlaceTracked(dest, contents[i], l.files, markerBody)
 		if err != nil {
 			events.Emit("error", "[sync]", locales.Get("store.syncCommitFailed", map[string]any{"id": l.id, "detail": err}))
 			log.LogfWarn("[sync] commit %s failed: %v", l.id, err)
 			failures = append(failures, syncFailure{Source: l.id, Error: err.Error()})
+			commitFailed[i] = true
 			continue
 		}
 		updated++
 		removed = append(removed, leafRemoved...)
 	}
-	return updated, removed, failures
+	return updated, removed, failures, commitFailed
+}
+
+// partialMarkerBody 为部分成功的规则子源生成 marker：
+// 成功下载的条目用远端新 token，未下载的条目沿用本地旧 token，新增但未下成的条目省略
+// 下次同步据此只重试失败项，避免整源重下，也避免把缺失文件误判为已是最新
+func partialMarkerBody(l leafSrc, local map[string]string, downloaded map[string][]byte) ([]byte, error) {
+	var info SourceInfo
+	if err := json.Unmarshal(l.rawBody, &info); err != nil {
+		return nil, err
+	}
+	merged := make(map[string]string, len(l.files))
+	for name, token := range l.files {
+		if _, ok := downloaded[name]; ok {
+			merged[name] = token
+			continue
+		}
+		if old, ok := local[name]; ok {
+			merged[name] = old
+		}
+	}
+	info.Files = merged
+	return json.Marshal(info)
 }
 
 func commitLeafInPlace(dest string, files map[string][]byte, manifest map[string]string, rawBody []byte) error {

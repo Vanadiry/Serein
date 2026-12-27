@@ -639,3 +639,112 @@ func TestDownloadBudgetAbandonsSource(t *testing.T) {
 		t.Errorf("本地内容被改写: %q", got)
 	}
 }
+
+// 单文件下载失败不应连坐整个规则子源：其余成功文件照常落盘，下次只重试失败项
+func TestSyncPartialFileFailureCommitsSuccessfulFiles(t *testing.T) {
+	home := t.TempDir()
+	up := filepath.Join(home, "up")
+	seedUpstream(t, up,
+		SourceInfo{ID: "T", Type: "list", SubSources: []string{"a/_source.json"}},
+		map[string]SourceInfo{"a": {ID: "a", Files: map[string]string{"good.toml": "1", "bad.toml": "1"}}},
+	)
+	writeFixture(t, filepath.Join(up, "a", "good.toml"), "G1")
+	// 不写 bad.toml，模拟该文件下载失败
+	sources := []string{filepath.Join(up, sourceFileName)}
+	rulesDir := filepath.Join(home, "rules")
+
+	p1 := progress.NewProgress(0)
+	SyncAllSourcesAsync(home, sources, 2, p1, nil)
+	d1 := &doneEvent{}
+	collectDone(p1, d1)
+	if d1.updated != 1 || d1.failed != 1 || d1.fileErrors != 1 {
+		t.Errorf("首次同步 updated=%d failed=%d fileErrors=%d, want 1/1/1", d1.updated, d1.failed, d1.fileErrors)
+	}
+	if got := mustRead(t, filepath.Join(rulesDir, "T", "a", "good.toml")); got != "G1" {
+		t.Errorf("成功文件未落盘: %q", got)
+	}
+	tokens := loadLocalFileTokens(filepath.Join(rulesDir, "T", "a"))
+	if tokens["good.toml"] != "1" {
+		t.Errorf("成功文件 token 未推进: %v", tokens)
+	}
+	if _, ok := tokens["bad.toml"]; ok {
+		t.Errorf("失败文件不应写入 marker: %v", tokens)
+	}
+
+	writeFixture(t, filepath.Join(up, "a", "bad.toml"), "B1")
+	p2 := progress.NewProgress(0)
+	SyncAllSourcesAsync(home, sources, 2, p2, nil)
+	d2 := &doneEvent{}
+	collectDone(p2, d2)
+	if d2.files != 1 || d2.updated != 1 || d2.failed != 0 || d2.fileErrors != 0 {
+		t.Errorf("二次同步 files=%d updated=%d failed=%d fileErrors=%d, want 1/1/0/0",
+			d2.files, d2.updated, d2.failed, d2.fileErrors)
+	}
+	if got := mustRead(t, filepath.Join(rulesDir, "T", "a", "bad.toml")); got != "B1" {
+		t.Errorf("重试后失败文件未落盘: %q", got)
+	}
+	if got := loadLocalFileTokens(filepath.Join(rulesDir, "T", "a")); got["good.toml"] != "1" || got["bad.toml"] != "1" {
+		t.Errorf("重试后 marker 不完整: %v", got)
+	}
+}
+
+// 单文件下载失败时保留该文件的旧 token，成功项仍推进到新 token 且不重下
+func TestSyncPartialFileFailureKeepsOldToken(t *testing.T) {
+	home := t.TempDir()
+	up := filepath.Join(home, "up")
+	seedUpstream(t, up,
+		SourceInfo{ID: "T", Type: "list", SubSources: []string{"a/_source.json"}},
+		map[string]SourceInfo{"a": {ID: "a", Files: map[string]string{"x.toml": "1", "y.toml": "1"}}},
+	)
+	writeFixture(t, filepath.Join(up, "a", "x.toml"), "X1")
+	writeFixture(t, filepath.Join(up, "a", "y.toml"), "Y1")
+	sources := []string{filepath.Join(up, sourceFileName)}
+	rulesDir := filepath.Join(home, "rules")
+
+	p1 := progress.NewProgress(0)
+	SyncAllSourcesAsync(home, sources, 2, p1, nil)
+	collectDone(p1, &doneEvent{})
+
+	// 两个文件都换新 token，但 y.toml 上游缺失导致下载失败
+	writeJSON(t, filepath.Join(up, "a", sourceFileName),
+		SourceInfo{ID: "a", Files: map[string]string{"x.toml": "2", "y.toml": "2"}})
+	writeFixture(t, filepath.Join(up, "a", "x.toml"), "X2")
+	if err := os.Remove(filepath.Join(up, "a", "y.toml")); err != nil {
+		t.Fatal(err)
+	}
+
+	p2 := progress.NewProgress(0)
+	SyncAllSourcesAsync(home, sources, 2, p2, nil)
+	d2 := &doneEvent{}
+	collectDone(p2, d2)
+	if d2.updated != 1 || d2.failed != 1 || d2.fileErrors != 1 {
+		t.Errorf("同步 updated=%d failed=%d fileErrors=%d, want 1/1/1", d2.updated, d2.failed, d2.fileErrors)
+	}
+	if got := mustRead(t, filepath.Join(rulesDir, "T", "a", "x.toml")); got != "X2" {
+		t.Errorf("x.toml 未更新: %q", got)
+	}
+	if got := mustRead(t, filepath.Join(rulesDir, "T", "a", "y.toml")); got != "Y1" {
+		t.Errorf("y.toml 旧内容应保留: %q", got)
+	}
+	tokens := loadLocalFileTokens(filepath.Join(rulesDir, "T", "a"))
+	if tokens["x.toml"] != "2" || tokens["y.toml"] != "1" {
+		t.Errorf("marker 应只推进成功项: %v", tokens)
+	}
+
+	// 补上 y.toml 后只应重试 y，x 不再重下
+	writeFixture(t, filepath.Join(up, "a", "y.toml"), "Y2")
+	p3 := progress.NewProgress(0)
+	SyncAllSourcesAsync(home, sources, 2, p3, nil)
+	d3 := &doneEvent{}
+	collectDone(p3, d3)
+	if d3.files != 1 || d3.updated != 1 || d3.failed != 0 || d3.fileErrors != 0 {
+		t.Errorf("重试 files=%d updated=%d failed=%d fileErrors=%d, want 1/1/0/0",
+			d3.files, d3.updated, d3.failed, d3.fileErrors)
+	}
+	if got := mustRead(t, filepath.Join(rulesDir, "T", "a", "y.toml")); got != "Y2" {
+		t.Errorf("y.toml 未更新: %q", got)
+	}
+	if got := loadLocalFileTokens(filepath.Join(rulesDir, "T", "a")); got["x.toml"] != "2" || got["y.toml"] != "2" {
+		t.Errorf("重试后 marker 不完整: %v", got)
+	}
+}

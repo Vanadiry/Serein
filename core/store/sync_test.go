@@ -234,7 +234,7 @@ func TestCommitLeavesMergesRemovalWarnings(t *testing.T) {
 	defer events.Unsubscribe(ch)
 	drainEvents(ch)
 
-	updated, removed, failures := commitLeaves(rulesDir, leaves, contents, []bool{false, false})
+	updated, removed, failures, _ := commitLeaves(rulesDir, leaves, contents, []bool{false, false})
 	if updated != 2 || len(failures) != 0 || len(removed) != 2 {
 		t.Fatalf("updated=%d removed=%v failures=%+v", updated, removed, failures)
 	}
@@ -280,7 +280,7 @@ func TestCommitLeavesReportsFailure(t *testing.T) {
 	}
 	leafFailed := []bool{false, false}
 
-	updated, _, failures := commitLeaves(rulesDir, leaves, contents, leafFailed)
+	updated, _, failures, _ := commitLeaves(rulesDir, leaves, contents, leafFailed)
 	if updated != 1 {
 		t.Errorf("updated = %d, want 1（bad 应失败）", updated)
 	}
