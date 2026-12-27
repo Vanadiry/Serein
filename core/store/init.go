@@ -1,9 +1,12 @@
 package store
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/vanadiry/serein/core/log"
 
@@ -54,13 +57,33 @@ func Init(home string) error {
 func initConfigFile(home string) error {
 	path := filepath.Join(home, "config.toml")
 	if _, err := os.Stat(path); os.IsNotExist(err) {
-		if err := os.WriteFile(path, []byte(DefaultConfigTOML), filePerm); err != nil {
+		content, err := defaultConfigWithToken()
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(path, []byte(content), filePerm); err != nil {
 			return err
 		}
 		return nil
 	}
 	// 已存在的补一次权限：旧版本创建的是 0644
 	return os.Chmod(path, filePerm)
+}
+
+// defaultConfigWithToken 在默认配置里填入一个随机 API 令牌
+// 只在首次创建配置时调用，已有配置不会补写或修改
+func defaultConfigWithToken() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	token := hex.EncodeToString(b)
+	return strings.Replace(
+		DefaultConfigTOML,
+		`api_token = ""`,
+		fmt.Sprintf("api_token = %q", token),
+		1,
+	), nil
 }
 
 func initProfileFile(home string) error {

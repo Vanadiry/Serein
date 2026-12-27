@@ -12,6 +12,7 @@ Serein 首次启动时，会生成默认配置：
 [serein]
 host = "127.0.0.1"               # 监听地址，设为 0.0.0.0 则允许局域网访问
 port = 12510                     # 监听端口
+api_token = ""                   # 本地 API 令牌，首次创建时自动生成；留空则不校验 POST
 fetch_concurrency = 16           # 检查更新的并发数
 rule_fetch_concurrency = 4       # 规则拉取的并发数
 platforms = ["macos", "windows"] # 全局平台偏好，可被 Tracker 中的记录覆盖
@@ -45,6 +46,12 @@ profiles = [
     "https://raw.githubusercontent.com/Vanadiry/SereinRulesList/refs/heads/main/profile.json",
 ]
 ```
+
+## 本地 API 令牌
+
+用于保护本地 API 的 POST 请求，防止其他网页调用。  
+首次创建配置时会自动生成一个随机令牌，之后更换可手动修改。  
+留空则不校验 POST 请求。已有配置不会自动补写该字段。
 
 ## GitHub 令牌
 

@@ -598,6 +598,9 @@ func TestWithCORS(t *testing.T) {
 	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "http://host" {
 		t.Fatalf("Allow-Origin = %q", got)
 	}
+	if got := rec.Header().Get("Access-Control-Allow-Headers"); !strings.Contains(got, "X-Serein-Token") {
+		t.Fatalf("Allow-Headers = %q", got)
+	}
 }
 
 func TestServeAppJS(t *testing.T) {
@@ -606,6 +609,7 @@ func TestServeAppJS(t *testing.T) {
 	}
 	s := &Server{webFS: webFS, config: store.Config{}}
 	s.config.Downloader.Method = store.DownloaderList{"ndm"}
+	s.config.Serein.APIToken = "tok123"
 
 	rec := httptest.NewRecorder()
 	if !s.serveAppJS(rec, "/assets/app.min.js") {
@@ -614,6 +618,9 @@ func TestServeAppJS(t *testing.T) {
 	body := rec.Body.String()
 	if !strings.Contains(body, `"Neat Download Manager"`) || !strings.Contains(body, `"downloader"`) {
 		t.Fatalf("注入结果 = %q", body)
+	}
+	if !strings.HasPrefix(body, `window.SEREIN_API_TOKEN="tok123";`+"\n") {
+		t.Fatalf("未注入 API 令牌: %q", body)
 	}
 
 	// 调用链按配置顺序展示

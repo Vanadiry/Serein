@@ -138,7 +138,7 @@ func withCORS() func(http.Handler) http.Handler {
 			// 用请求的 Host 作为允许来源，兼容 host=0.0.0.0
 			w.Header().Set("Access-Control-Allow-Origin", "http://"+r.Host)
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Serein-Token")
 			if r.Method == http.MethodOptions {
 				w.WriteHeader(http.StatusNoContent)
 				return
@@ -305,7 +305,7 @@ func (s *Server) registerRoutes() {
 	}
 }
 
-// serveAppJS 处理 /assets/app.min.js：注入下载器描述与类型；返回是否已处理
+// serveAppJS 处理 /assets/app.min.js：注入下载器描述、类型与本地 API 令牌；返回是否已处理
 func (s *Server) serveAppJS(w http.ResponseWriter, path string) bool {
 	if path != "/assets/app.min.js" {
 		return false
@@ -316,9 +316,13 @@ func (s *Server) serveAppJS(w http.ResponseWriter, path string) bool {
 	}
 	dlDesc, _ := json.Marshal(s.formatDownloaderChain(s.config.Downloader))
 	dlType, _ := json.Marshal(downloaderType(s.config.Downloader))
-	w.Header().Set("Content-Type", "application/javascript")
+	token, _ := json.Marshal(s.config.Serein.APIToken)
+	prefix := append([]byte("window.SEREIN_API_TOKEN="), token...)
+	prefix = append(prefix, ';', '\n')
 	data = bytes.Replace(data, []byte(`"__DL__"`), dlDesc, 1)
 	data = bytes.Replace(data, []byte(`"__DL_TYPE__"`), dlType, 1)
+	data = append(prefix, data...)
+	w.Header().Set("Content-Type", "application/javascript")
 	w.Write(data)
 	return true
 }
@@ -414,6 +418,13 @@ func New(home string, webFS fs.FS) (*Server, error) {
 	}
 	if errs := cfg.Validate(); len(errs) > 0 {
 		return nil, &store.ValidationError{Errors: errs}
+	}
+	if cfg.Serein.APIToken == "" {
+		key := "store.warnAPITokenLoopback"
+		if !isLoopbackHost(cfg.Serein.Host) {
+			key = "store.warnAPITokenLAN"
+		}
+		log.LogfWarn("[config] %s", locales.Get(key, nil))
 	}
 	proxy := cfg.ProxyURL()
 	httpx.SetProxy(proxy)
@@ -569,7 +580,7 @@ func (s *Server) Serve() error {
 			return err
 		}
 	}
-	srv := newHTTPServer(s.hostGuard(withCORS()(s.sameOriginGuard(loggingMiddleware(s.mux)))))
+	srv := newHTTPServer(s.hostGuard(withCORS()(s.sameOriginGuard(s.withAPIToken(loggingMiddleware(s.mux))))))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -606,6 +617,16 @@ func isLoopback(r *http.Request) bool {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// isLoopbackHost 判断监听主机是否只绑定本机
+func isLoopbackHost(host string) bool {
+	host = strings.Trim(strings.TrimSpace(host), "[]")
+	if strings.EqualFold(host, "localhost") {
+		return true
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()

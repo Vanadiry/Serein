@@ -6,6 +6,7 @@
 
 - 添加限流提示
 - 新增 `serein.rule_fetch_concurrency` 控制规则拉取并发
+- 新增 `serein.api_token`，用于校验 POST 请求
 
 ### Changed
 

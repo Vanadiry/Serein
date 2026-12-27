@@ -50,6 +50,7 @@ func (c Config) ProxyURL() *url.URL {
 type SereinConfig struct {
 	Host                 string   `toml:"host"`
 	Port                 int      `toml:"port"`
+	APIToken             string   `toml:"api_token,omitempty"`
 	FetchConcurrency     int      `toml:"fetch_concurrency"`
 	RuleFetchConcurrency int      `toml:"rule_fetch_concurrency,omitempty"`
 	Platforms            []string `toml:"platforms,omitempty"`
