@@ -17,12 +17,12 @@ func seedCache(s *Server, tracker string, appIDs ...string) {
 		}
 	}
 	s.resultsMu.Lock()
-	s.results[tracker] = m
+	s.results[checkBucketKey{workspaceID: testWorkspaceID, trackerID: tracker}] = m
 	s.resultsMu.Unlock()
 }
 
 func cacheSize(s *Server, tracker string) int {
-	return len(s.getCheckResults(tracker))
+	return len(s.getCheckResults(testWorkspaceID, tracker))
 }
 
 // runOne 跑一个 tracker，结果由调用方通过 fn 决定（nil = 什么都没查到）
@@ -50,7 +50,7 @@ func TestEmptyResultKeepsCache(t *testing.T) {
 func TestNormalRunReplacesBucket(t *testing.T) {
 	s := newTestServer(t.TempDir())
 	seedCache(s, "A", "a1", "gone")
-	s.setCheckResults("A", []checker.CheckResponse{{
+	s.setCheckResults(testWorkspaceID, "A", []checker.CheckResponse{{
 		AppID: "a1", Name: "a1",
 		Platforms: map[string]checker.CheckPlatform{"windows": {LatestVersion: "2.0"}},
 	}})

@@ -19,6 +19,8 @@ import (
 	"github.com/vanadiry/serein/core/store"
 )
 
+const testWorkspaceID = store.DefaultWorkspaceID
+
 func testWorkspaceDir(home string) string {
 	return filepath.Join(home, "workspaces", store.DefaultWorkspaceID)
 }
@@ -41,7 +43,7 @@ func newTestServer(home string) *Server {
 		home:    home,
 		config:  store.Config{},
 		mux:     http.NewServeMux(),
-		results: map[string]map[string]checker.CheckResponse{},
+		results: map[checkBucketKey]map[string]checker.CheckResponse{},
 	}
 }
 
@@ -185,17 +187,17 @@ func TestHandleRulesCheck(t *testing.T) {
 
 func TestCheckResultsCache(t *testing.T) {
 	s := newTestServer(t.TempDir())
-	s.setCheckResult("k", checker.CheckResponse{AppID: "x", Platforms: map[string]checker.CheckPlatform{"macos": {LatestVersion: "1"}}})
-	got := s.getCheckResults("k")
+	s.setCheckResult(testWorkspaceID, "k", checker.CheckResponse{AppID: "x", Platforms: map[string]checker.CheckPlatform{"macos": {LatestVersion: "1"}}})
+	got := s.getCheckResults(testWorkspaceID, "k")
 	if len(got) != 1 || got[0].AppID != "x" {
 		t.Fatalf("set/get = %+v", got)
 	}
-	s.setCheckResults("k", []checker.CheckResponse{{AppID: "y"}})
-	got = s.getCheckResults("k")
+	s.setCheckResults(testWorkspaceID, "k", []checker.CheckResponse{{AppID: "y"}})
+	got = s.getCheckResults(testWorkspaceID, "k")
 	if len(got) != 1 || got[0].AppID != "y" {
 		t.Fatalf("setCheckResults 应整桶替换: %+v", got)
 	}
-	if len(s.getCheckResults("nope")) != 0 {
+	if len(s.getCheckResults(testWorkspaceID, "nope")) != 0 {
 		t.Fatal("不存在的桶应为空")
 	}
 }
@@ -205,12 +207,12 @@ func TestCheckResultsCache(t *testing.T) {
 // fatal error: concurrent map read and map write
 func TestCheckResultsCacheIsolatesPlatforms(t *testing.T) {
 	s := newTestServer(t.TempDir())
-	s.setCheckResults("k", []checker.CheckResponse{{
+	s.setCheckResults(testWorkspaceID, "k", []checker.CheckResponse{{
 		AppID:     "x",
 		Platforms: map[string]checker.CheckPlatform{"macos": {LatestVersion: "2"}},
 	}})
 
-	got := s.getCheckResults("k")
+	got := s.getCheckResults(testWorkspaceID, "k")
 	if len(got) != 1 || len(got[0].Platforms) != 1 {
 		t.Fatalf("getCheckResults = %+v", got)
 	}
@@ -218,14 +220,14 @@ func TestCheckResultsCacheIsolatesPlatforms(t *testing.T) {
 	// 读方改动不应污染缓存
 	got[0].Platforms["macos"] = checker.CheckPlatform{LatestVersion: "改写"}
 	got[0].Platforms["windows"] = checker.CheckPlatform{LatestVersion: "新增"}
-	again := s.getCheckResults("k")
+	again := s.getCheckResults(testWorkspaceID, "k")
 	if len(again[0].Platforms) != 1 || again[0].Platforms["macos"].LatestVersion != "2" {
 		t.Fatalf("读方结果与缓存发生别名: %+v", again[0].Platforms)
 	}
 
 	// 写方改动不应污染此前已读出的切片
-	s.syncCachedCurrent("x", map[string]string{"macos": "1.5.0"})
-	latest := s.getCheckResults("k")
+	s.syncCachedCurrent(testWorkspaceID, "x", map[string]string{"macos": "1.5.0"})
+	latest := s.getCheckResults(testWorkspaceID, "k")
 	if latest[0].Platforms["macos"].CurrentVersion != "1.5.0" {
 		t.Fatalf("syncCachedCurrent 未写回: %+v", latest[0].Platforms["macos"])
 	}
@@ -241,7 +243,7 @@ func TestCheckResultsCacheIsolatesPlatforms(t *testing.T) {
 // 需配合 go test -race 运行
 func TestCheckResultsCacheConcurrentReadWrite(t *testing.T) {
 	s := newTestServer(t.TempDir())
-	s.setCheckResults("t1", []checker.CheckResponse{{
+	s.setCheckResults(testWorkspaceID, "t1", []checker.CheckResponse{{
 		AppID:     "x",
 		Platforms: map[string]checker.CheckPlatform{"macos": {LatestVersion: "2"}},
 	}})
@@ -258,7 +260,7 @@ func TestCheckResultsCacheConcurrentReadWrite(t *testing.T) {
 				return
 			default:
 			}
-			for _, r := range s.getCheckResults("t1") {
+			for _, r := range s.getCheckResults(testWorkspaceID, "t1") {
 				if _, err := json.Marshal(r); err != nil {
 					t.Errorf("marshal: %v", err)
 					return
@@ -271,7 +273,7 @@ func TestCheckResultsCacheConcurrentReadWrite(t *testing.T) {
 	go func() { // 写方：模拟 handleCheckConfirm
 		defer wg.Done()
 		for i := range 200 {
-			s.syncCachedCurrent("x", map[string]string{"macos": "1." + strconv.Itoa(i)})
+			s.syncCachedCurrent(testWorkspaceID, "x", map[string]string{"macos": "1." + strconv.Itoa(i)})
 		}
 		close(stop)
 	}()
@@ -281,7 +283,7 @@ func TestCheckResultsCacheConcurrentReadWrite(t *testing.T) {
 
 func TestHandleCheckTemp(t *testing.T) {
 	s := newTestServer(t.TempDir())
-	s.setCheckResults("t1", []checker.CheckResponse{{AppID: "a"}})
+	s.setCheckResults(testWorkspaceID, "t1", []checker.CheckResponse{{AppID: "a"}})
 
 	rec := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", "/api/check/result/t1", nil)
@@ -381,7 +383,7 @@ func TestHandleCheckConfirmRejectsLocked(t *testing.T) {
 func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 	home := t.TempDir()
 	s := newTestServer(home)
-	s.setCheckResults("t", []checker.CheckResponse{{
+	s.setCheckResults(testWorkspaceID, "t", []checker.CheckResponse{{
 		AppID: "a",
 		Platforms: map[string]checker.CheckPlatform{
 			"macos": {CurrentVersion: "1.0", LatestVersion: "2.0", VersionStatus: checker.VersionStatusUpdate, CompareVersions: true},
@@ -408,7 +410,7 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 	if !locked["a"] {
 		t.Fatal("lock.json 未写入")
 	}
-	got := s.getCheckResults("t")[0].Platforms["macos"]
+	got := s.getCheckResults(testWorkspaceID, "t")[0].Platforms["macos"]
 	if got.CurrentVersion != "2.0" || got.VersionStatus != checker.VersionStatusSame {
 		t.Errorf("检查缓存未同步: %+v", got)
 	}
@@ -998,7 +1000,7 @@ func TestHandleTrackerListAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
-	s.setCheckResults("apps", []checker.CheckResponse{{
+	s.setCheckResults(testWorkspaceID, "apps", []checker.CheckResponse{{
 		AppID: "a",
 		Platforms: map[string]checker.CheckPlatform{
 			"macos": {LatestVersion: "2", CurrentVersion: "1", VersionStatus: checker.VersionStatusUpdate},
@@ -1033,7 +1035,7 @@ func TestHandleTrackerListAllExcludesLockedFromUpdated(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
-	s.setCheckResults("apps", []checker.CheckResponse{
+	s.setCheckResults(testWorkspaceID, "apps", []checker.CheckResponse{
 		{AppID: "a", Platforms: map[string]checker.CheckPlatform{"macos": {LatestVersion: "2", CurrentVersion: "1", VersionStatus: checker.VersionStatusUpdate}}},
 		{AppID: "b", Platforms: map[string]checker.CheckPlatform{"macos": {LatestVersion: "2", CurrentVersion: "1", VersionStatus: checker.VersionStatusUpdate}}},
 	})
@@ -1059,7 +1061,7 @@ func TestHandleTrackerListAllOlderNotUpdated(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
-	s.setCheckResults("apps", []checker.CheckResponse{{
+	s.setCheckResults(testWorkspaceID, "apps", []checker.CheckResponse{{
 		AppID: "a",
 		Platforms: map[string]checker.CheckPlatform{
 			"macos": {LatestVersion: "1", CurrentVersion: "2", VersionStatus: checker.VersionStatusOlder},
@@ -1078,7 +1080,7 @@ func TestHandleTrackerListAllOlderNotUpdated(t *testing.T) {
 
 func TestSyncCachedCurrentRecomputesStatus(t *testing.T) {
 	s := newTestServer(t.TempDir())
-	s.setCheckResults("k", []checker.CheckResponse{{
+	s.setCheckResults(testWorkspaceID, "k", []checker.CheckResponse{{
 		AppID: "x",
 		Platforms: map[string]checker.CheckPlatform{
 			"macos": {
@@ -1089,8 +1091,8 @@ func TestSyncCachedCurrentRecomputesStatus(t *testing.T) {
 			},
 		},
 	}})
-	s.syncCachedCurrent("x", map[string]string{"macos": "2.0"})
-	got := s.getCheckResults("k")[0].Platforms["macos"]
+	s.syncCachedCurrent(testWorkspaceID, "x", map[string]string{"macos": "2.0"})
+	got := s.getCheckResults(testWorkspaceID, "k")[0].Platforms["macos"]
 	if got.VersionStatus != checker.VersionStatusSame {
 		t.Fatalf("确认后状态应重算为 same: %+v", got)
 	}

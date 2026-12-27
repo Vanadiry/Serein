@@ -29,6 +29,12 @@ var (
 	saveLockedApps = store.SaveLockedApps
 )
 
+// checkBucketKey 检查结果、失败状态与检查记录的桶键
+type checkBucketKey struct {
+	workspaceID string
+	trackerID   string
+}
+
 // POST /api/check
 func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 	limitBody(w, r)
@@ -128,6 +134,10 @@ func filterCheckListByTrackers(list []checkAllTracker, trackerIDs []string) []ch
 
 // startCheckList 为一个 tracker 列表启动异步检查任务（total 为条目数）
 func (s *Server) startCheckList(w http.ResponseWriter, list []checkAllTracker, savePartial, replace, allScope bool) {
+	list = append([]checkAllTracker(nil), list...)
+	if err := s.fillTrackerWorkspaceIDs(list); err != nil {
+		log.LogfWarn("[check] %v", err)
+	}
 	total := 0
 	for _, t := range list {
 		total += len(t.entries)
@@ -175,7 +185,12 @@ func (s *Server) handleCheckConfirm(w http.ResponseWriter, r *http.Request) {
 		}
 		versions[k] = v
 	}
-	confirmed, err := s.confirmVersion(appID, versions)
+	ws, base, err := s.resolveWorkspace()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	confirmed, err := s.confirmVersion(base, appID, versions)
 	if err != nil {
 		if errors.Is(err, errAppLocked) {
 			writeError(w, http.StatusForbidden, s.t("errors.appLocked", nil))
@@ -185,7 +200,7 @@ func (s *Server) handleCheckConfirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 同步内存检查缓存里的 current_version，避免切 tab 时读回旧值、又重新显示更新箭头
-	s.syncCachedCurrent(appID, versions)
+	s.syncCachedCurrent(ws.ID, appID, versions)
 	log.Logf("[confirm] %s: %v", appID, confirmed)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"app_id":    appID,
@@ -218,7 +233,7 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	base, err := s.workspaceBase()
+	ws, base, err := s.resolveWorkspace()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -286,7 +301,7 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 	s.userMu.Unlock()
 
 	if versionsChanged {
-		s.syncCachedCurrent(body.AppID, body.Versions)
+		s.syncCachedCurrent(ws.ID, body.AppID, body.Versions)
 	}
 	log.Logf("[edit] %s: locked=%v versions=%v", body.AppID, locked, body.Versions)
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -309,14 +324,17 @@ func cloneCheckPlatforms(in map[string]checker.CheckPlatform) map[string]checker
 	return out
 }
 
-// syncCachedCurrent 把确认后的版本号写回所有包含该 app 的内存检查缓存
-func (s *Server) syncCachedCurrent(appID string, versions map[string]string) {
+// syncCachedCurrent 把确认后的版本号写回目标工作区中包含该 app 的内存检查缓存
+func (s *Server) syncCachedCurrent(workspaceID, appID string, versions map[string]string) {
 	if len(versions) == 0 {
 		return
 	}
 	s.resultsMu.Lock()
 	defer s.resultsMu.Unlock()
-	for _, bucket := range s.results {
+	for key, bucket := range s.results {
+		if key.workspaceID != workspaceID {
+			continue
+		}
 		r, ok := bucket[appID]
 		if !ok {
 			continue
@@ -441,6 +459,7 @@ func recordResultErrors(ce *checkErrs, failed *checkTargets, trackerID, tracker 
 
 type checkTask struct {
 	id          int
+	workspaceID string
 	trackerID   string
 	trackerName string
 	appID       string
@@ -497,11 +516,7 @@ func (s *Server) loadUserDataErr() (store.UserData, error) {
 // confirmVersion 确认某个 app 的更新版本，返回确认后的平台版本
 // 整段 load-modify-save 都在写锁里
 // 两个并发确认各自加载、各自保存，后写的会用自己那份旧快照覆盖掉先写的那份，先确认的版本就永久丢了
-func (s *Server) confirmVersion(appID string, versions map[string]string) (map[string]string, error) {
-	base, err := s.workspaceBase()
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) confirmVersion(base, appID string, versions map[string]string) (map[string]string, error) {
 	s.userMu.Lock()
 	defer s.userMu.Unlock()
 
@@ -563,7 +578,7 @@ func hasValidCheckResult(r checker.CheckResponse) bool {
 }
 
 func (s *Server) buildMissingCheckList() ([]checkAllTracker, error) {
-	base, err := s.workspaceBase()
+	ws, base, err := s.resolveWorkspace()
 	if err != nil {
 		return nil, err
 	}
@@ -572,7 +587,7 @@ func (s *Server) buildMissingCheckList() ([]checkAllTracker, error) {
 		return nil, err
 	}
 	rules := s.getRules()
-	failedState := s.getFailedState()
+	failedState := s.getFailedState(ws.ID)
 	var list []checkAllTracker
 	for _, ti := range infos {
 		typ := ti.Type
@@ -592,7 +607,7 @@ func (s *Server) buildMissingCheckList() ([]checkAllTracker, error) {
 			failedSet[app] = true
 		}
 		s.resultsMu.RLock()
-		bucket := s.results[ti.ID]
+		bucket := s.results[checkBucketKey{workspaceID: ws.ID, trackerID: ti.ID}]
 		missing := make([]store.TrackerEntry, 0, len(entries))
 		for _, e := range entries {
 			r, ok := bucket[e.AppID]
@@ -605,7 +620,7 @@ func (s *Server) buildMissingCheckList() ([]checkAllTracker, error) {
 		if len(missing) == 0 {
 			continue
 		}
-		list = append(list, checkAllTracker{id: ti.ID, name: ti.DisplayName, typ: typ, entries: missing})
+		list = append(list, checkAllTracker{workspaceID: ws.ID, id: ti.ID, name: ti.DisplayName, typ: typ, entries: missing})
 	}
 	return list, nil
 }
@@ -613,7 +628,7 @@ func (s *Server) buildMissingCheckList() ([]checkAllTracker, error) {
 // buildFailedCheckList 构造上次检查明确失败的条目（用于 scope=failed）
 // trackerIDs 非空时只保留这些 Tracker；未指定则覆盖全部 Tracker
 func (s *Server) buildFailedCheckList(trackerIDs []string) ([]checkAllTracker, error) {
-	base, err := s.workspaceBase()
+	ws, base, err := s.resolveWorkspace()
 	if err != nil {
 		return nil, err
 	}
@@ -621,7 +636,7 @@ func (s *Server) buildFailedCheckList(trackerIDs []string) ([]checkAllTracker, e
 	if err != nil {
 		return nil, err
 	}
-	failedState := s.getFailedState()
+	failedState := s.getFailedState(ws.ID)
 	if len(failedState) == 0 {
 		return nil, nil
 	}
@@ -664,7 +679,7 @@ func (s *Server) buildFailedCheckList(trackerIDs []string) ([]checkAllTracker, e
 		if len(picked) == 0 {
 			continue
 		}
-		list = append(list, checkAllTracker{id: ti.ID, name: ti.DisplayName, typ: typ, entries: picked})
+		list = append(list, checkAllTracker{workspaceID: ws.ID, id: ti.ID, name: ti.DisplayName, typ: typ, entries: picked})
 	}
 	return list, nil
 }
@@ -702,6 +717,7 @@ func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs, failed *
 		if tr.typ == "msvsix" || tr.typ == "openvsx" {
 			for _, entry := range tr.entries {
 				add(checkTask{
+					workspaceID: tr.workspaceID,
 					trackerID:   tr.id,
 					trackerName: tr.name,
 					appID:       entry.AppID,
@@ -720,6 +736,7 @@ func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs, failed *
 				continue
 			}
 			add(checkTask{
+				workspaceID: tr.workspaceID,
 				trackerID:   tr.id,
 				trackerName: tr.name,
 				appID:       rule.Info.AppID,
@@ -1154,6 +1171,7 @@ func (s *Server) signURLs(u any, name string) any {
 }
 
 // GET /api/check/result/{tracker_id}
+// 可选查询参数 workspace_id，省略时读取当前工作区
 
 func (s *Server) handleCheckResult(w http.ResponseWriter, r *http.Request) {
 	trackerID := r.PathValue("tracker_id")
@@ -1165,25 +1183,31 @@ func (s *Server) handleCheckResult(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, s.t("errors.invalidTrackerIdOnly", nil))
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"results": s.getCheckResults(trackerID)})
+	ws, _, err := s.workspaceByID(r.URL.Query().Get("workspace_id"))
+	if err != nil {
+		s.writeWorkspaceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"results": s.getCheckResults(ws.ID, trackerID)})
 }
 
-// 检查结果缓存：按 Tracker（或 direct 的 type）分桶，内层按 app_id；随进程释放
+// 检查结果缓存：按（工作区、Tracker 或 direct 的 type）分桶，内层按 app_id；随进程释放
 // 不变式：桶内的 Platforms 表发布后不再原地修改，读写两侧都做深拷贝
 
-func (s *Server) setCheckResults(key string, results []checker.CheckResponse) {
+func (s *Server) setCheckResults(workspaceID, trackerID string, results []checker.CheckResponse) {
 	m := make(map[string]checker.CheckResponse, len(results))
 	for _, r := range results {
 		r.Platforms = cloneCheckPlatforms(r.Platforms)
 		m[r.AppID] = r
 	}
 	s.resultsMu.Lock()
-	s.results[key] = m
+	s.results[checkBucketKey{workspaceID: workspaceID, trackerID: trackerID}] = m
 	s.resultsMu.Unlock()
 }
 
-func (s *Server) setCheckResult(key string, r checker.CheckResponse) {
+func (s *Server) setCheckResult(workspaceID, trackerID string, r checker.CheckResponse) {
 	r.Platforms = cloneCheckPlatforms(r.Platforms)
+	key := checkBucketKey{workspaceID: workspaceID, trackerID: trackerID}
 	s.resultsMu.Lock()
 	if s.results[key] == nil {
 		s.results[key] = make(map[string]checker.CheckResponse)
@@ -1192,7 +1216,8 @@ func (s *Server) setCheckResult(key string, r checker.CheckResponse) {
 	s.resultsMu.Unlock()
 }
 
-func (s *Server) getCheckResults(key string) []checker.CheckResponse {
+func (s *Server) getCheckResults(workspaceID, trackerID string) []checker.CheckResponse {
+	key := checkBucketKey{workspaceID: workspaceID, trackerID: trackerID}
 	s.resultsMu.RLock()
 	defer s.resultsMu.RUnlock()
 	out := make([]checker.CheckResponse, 0, len(s.results[key]))
@@ -1205,15 +1230,35 @@ func (s *Server) getCheckResults(key string) []checker.CheckResponse {
 }
 
 type checkAllTracker struct {
-	id      string
-	name    string
-	typ     string
-	entries []store.TrackerEntry
+	workspaceID string
+	id          string
+	name        string
+	typ         string
+	entries     []store.TrackerEntry
+}
+
+// fillTrackerWorkspaceIDs 为缺少工作区的检查条目补齐当前工作区，主要供直接构造列表的测试使用
+func (s *Server) fillTrackerWorkspaceIDs(list []checkAllTracker) error {
+	var currentID string
+	for i := range list {
+		if list[i].workspaceID != "" {
+			continue
+		}
+		if currentID == "" {
+			ws, _, err := s.resolveWorkspace()
+			if err != nil {
+				return err
+			}
+			currentID = ws.ID
+		}
+		list[i].workspaceID = currentID
+	}
+	return nil
 }
 
 // buildCheckList 构造检查列表
 func (s *Server) buildCheckList(trackerIDs []string, idFilter map[string][]string) []checkAllTracker {
-	base, err := s.workspaceBase()
+	ws, base, err := s.resolveWorkspace()
 	if err != nil {
 		return nil
 	}
@@ -1285,7 +1330,7 @@ func (s *Server) buildCheckList(trackerIDs []string, idFilter map[string][]strin
 		if len(entries) == 0 {
 			continue
 		}
-		list = append(list, checkAllTracker{id: ti.ID, name: ti.DisplayName, typ: typ, entries: entries})
+		list = append(list, checkAllTracker{workspaceID: ws.ID, id: ti.ID, name: ti.DisplayName, typ: typ, entries: entries})
 	}
 	return list
 }
@@ -1355,41 +1400,58 @@ func (s *Server) markTrackersChecked(list []checkAllTracker) {
 	s.checkedTrackersMu.Lock()
 	defer s.checkedTrackersMu.Unlock()
 	if s.checkedTrackers == nil {
-		s.checkedTrackers = make(map[string]bool)
+		s.checkedTrackers = make(map[checkBucketKey]bool)
 	}
 	for _, t := range list {
-		s.checkedTrackers[t.id] = true
+		s.checkedTrackers[checkBucketKey{workspaceID: t.workspaceID, trackerID: t.id}] = true
 	}
 }
 
-func (s *Server) isTrackerChecked(id string) bool {
+func (s *Server) isTrackerChecked(workspaceID, id string) bool {
 	s.checkedTrackersMu.RLock()
 	defer s.checkedTrackersMu.RUnlock()
-	return s.checkedTrackers[id]
+	return s.checkedTrackers[checkBucketKey{workspaceID: workspaceID, trackerID: id}]
 }
 
 // markAllChecked 记录本轮进程内已经完整执行过“检查全部”
-func (s *Server) markAllChecked() { s.allChecked.Store(true) }
+func (s *Server) markAllChecked(workspaceID string) {
+	s.allCheckedMu.Lock()
+	defer s.allCheckedMu.Unlock()
+	if s.allChecked == nil {
+		s.allChecked = make(map[string]bool)
+	}
+	s.allChecked[workspaceID] = true
+}
 
-func (s *Server) isAllChecked() bool { return s.allChecked.Load() }
+func (s *Server) isAllChecked(workspaceID string) bool {
+	s.allCheckedMu.Lock()
+	defer s.allCheckedMu.Unlock()
+	return s.allChecked[workspaceID]
+}
 
 // GET /api/check/state
 func (s *Server) handleCheckState(w http.ResponseWriter, r *http.Request) {
+	ws, _, err := s.resolveWorkspace()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"all_checked": s.isAllChecked(),
+		"all_checked": s.isAllChecked(ws.ID),
 	})
 }
 
-// mergeFailedState 将本次检查结果合并到服务端失败状态
+// mergeFailedState 将本次检查结果合并到指定工作区的失败状态
 // 本次 checked 的应用覆盖旧状态；未检查的应用保留原来的失败状态
-func (s *Server) mergeFailedState(checked, failed map[string][]string) {
+func (s *Server) mergeFailedState(workspaceID string, checked, failed map[string][]string) {
 	s.failedMu.Lock()
 	defer s.failedMu.Unlock()
 	if s.failed == nil {
-		s.failed = make(map[string]map[string]bool)
+		s.failed = make(map[checkBucketKey]map[string]bool)
 	}
 	for tracker, apps := range checked {
-		set := s.failed[tracker]
+		key := checkBucketKey{workspaceID: workspaceID, trackerID: tracker}
+		set := s.failed[key]
 		if set == nil {
 			continue
 		}
@@ -1397,19 +1459,20 @@ func (s *Server) mergeFailedState(checked, failed map[string][]string) {
 			delete(set, app)
 		}
 		if len(set) == 0 {
-			delete(s.failed, tracker)
+			delete(s.failed, key)
 		} else {
-			s.failed[tracker] = set
+			s.failed[key] = set
 		}
 	}
 	for tracker, apps := range failed {
 		if len(apps) == 0 {
 			continue
 		}
-		set := s.failed[tracker]
+		key := checkBucketKey{workspaceID: workspaceID, trackerID: tracker}
+		set := s.failed[key]
 		if set == nil {
 			set = make(map[string]bool)
-			s.failed[tracker] = set
+			s.failed[key] = set
 		}
 		for _, app := range apps {
 			if app != "" {
@@ -1419,13 +1482,13 @@ func (s *Server) mergeFailedState(checked, failed map[string][]string) {
 	}
 }
 
-// getFailedState 返回刷新页面后恢复失败项所需的失败应用快照
-func (s *Server) getFailedState() map[string][]string {
+// getFailedState 返回指定工作区刷新页面后恢复失败项所需的失败应用快照
+func (s *Server) getFailedState(workspaceID string) map[string][]string {
 	s.failedMu.RLock()
 	defer s.failedMu.RUnlock()
-	out := make(map[string][]string, len(s.failed))
-	for tracker, set := range s.failed {
-		if len(set) == 0 {
+	out := make(map[string][]string)
+	for key, set := range s.failed {
+		if key.workspaceID != workspaceID || len(set) == 0 {
 			continue
 		}
 		apps := make([]string, 0, len(set))
@@ -1433,12 +1496,29 @@ func (s *Server) getFailedState() map[string][]string {
 			apps = append(apps, app)
 		}
 		sort.Strings(apps)
-		out[tracker] = apps
+		out[key.trackerID] = apps
 	}
 	return out
 }
 
 func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, savePartial, replace, allScope bool) {
+	if err := s.fillTrackerWorkspaceIDs(list); err != nil {
+		log.LogfWarn("[check] %v", err)
+	}
+	runWorkspaceID := ""
+	for _, t := range list {
+		if t.workspaceID != "" {
+			runWorkspaceID = t.workspaceID
+			break
+		}
+	}
+	if runWorkspaceID == "" {
+		if ws, _, err := s.resolveWorkspace(); err == nil {
+			runWorkspaceID = ws.ID
+		} else {
+			log.LogfWarn("[check] %v", err)
+		}
+	}
 	// 错误随 done 事件一次性返回：收集器只是本次调用的局部状态
 	// 不注册、不出接口、不写入结果缓存
 	ce := &checkErrs{}
@@ -1453,10 +1533,10 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 		failedSnap := failed.snapshot()
 		checkedSnap := checked.snapshot()
 		s.markTrackersChecked(list)
-		s.mergeFailedState(checkedSnap, failedSnap)
+		s.mergeFailedState(runWorkspaceID, checkedSnap, failedSnap)
 		// 执行过 scope=all 即进入“全部”模式；取消或部分完成不再退回单 Tracker 模式
 		if allScope {
-			s.markAllChecked()
+			s.markAllChecked(runWorkspaceID)
 		}
 		p.SetFinalEvent(map[string]any{
 			"errors":  items,
@@ -1479,17 +1559,18 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 	doneApps := 0
 	seen := make(map[string]bool)
 	var resultsMu sync.Mutex
-	resultsByTracker := make(map[string][]checker.CheckResponse)
+	resultsByTracker := make(map[checkBucketKey][]checker.CheckResponse)
 
 	record := func(task checkTask, results []checker.CheckResponse) {
 		if len(results) > 0 {
 			resultsMu.Lock()
-			resultsByTracker[task.trackerID] = append(resultsByTracker[task.trackerID], results...)
+			key := checkBucketKey{workspaceID: task.workspaceID, trackerID: task.trackerID}
+			resultsByTracker[key] = append(resultsByTracker[key], results...)
 			resultsMu.Unlock()
 		}
 		checked.add(task.trackerID, task.appID)
 		doneMu.Lock()
-		key := task.trackerID + "\x00" + task.appID
+		key := task.workspaceID + "\x00" + task.trackerID + "\x00" + task.appID
 		if !seen[key] {
 			seen[key] = true
 			doneApps++
@@ -1521,7 +1602,7 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 	)
 
 	for _, t := range list {
-		results := resultsByTracker[t.id]
+		results := resultsByTracker[checkBucketKey{workspaceID: t.workspaceID, trackerID: t.id}]
 		// per-platform 错误与告警在此收集，不能挂在提交阶段
 		// 取消时提交不执行，挂在那里会一条都收不上。遍历的是内存里的 results
 		// 遍历的是内存里的 results 而非结果缓存，所以天然只含本次的错误
@@ -1538,7 +1619,7 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 			case !replace:
 				// 单条 / 按 id：只覆盖本次查到的 app
 				for _, r := range merged {
-					s.setCheckResult(t.id, r)
+					s.setCheckResult(t.workspaceID, t.id, r)
 				}
 			case len(merged) == 0:
 				// 跑了但一个结果都没有：规则全被过滤（removed / 变量缺失 / 无可用平台）
@@ -1549,10 +1630,10 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 				// 取消：只 upsert 已完成的部分，其余 app 保留历史结果
 				// 整桶替换会把未检查的 150 个 app 一起清掉，侧栏全部回退成“有更新”
 				for _, r := range merged {
-					s.setCheckResult(t.id, r)
+					s.setCheckResult(t.workspaceID, t.id, r)
 				}
 			default:
-				s.setCheckResults(t.id, merged)
+				s.setCheckResults(t.workspaceID, t.id, merged)
 			}
 		}
 	}

@@ -141,20 +141,20 @@ d_position = "(https://example\\.com/[^\"]+)"
 
 func TestMergeFailedStatePreservesUnchecked(t *testing.T) {
 	s := newTestServer(t.TempDir())
-	s.mergeFailedState(map[string][]string{"t": {"a", "b"}}, map[string][]string{"t": {"b"}})
-	got := s.getFailedState()
+	s.mergeFailedState(testWorkspaceID, map[string][]string{"t": {"a", "b"}}, map[string][]string{"t": {"b"}})
+	got := s.getFailedState(testWorkspaceID)
 	if len(got["t"]) != 1 || got["t"][0] != "b" {
 		t.Fatalf("首次失败集合异常: %v", got)
 	}
 	// 只检查了 a 且成功：a 移出，未检查的 b 保留
-	s.mergeFailedState(map[string][]string{"t": {"a"}}, nil)
-	got = s.getFailedState()
+	s.mergeFailedState(testWorkspaceID, map[string][]string{"t": {"a"}}, nil)
+	got = s.getFailedState(testWorkspaceID)
 	if len(got["t"]) != 1 || got["t"][0] != "b" {
 		t.Fatalf("未检查的失败项不应被清除: %v", got)
 	}
 	// b 检查成功：全部清空
-	s.mergeFailedState(map[string][]string{"t": {"b"}}, nil)
-	if got = s.getFailedState(); len(got) != 0 {
+	s.mergeFailedState(testWorkspaceID, map[string][]string{"t": {"b"}}, nil)
+	if got = s.getFailedState(testWorkspaceID); len(got) != 0 {
 		t.Fatalf("全部成功后应清空: %v", got)
 	}
 }
@@ -167,7 +167,7 @@ func TestHandleTrackerListAllIncludesFailedState(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
-	s.mergeFailedState(map[string][]string{"apps": {"a", "b"}}, map[string][]string{"apps": {"a"}})
+	s.mergeFailedState(testWorkspaceID, map[string][]string{"apps": {"a", "b"}}, map[string][]string{"apps": {"a"}})
 	rec := httptest.NewRecorder()
 	s.handleTrackerListAll(rec, httptest.NewRequest("GET", "/api/tracker/list/all", nil))
 	if rec.Code != 200 {

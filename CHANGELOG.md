@@ -10,6 +10,10 @@
 
 - 新增 `/api/workspaces` 与 `/api/workspaces/select` 接口，用于查询和切换当前工作区
 
+### Changed
+
+- 检查数据按工作区隔离，`/api/check/result/{tracker_id}` 支持可选 `workspace_id` 查询参数
+
 ### Fixed
 
 - 修复 Windows 上 Tracker 路径为普通文件时被静默当成空目录的问题

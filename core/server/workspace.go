@@ -174,3 +174,14 @@ func workspaceErrorStatus(err error) int {
 		return http.StatusInternalServerError
 	}
 }
+
+func (s *Server) writeWorkspaceError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, errInvalidWorkspaceID):
+		writeError(w, http.StatusBadRequest, s.t("errors.invalidWorkspaceId", nil))
+	case errors.Is(err, errWorkspaceNotFound):
+		writeError(w, http.StatusNotFound, s.t("errors.workspaceNotFound", nil))
+	default:
+		writeError(w, http.StatusInternalServerError, err.Error())
+	}
+}

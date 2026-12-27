@@ -41,20 +41,21 @@ type Server struct {
 	rules   map[string]store.Rule
 	rulesFP string
 
-	// 检查结果缓存：按 Tracker（或 direct 的 type）分桶，内层按 app_id；随进程释放
+	// 检查结果缓存：按（工作区、Tracker 或 direct 的 type）分桶，内层按 app_id；随进程释放
 	resultsMu sync.RWMutex
-	results   map[string]map[string]checker.CheckResponse
+	results   map[checkBucketKey]map[string]checker.CheckResponse
 
-	// 最近一次检查的失败应用集合：按 Tracker 分组；随进程释放，供刷新后恢复失败项
+	// 最近一次检查的失败应用集合：按（工作区、Tracker）分组；随进程释放，供刷新后恢复失败项
 	failedMu sync.RWMutex
-	failed   map[string]map[string]bool
+	failed   map[checkBucketKey]map[string]bool
 
 	// 本轮进程内已经执行过检查的 Tracker（即使取消或没有产出结果）
 	checkedTrackersMu sync.RWMutex
-	checkedTrackers   map[string]bool
+	checkedTrackers   map[checkBucketKey]bool
 
-	// 本轮进程内是否完整执行过“检查全部”（取消不算）
-	allChecked atomic.Bool
+	// 本轮进程内是否完整执行过“检查全部”（按工作区，取消不算）
+	allCheckedMu sync.Mutex
+	allChecked   map[string]bool
 
 	// 当前生效语言
 	locale atomic.Value
@@ -458,7 +459,7 @@ func New(home string, webFS fs.FS) (*Server, error) {
 		mux:          http.NewServeMux(),
 		webFS:        webFS,
 		rules:        make(map[string]store.Rule),
-		results:      make(map[string]map[string]checker.CheckResponse),
+		results:      make(map[checkBucketKey]map[string]checker.CheckResponse),
 	}
 	if profileErr == nil {
 		s.setProfile(profile)

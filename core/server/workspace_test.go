@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vanadiry/serein/core/checker"
 	"github.com/vanadiry/serein/core/store"
 )
 
@@ -203,6 +204,114 @@ func TestWorkspaceScanWithoutRestartAndFallback(t *testing.T) {
 	}
 	if cur := getCurrent(); cur != store.DefaultWorkspaceID {
 		t.Fatalf("删除选中工作区后应回落，current=%q", cur)
+	}
+}
+
+func TestCheckStateIsolatedByWorkspace(t *testing.T) {
+	home := t.TempDir()
+	defaultDir := ensureTestWorkspace(home)
+	secondDir := writeTestWorkspace(t, home, "second", 1)
+	writeTestTracker(t, defaultDir, "t", "T")
+	writeTestTracker(t, secondDir, "t", "T")
+	s := newTestServer(home)
+	s.registerRoutes()
+
+	s.setCheckResults(store.DefaultWorkspaceID, "t", []checker.CheckResponse{{AppID: "default-app"}})
+	s.setCheckResults("second", "t", []checker.CheckResponse{{AppID: "second-app"}})
+	s.mergeFailedState(store.DefaultWorkspaceID, map[string][]string{"t": {"default-bad"}}, map[string][]string{"t": {"default-bad"}})
+	s.mergeFailedState("second", map[string][]string{"t": {"second-bad"}}, map[string][]string{"t": {"second-bad"}})
+	s.markTrackersChecked([]checkAllTracker{
+		{workspaceID: store.DefaultWorkspaceID, id: "t"},
+		{workspaceID: "second", id: "t"},
+	})
+	s.markAllChecked("second")
+
+	// 结果接口可按 workspace_id 读取指定工作区
+	result := func(query string) []checker.CheckResponse {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/api/check/result/t"+query, nil)
+		req.SetPathValue("tracker_id", "t")
+		s.handleCheckResult(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("query=%s code=%d body=%s", query, rec.Code, rec.Body)
+		}
+		var out struct {
+			Results []checker.CheckResponse `json:"results"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.Results
+	}
+	if got := result(""); len(got) != 1 || got[0].AppID != "default-app" {
+		t.Fatalf("默认工作区结果异常: %+v", got)
+	}
+	if got := result("?workspace_id=second"); len(got) != 1 || got[0].AppID != "second-app" {
+		t.Fatalf("指定工作区结果异常: %+v", got)
+	}
+	for query, want := range map[string]int{
+		"?workspace_id=missing": http.StatusNotFound,
+		"?workspace_id=../x":    http.StatusBadRequest,
+	} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/api/check/result/t"+query, nil)
+		req.SetPathValue("tracker_id", "t")
+		s.handleCheckResult(rec, req)
+		if rec.Code != want {
+			t.Errorf("query=%s code=%d want=%d body=%s", query, rec.Code, want, rec.Body)
+		}
+	}
+
+	// all_checked 与失败状态按工作区隔离
+	state := func() bool {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		s.mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/check/state", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("state code=%d body=%s", rec.Code, rec.Body)
+		}
+		var out struct {
+			AllChecked bool `json:"all_checked"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.AllChecked
+	}
+	if state() {
+		t.Fatal("默认工作区不应被第二个工作区标记 all_checked")
+	}
+	rec := httptest.NewRecorder()
+	s.mux.ServeHTTP(rec, httptest.NewRequest("POST", "/api/workspaces/select", strings.NewReader(`{"id":"second"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("select code=%d body=%s", rec.Code, rec.Body)
+	}
+	if !state() {
+		t.Fatal("切换到 second 后 all_checked 应为 true")
+	}
+	if got := s.getFailedState("second"); len(got["t"]) != 1 || got["t"][0] != "second-bad" {
+		t.Fatalf("second 失败状态异常: %v", got)
+	}
+	if got := s.getFailedState(store.DefaultWorkspaceID); len(got["t"]) != 1 || got["t"][0] != "default-bad" {
+		t.Fatalf("默认工作区失败状态异常: %v", got)
+	}
+
+	// syncCachedCurrent 只能改目标工作区
+	s.setCheckResults(store.DefaultWorkspaceID, "k", []checker.CheckResponse{{
+		AppID:     "x",
+		Platforms: map[string]checker.CheckPlatform{"windows": {CurrentVersion: "1.0", LatestVersion: "2.0", CompareVersions: true}},
+	}})
+	s.setCheckResults("second", "k", []checker.CheckResponse{{
+		AppID:     "x",
+		Platforms: map[string]checker.CheckPlatform{"windows": {CurrentVersion: "1.0", LatestVersion: "2.0", CompareVersions: true}},
+	}})
+	s.syncCachedCurrent("second", "x", map[string]string{"windows": "2.0"})
+	if got := s.getCheckResults(store.DefaultWorkspaceID, "k")[0].Platforms["windows"]; got.CurrentVersion != "1.0" {
+		t.Fatalf("默认工作区缓存不应被修改: %+v", got)
+	}
+	if got := s.getCheckResults("second", "k")[0].Platforms["windows"]; got.CurrentVersion != "2.0" {
+		t.Fatalf("目标工作区缓存未更新: %+v", got)
 	}
 }
 

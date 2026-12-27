@@ -13,7 +13,7 @@ import (
 // GET /api/tracker/list/all
 
 func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
-	base, err := s.workspaceBase()
+	ws, base, err := s.resolveWorkspace()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -57,7 +57,7 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 		}
 		checkableCounts[ti.ID] = len(checkableEntries(typ, entries, rules))
 	}
-	failedState := s.getFailedState()
+	failedState := s.getFailedState(ws.ID)
 	lockedApps, err := store.LoadLockedApps(base)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -86,10 +86,10 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		it := item{TrackerInfo: ti, Checkable: checkableCounts[ti.ID], Missing: missingCounts[ti.ID], Failed: failed}
-		if s.isTrackerChecked(ti.ID) {
+		if s.isTrackerChecked(ws.ID, ti.ID) {
 			it.Checked = true
 		}
-		if bucket, ok := s.results[ti.ID]; ok {
+		if bucket, ok := s.results[checkBucketKey{workspaceID: ws.ID, trackerID: ti.ID}]; ok {
 			it.Checked = true
 			for _, resp := range bucket {
 				if hasActionableUpdate(resp, lockedApps) {

@@ -46,7 +46,7 @@ d_position = "(https://example\\.com/[^\"]+)"
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
-	s.setCheckResults("t", []checker.CheckResponse{
+	s.setCheckResults(testWorkspaceID, "t", []checker.CheckResponse{
 		{AppID: "hasresult", Platforms: map[string]checker.CheckPlatform{
 			"windows": {LatestVersion: "1.0", URL: "https://example.com/a"},
 		}},
@@ -110,7 +110,7 @@ d_position = "(https://example\\.com/[^\"]+)"
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
-	s.setCheckResults("t", []checker.CheckResponse{
+	s.setCheckResults(testWorkspaceID, "t", []checker.CheckResponse{
 		// 只有错误、没有可用结果：算无结果
 		{AppID: "errored", Platforms: map[string]checker.CheckPlatform{
 			"windows": {Error: "请求失败"},
@@ -124,7 +124,7 @@ d_position = "(https://example\\.com/[^\"]+)"
 			"windows": {LatestVersion: "1.0", URL: "https://example.com/ok"},
 		}},
 	})
-	s.mergeFailedState(map[string][]string{"t": {"partial"}}, map[string][]string{"t": {"partial"}})
+	s.mergeFailedState(testWorkspaceID, map[string][]string{"t": {"partial"}}, map[string][]string{"t": {"partial"}})
 	list, err := s.buildMissingCheckList()
 	if err != nil {
 		t.Fatal(err)
@@ -159,7 +159,7 @@ func TestTrackerListAllCheckedAfterCanceledRunWithoutResults(t *testing.T) {
 	}
 	s := newTestServer(home)
 	// 没有结果缓存，但执行过检查（即使取消/无结果）也应标记 checked
-	s.markTrackersChecked([]checkAllTracker{{id: "t"}})
+	s.markTrackersChecked([]checkAllTracker{{workspaceID: testWorkspaceID, id: "t"}})
 	rec := httptest.NewRecorder()
 	s.handleTrackerListAll(rec, httptest.NewRequest("GET", "/api/tracker/list/all", nil))
 	var out []map[string]any
@@ -202,7 +202,7 @@ d_position = "(https://example\\.com/[^\"]+)"
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
-	s.mergeFailedState(map[string][]string{"t1": {"a", "b"}, "t2": {"c"}}, map[string][]string{"t1": {"a"}, "t2": {"c"}})
+	s.mergeFailedState(testWorkspaceID, map[string][]string{"t1": {"a", "b"}, "t2": {"c"}}, map[string][]string{"t1": {"a"}, "t2": {"c"}})
 
 	all, err := s.buildFailedCheckList(nil)
 	if err != nil {
