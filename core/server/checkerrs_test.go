@@ -161,9 +161,9 @@ func TestMergeFailedStatePreservesUnchecked(t *testing.T) {
 
 func TestHandleTrackerListAllIncludesFailedState(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\n[[tracker]]\napp_id = \"b\"\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "apps.toml"), []byte(body), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)

@@ -30,7 +30,7 @@ func TestInitPermissions(t *testing.T) {
 	if err := os.Chmod(home, 0755); err != nil {
 		t.Fatal(err)
 	}
-	for _, sub := range []string{"rules", "tracker", "user", filepath.Join("user", "settings"), "profiles", "logs"} {
+	for _, sub := range []string{"rules", "profiles", "settings", "workspaces", "logs"} {
 		if err := os.MkdirAll(filepath.Join(home, sub), 0755); err != nil {
 			t.Fatal(err)
 		}
@@ -51,14 +51,27 @@ func TestInitPermissions(t *testing.T) {
 	if m := modeOf(t, home); m != 0700 {
 		t.Errorf("home 权限 = %o, want 700", m)
 	}
-	for _, sub := range []string{"rules", "tracker", "user", filepath.Join("user", "settings"), "profiles", "logs"} {
+	for _, sub := range []string{"rules", "profiles", "settings", "workspaces", "logs"} {
 		p := filepath.Join(home, sub)
 		if m := modeOf(t, p); m != 0700 {
 			t.Errorf("%s 权限 = %o, want 700", sub, m)
 		}
 	}
+	defaultWS := filepath.Join(home, "workspaces", DefaultWorkspaceID)
+	for _, sub := range []string{"", "tracker", "user"} {
+		p := filepath.Join(defaultWS, sub)
+		if m := modeOf(t, p); m != 0700 {
+			t.Errorf("默认工作区 %s 权限 = %o, want 700", sub, m)
+		}
+	}
 	if m := modeOf(t, cfg); m != 0600 {
 		t.Errorf("config.toml 权限 = %o, want 600", m)
+	}
+	// 不再在 home 下创建旧的 tracker/user 目录
+	for _, old := range []string{"tracker", "user"} {
+		if _, err := os.Stat(filepath.Join(home, old)); !os.IsNotExist(err) {
+			t.Errorf("不应创建旧目录 %s: %v", old, err)
+		}
 	}
 }
 

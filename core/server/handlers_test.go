@@ -19,7 +19,24 @@ import (
 	"github.com/vanadiry/serein/core/store"
 )
 
+func testWorkspaceDir(home string) string {
+	return filepath.Join(home, "workspaces", store.DefaultWorkspaceID)
+}
+
+// ensureTestWorkspace 创建默认工作区元数据，模拟 store.Init 的布局
+func ensureTestWorkspace(home string) string {
+	dir := testWorkspaceDir(home)
+	if err := os.MkdirAll(dir, 0700); err == nil {
+		meta := filepath.Join(dir, "workspace.toml")
+		if _, err := os.Stat(meta); os.IsNotExist(err) {
+			_ = os.WriteFile(meta, []byte(store.DefaultWorkspaceTOML), 0600)
+		}
+	}
+	return dir
+}
+
 func newTestServer(home string) *Server {
+	ensureTestWorkspace(home)
 	return &Server{
 		home:    home,
 		config:  store.Config{},
@@ -294,9 +311,9 @@ func TestHandleCheckTemp(t *testing.T) {
 
 func TestBuildCheckList(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\n[[tracker]]\napp_id = \"b\"\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "apps.toml"), []byte(body), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -318,7 +335,7 @@ func TestBuildCheckList(t *testing.T) {
 
 func TestHandleCheckConfirm(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "user"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "user"), 0755)
 	s := newTestServer(home)
 
 	rec := httptest.NewRecorder()
@@ -326,7 +343,7 @@ func TestHandleCheckConfirm(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
 	}
-	ud, err := store.LoadUserData(home)
+	ud, err := store.LoadUserData(testWorkspaceDir(home))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +360,7 @@ func TestHandleCheckConfirm(t *testing.T) {
 
 func TestHandleCheckConfirmRejectsLocked(t *testing.T) {
 	home := t.TempDir()
-	if err := store.SaveLockedApps(home, map[string]bool{"a": true}); err != nil {
+	if err := store.SaveLockedApps(testWorkspaceDir(home), map[string]bool{"a": true}); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -355,7 +372,7 @@ func TestHandleCheckConfirmRejectsLocked(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "已锁定版本") {
 		t.Errorf("错误信息应说明版本已锁定: %s", rec.Body)
 	}
-	ud, _ := store.LoadUserData(home)
+	ud, _ := store.LoadUserData(testWorkspaceDir(home))
 	if ud["a"]["macos"] == "1.2" {
 		t.Fatal("锁定应用不应写入版本号")
 	}
@@ -383,11 +400,11 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 	if resp["locked"] != true {
 		t.Errorf("响应 locked 应为 true: %v", resp)
 	}
-	ud, _ := store.LoadUserData(home)
+	ud, _ := store.LoadUserData(testWorkspaceDir(home))
 	if ud["a"]["macos"] != "2.0" {
 		t.Fatalf("版本未更新: %+v", ud)
 	}
-	locked, _ := store.LoadLockedApps(home)
+	locked, _ := store.LoadLockedApps(testWorkspaceDir(home))
 	if !locked["a"] {
 		t.Fatal("lock.json 未写入")
 	}
@@ -409,11 +426,11 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 	if rec2.Code != http.StatusOK {
 		t.Fatalf("解锁失败: %d body=%s", rec2.Code, rec2.Body)
 	}
-	locked, _ = store.LoadLockedApps(home)
+	locked, _ = store.LoadLockedApps(testWorkspaceDir(home))
 	if locked["a"] {
 		t.Fatal("解锁后 lock.json 仍含 a")
 	}
-	ud, _ = store.LoadUserData(home)
+	ud, _ = store.LoadUserData(testWorkspaceDir(home))
 	if ud["a"]["macos"] != "2.0" {
 		t.Errorf("仅切换 lock 不应改动版本: %+v", ud)
 	}
@@ -431,7 +448,7 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 	if resp3["locked"] != false {
 		t.Errorf("未传 locked 应返回当前锁状态 false: %v", resp3)
 	}
-	ud, _ = store.LoadUserData(home)
+	ud, _ = store.LoadUserData(testWorkspaceDir(home))
 	if ud["a"]["macos"] != "2.0" || ud["a"]["windows"] != "9.0" {
 		t.Errorf("部分更新不应丢失其他平台版本: %+v", ud)
 	}
@@ -447,11 +464,11 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 	if rec4.Code != http.StatusOK {
 		t.Fatalf("只改 lock 失败: %d body=%s", rec4.Code, rec4.Body)
 	}
-	ud, _ = store.LoadUserData(home)
+	ud, _ = store.LoadUserData(testWorkspaceDir(home))
 	if ud["a"]["_confirmed_at"] != ts {
 		t.Errorf("只改 lock 不应刷新确认时间: before=%s after=%s", ts, ud["a"]["_confirmed_at"])
 	}
-	locked, _ = store.LoadLockedApps(home)
+	locked, _ = store.LoadLockedApps(testWorkspaceDir(home))
 	if !locked["a"] {
 		t.Fatal("只改 lock 后应为锁定")
 	}
@@ -467,10 +484,10 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 // software.json 损坏时确认更新应拒绝，不能用空数据覆盖
 func TestHandleCheckConfirmRejectsUnreadableUserData(t *testing.T) {
 	home := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(home, "user"), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Join(testWorkspaceDir(home), "user"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, "user", "software.json"), []byte(`{"a":`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "user", "software.json"), []byte(`{"a":`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -480,7 +497,7 @@ func TestHandleCheckConfirmRejectsUnreadableUserData(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("用户数据损坏应返回 500，得到 %d body=%s", rec.Code, rec.Body)
 	}
-	if _, err := os.Stat(filepath.Join(home, "user", "software.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(testWorkspaceDir(home), "user", "software.json")); !os.IsNotExist(err) {
 		t.Fatalf("不应写入新的 software.json: %v", err)
 	}
 }
@@ -488,7 +505,8 @@ func TestHandleCheckConfirmRejectsUnreadableUserData(t *testing.T) {
 // 搜索接口读取 tracker 目录失败时应报错而不是静默返回空结果
 func TestHandleSearchTrackerReadFails(t *testing.T) {
 	home := t.TempDir()
-	if err := os.WriteFile(filepath.Join(home, "tracker"), []byte("not a dir"), 0644); err != nil {
+	ensureTestWorkspace(home)
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker"), []byte("not a dir"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -502,7 +520,8 @@ func TestHandleSearchTrackerReadFails(t *testing.T) {
 // 缺失项检查读取 tracker 目录失败时应报错
 func TestHandleCheckMissingTrackerReadFails(t *testing.T) {
 	home := t.TempDir()
-	if err := os.WriteFile(filepath.Join(home, "tracker"), []byte("not a dir"), 0644); err != nil {
+	ensureTestWorkspace(home)
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker"), []byte("not a dir"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -527,7 +546,7 @@ func TestHandleRulesCheckRejectsInvalidBody(t *testing.T) {
 // lock.json 无法读取时确认更新应拒绝，不能当成未锁定放行
 func TestHandleCheckConfirmRejectsWhenLockReadFails(t *testing.T) {
 	home := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(home, "user", "lock.json"), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Join(testWorkspaceDir(home), "user", "lock.json"), 0755); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -537,7 +556,7 @@ func TestHandleCheckConfirmRejectsWhenLockReadFails(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("锁定列表读取失败应返回 500，得到 %d body=%s", rec.Code, rec.Body)
 	}
-	ud, err := store.LoadUserData(home)
+	ud, err := store.LoadUserData(testWorkspaceDir(home))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -550,7 +569,7 @@ func TestHandleCheckConfirmRejectsWhenLockReadFails(t *testing.T) {
 func TestHandleCheckEditRollsBackLockOnVersionFailure(t *testing.T) {
 	home := t.TempDir()
 	s := newTestServer(home)
-	if err := store.SaveLockedApps(home, map[string]bool{"keep": true}); err != nil {
+	if err := store.SaveLockedApps(testWorkspaceDir(home), map[string]bool{"keep": true}); err != nil {
 		t.Fatal(err)
 	}
 	oldSave := saveUserData
@@ -565,7 +584,7 @@ func TestHandleCheckEditRollsBackLockOnVersionFailure(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("版本写入失败应返回 500，得到 %d body=%s", rec.Code, rec.Body)
 	}
-	locked, err := store.LoadLockedApps(home)
+	locked, err := store.LoadLockedApps(testWorkspaceDir(home))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -578,7 +597,7 @@ func TestHandleCheckEditRollsBackLockOnVersionFailure(t *testing.T) {
 func TestHandleCheckEditLockFailureLeavesVersionsUntouched(t *testing.T) {
 	home := t.TempDir()
 	s := newTestServer(home)
-	if err := store.SaveUserData(home, store.UserData{"a": {"macos": "1.0"}}); err != nil {
+	if err := store.SaveUserData(testWorkspaceDir(home), store.UserData{"a": {"macos": "1.0"}}); err != nil {
 		t.Fatal(err)
 	}
 	oldLock := saveLockedApps
@@ -593,7 +612,7 @@ func TestHandleCheckEditLockFailureLeavesVersionsUntouched(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("lock 写入失败应返回 500，得到 %d body=%s", rec.Code, rec.Body)
 	}
-	ud, err := store.LoadUserData(home)
+	ud, err := store.LoadUserData(testWorkspaceDir(home))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -856,13 +875,13 @@ func TestHandleProgressCancel(t *testing.T) {
 
 func TestHandleTrackerListByIDLocked(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
-	os.MkdirAll(filepath.Join(home, "user"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "user"), 0755)
 	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"b\"\nplatforms = [\"windows\"]\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "apps.toml"), []byte(body), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, "user", "lock.json"), []byte(`["a"]`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "user", "lock.json"), []byte(`["a"]`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -891,12 +910,12 @@ func TestHandleTrackerListByIDLocked(t *testing.T) {
 // lock.json 读取失败时 Tracker 列表应明确报错，不把锁定状态显示成未锁定
 func TestHandleTrackerListLockReadFails(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
-	if err := os.MkdirAll(filepath.Join(home, "user", "lock.json"), 0755); err != nil {
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
+	if err := os.MkdirAll(filepath.Join(testWorkspaceDir(home), "user", "lock.json"), 0755); err != nil {
 		t.Fatal(err)
 	}
 	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\nplatforms = [\"windows\"]\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "apps.toml"), []byte(body), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -918,7 +937,7 @@ func TestHandleTrackerListLockReadFails(t *testing.T) {
 
 func TestHandleTrackerNew(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	s := newTestServer(home)
 
 	rec := httptest.NewRecorder()
@@ -949,7 +968,7 @@ func TestHandleTrackerAddAndApps(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
 	}
-	entries, err := store.LoadTrackerFile(home, store.DefaultTrackerID)
+	entries, err := store.LoadTrackerFile(testWorkspaceDir(home), store.DefaultTrackerID)
 	if err != nil || len(entries) != 1 || entries[0].AppID != "a" {
 		t.Fatalf("entries=%+v err=%v", entries, err)
 	}
@@ -973,9 +992,9 @@ func TestHandleTrackerAddAndApps(t *testing.T) {
 
 func TestHandleTrackerListAll(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "apps.toml"), []byte(body), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -1005,12 +1024,12 @@ func TestHandleTrackerListAll(t *testing.T) {
 
 func TestHandleTrackerListAllExcludesLockedFromUpdated(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\n[[tracker]]\napp_id = \"b\"\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "apps.toml"), []byte(body), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveLockedApps(home, map[string]bool{"a": true}); err != nil {
+	if err := store.SaveLockedApps(testWorkspaceDir(home), map[string]bool{"a": true}); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -1034,9 +1053,9 @@ func TestHandleTrackerListAllExcludesLockedFromUpdated(t *testing.T) {
 
 func TestHandleTrackerListAllOlderNotUpdated(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "apps.toml"), []byte(body), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)

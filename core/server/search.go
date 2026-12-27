@@ -37,7 +37,12 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		TrackerName    string            `json:"tracker_name"`
 		CurrentVersion map[string]string `json:"current_version"`
 	}
-	infos, err := store.LoadAllTrackerInfo(s.home)
+	base, err := s.workspaceBase()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	infos, err := store.LoadAllTrackerInfo(base)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -45,7 +50,7 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	userData := s.loadUserData()
 	var appItems []appHit
 	for _, ti := range infos {
-		entries, err := store.LoadTrackerFile(s.home, ti.ID)
+		entries, err := store.LoadTrackerFile(base, ti.ID)
 		if err != nil {
 			log.LogfWarn("[search] load tracker %s: %v", ti.ID, err)
 			continue

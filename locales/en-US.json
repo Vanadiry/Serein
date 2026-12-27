@@ -580,7 +580,13 @@
     "walkRuleDirFailed": "Failed to walk rule directory",
     "walkRulesFailed": "Failed to walk rule directory",
     "mkdirFailed": "Failed to create directory {path}",
-    "chmodFailed": "Failed to chmod directory {path}"
+    "chmodFailed": "Failed to chmod directory {path}",
+    "invalidWorkspaceId": "workspace name {id} is invalid",
+    "readWorkspaceDirFailed": "Failed to read workspace directory",
+    "workspaceMissingConfig": "Workspace {id} is missing workspace.toml and was skipped",
+    "workspaceInvalidConfig": "Workspace {id} has an invalid workspace.toml ({detail}) and was skipped",
+    "workspaceInvalidName": "Workspace directory name {id} is invalid and was skipped",
+    "noWorkspace": "No workspace is available"
   },
   "schema": {
     "invalidStructure": "invalid structure",

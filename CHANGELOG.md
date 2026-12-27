@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Breaking Changes
+
+- Tracker 与用户数据改为存放在 `workspaces/<id>/` 目录中
+
 ## [v4.2.0] - 2026-12-27
 
 > 本次新增了一些配置，详见[迁移说明](MIGRATION.md)

@@ -42,8 +42,8 @@ func IsUserDataPartial(err error) bool {
 // 无论是否出错都返回一个可用的非 nil map。这份数据一旦被整份丢弃，所有应用会同时
 // 显示成“有更新”，用户以为全部过期，实际上只是文件读不出来
 // 整份无法解析时把原文件改名留档以便手动找回；个别键坏了则跳过那些键、保留其余
-func LoadUserData(home string) (UserData, error) {
-	path := filepath.Join(home, "user", userDataFile)
+func LoadUserData(base string) (UserData, error) {
+	path := filepath.Join(base, "user", userDataFile)
 	ud := make(UserData)
 
 	f, err := os.Open(path)
@@ -138,8 +138,8 @@ func quarantineUserData(path string) (string, error) {
 }
 
 // SaveUserData 写入已确认版本号。数据在调用前已在内存里拼好，通过临时文件原子替换
-func SaveUserData(home string, ud UserData) error {
-	path := filepath.Join(home, "user", userDataFile)
+func SaveUserData(base string, ud UserData) error {
+	path := filepath.Join(base, "user", userDataFile)
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return err
 	}

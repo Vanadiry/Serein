@@ -580,7 +580,13 @@
     "walkRuleDirFailed": "遍历规则目录失败",
     "walkRulesFailed": "遍历规则目录失败",
     "mkdirFailed": "创建目录 {path} 失败",
-    "chmodFailed": "设置目录权限 {path} 失败"
+    "chmodFailed": "设置目录权限 {path} 失败",
+    "invalidWorkspaceId": "工作区名称 {id} 不合法",
+    "readWorkspaceDirFailed": "读取工作区目录失败",
+    "workspaceMissingConfig": "工作区 {id} 缺少 workspace.toml，已跳过",
+    "workspaceInvalidConfig": "工作区 {id} 的 workspace.toml 无法解析：{detail}，已跳过",
+    "workspaceInvalidName": "工作区目录名 {id} 不合法，已跳过",
+    "noWorkspace": "没有可用的工作区"
   },
   "schema": {
     "invalidStructure": "结构不合法",

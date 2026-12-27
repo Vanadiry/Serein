@@ -218,8 +218,14 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	base, err := s.workspaceBase()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
 	s.userMu.Lock()
-	lockedApps, err := store.LoadLockedApps(s.home)
+	lockedApps, err := store.LoadLockedApps(base)
 	if err != nil {
 		s.userMu.Unlock()
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -237,7 +243,7 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 			delete(lockedApps, body.AppID)
 		}
 		// 先写 lock.json；失败时还没有改动版本号，直接返回
-		if err := saveLockedApps(s.home, lockedApps); err != nil {
+		if err := saveLockedApps(base, lockedApps); err != nil {
 			s.userMu.Unlock()
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -246,11 +252,11 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 	var confirmed map[string]string
 	if versionsChanged {
 		var err error
-		confirmed, err = s.confirmVersionLocked(body.AppID, body.Versions)
+		confirmed, err = s.confirmVersionLocked(base, body.AppID, body.Versions)
 		if err != nil {
 			if lockChanged {
 				// 版本写失败时回滚刚写入的 lock.json，避免只成功一半
-				if rbErr := saveLockedApps(s.home, oldLocked); rbErr != nil {
+				if rbErr := saveLockedApps(base, oldLocked); rbErr != nil {
 					log.LogfWarn("[edit] rollback lock.json failed: %v", rbErr)
 				}
 			}
@@ -259,10 +265,10 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else {
-		ud, udErr := s.loadUserDataForWrite()
+		ud, udErr := s.loadUserDataForWrite(base)
 		if udErr != nil {
 			if lockChanged {
-				if rbErr := saveLockedApps(s.home, oldLocked); rbErr != nil {
+				if rbErr := saveLockedApps(base, oldLocked); rbErr != nil {
 					log.LogfWarn("[edit] rollback lock.json failed: %v", rbErr)
 				}
 			}
@@ -470,8 +476,8 @@ func (s *Server) loadUserData() store.UserData {
 }
 
 // loadUserDataForWrite 写前读取用户数据：个别条目损坏可继续使用，其余读取错误必须拒绝写入
-func (s *Server) loadUserDataForWrite() (store.UserData, error) {
-	ud, err := store.LoadUserData(s.home)
+func (s *Server) loadUserDataForWrite(base string) (store.UserData, error) {
+	ud, err := store.LoadUserData(base)
 	if err != nil && !store.IsUserDataPartial(err) {
 		return nil, err
 	}
@@ -479,19 +485,27 @@ func (s *Server) loadUserDataForWrite() (store.UserData, error) {
 }
 
 func (s *Server) loadUserDataErr() (store.UserData, error) {
+	base, err := s.workspaceBase()
+	if err != nil {
+		return make(store.UserData), err
+	}
 	s.userMu.RLock()
 	defer s.userMu.RUnlock()
-	return store.LoadUserData(s.home)
+	return store.LoadUserData(base)
 }
 
 // confirmVersion 确认某个 app 的更新版本，返回确认后的平台版本
 // 整段 load-modify-save 都在写锁里
 // 两个并发确认各自加载、各自保存，后写的会用自己那份旧快照覆盖掉先写的那份，先确认的版本就永久丢了
 func (s *Server) confirmVersion(appID string, versions map[string]string) (map[string]string, error) {
+	base, err := s.workspaceBase()
+	if err != nil {
+		return nil, err
+	}
 	s.userMu.Lock()
 	defer s.userMu.Unlock()
 
-	locked, err := store.LoadLockedApps(s.home)
+	locked, err := store.LoadLockedApps(base)
 	if err != nil {
 		// 读不到锁定列表时拒绝确认，避免把已锁定应用当成未锁定放行
 		return nil, err
@@ -499,12 +513,12 @@ func (s *Server) confirmVersion(appID string, versions map[string]string) (map[s
 	if locked[appID] {
 		return nil, errAppLocked
 	}
-	return s.confirmVersionLocked(appID, versions)
+	return s.confirmVersionLocked(base, appID, versions)
 }
 
 // confirmVersionLocked 在已持有 userMu 写锁时写入版本号
-func (s *Server) confirmVersionLocked(appID string, versions map[string]string) (map[string]string, error) {
-	ud, err := s.loadUserDataForWrite()
+func (s *Server) confirmVersionLocked(base, appID string, versions map[string]string) (map[string]string, error) {
+	ud, err := s.loadUserDataForWrite(base)
 	if err != nil {
 		return nil, err
 	}
@@ -515,7 +529,7 @@ func (s *Server) confirmVersionLocked(appID string, versions map[string]string) 
 		ud[appID][k] = v
 	}
 	ud[appID]["_confirmed_at"] = strconv.FormatInt(time.Now().UTC().Unix(), 10)
-	if err := saveUserData(s.home, ud); err != nil {
+	if err := saveUserData(base, ud); err != nil {
 		return nil, err
 	}
 	return ud[appID], nil
@@ -549,7 +563,11 @@ func hasValidCheckResult(r checker.CheckResponse) bool {
 }
 
 func (s *Server) buildMissingCheckList() ([]checkAllTracker, error) {
-	infos, err := store.LoadAllTrackerInfo(s.home)
+	base, err := s.workspaceBase()
+	if err != nil {
+		return nil, err
+	}
+	infos, err := store.LoadAllTrackerInfo(base)
 	if err != nil {
 		return nil, err
 	}
@@ -561,7 +579,7 @@ func (s *Server) buildMissingCheckList() ([]checkAllTracker, error) {
 		if typ == "" {
 			typ = "app"
 		}
-		all, err := store.LoadTrackerFile(s.home, ti.ID)
+		all, err := store.LoadTrackerFile(base, ti.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -595,7 +613,11 @@ func (s *Server) buildMissingCheckList() ([]checkAllTracker, error) {
 // buildFailedCheckList 构造上次检查明确失败的条目（用于 scope=failed）
 // trackerIDs 非空时只保留这些 Tracker；未指定则覆盖全部 Tracker
 func (s *Server) buildFailedCheckList(trackerIDs []string) ([]checkAllTracker, error) {
-	infos, err := store.LoadAllTrackerInfo(s.home)
+	base, err := s.workspaceBase()
+	if err != nil {
+		return nil, err
+	}
+	infos, err := store.LoadAllTrackerInfo(base)
 	if err != nil {
 		return nil, err
 	}
@@ -621,7 +643,7 @@ func (s *Server) buildFailedCheckList(trackerIDs []string) ([]checkAllTracker, e
 		if typ == "" {
 			typ = "app"
 		}
-		all, err := store.LoadTrackerFile(s.home, ti.ID)
+		all, err := store.LoadTrackerFile(base, ti.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -1191,7 +1213,11 @@ type checkAllTracker struct {
 
 // buildCheckList 构造检查列表
 func (s *Server) buildCheckList(trackerIDs []string, idFilter map[string][]string) []checkAllTracker {
-	infos, err := store.LoadAllTrackerInfo(s.home)
+	base, err := s.workspaceBase()
+	if err != nil {
+		return nil
+	}
+	infos, err := store.LoadAllTrackerInfo(base)
 	if err != nil {
 		return nil
 	}
@@ -1231,7 +1257,7 @@ func (s *Server) buildCheckList(trackerIDs []string, idFilter map[string][]strin
 		if typ == "" {
 			typ = "app"
 		}
-		all, err := store.LoadTrackerFile(s.home, id)
+		all, err := store.LoadTrackerFile(base, id)
 		if err != nil {
 			continue
 		}

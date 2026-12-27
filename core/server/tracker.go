@@ -13,7 +13,12 @@ import (
 // GET /api/tracker/list/all
 
 func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
-	list, err := store.LoadAllTrackerInfo(s.home)
+	base, err := s.workspaceBase()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	list, err := store.LoadAllTrackerInfo(base)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -45,7 +50,7 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 		if typ == "" {
 			typ = "app"
 		}
-		entries, err := store.LoadTrackerFile(s.home, ti.ID)
+		entries, err := store.LoadTrackerFile(base, ti.ID)
 		if err != nil {
 			log.LogfWarn("[tracker] load %s: %v", ti.ID, err)
 			continue
@@ -53,7 +58,7 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 		checkableCounts[ti.ID] = len(checkableEntries(typ, entries, rules))
 	}
 	failedState := s.getFailedState()
-	lockedApps, err := store.LoadLockedApps(s.home)
+	lockedApps, err := store.LoadLockedApps(base)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -63,7 +68,7 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 	for _, ti := range list {
 		failed := failedState[ti.ID]
 		if len(failed) > 0 {
-			if entries, err := store.LoadTrackerFile(s.home, ti.ID); err == nil {
+			if entries, err := store.LoadTrackerFile(base, ti.ID); err == nil {
 				present := make(map[string]bool, len(entries))
 				for _, e := range entries {
 					present[e.AppID] = true
@@ -119,14 +124,19 @@ func (s *Server) handleTrackerListByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, s.t("errors.missingTrackerId", nil))
 		return
 	}
-
-	entries, err := store.LoadTrackerFile(s.home, id)
+	base, err := s.workspaceBase()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	trackerType := store.GetTrackerType(s.home, id)
+	entries, err := store.LoadTrackerFile(base, id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	trackerType := store.GetTrackerType(base, id)
 	isVsixType := trackerType == "msvsix" || trackerType == "openvsx"
 
 	var rules map[string]store.Rule
@@ -135,7 +145,7 @@ func (s *Server) handleTrackerListByID(w http.ResponseWriter, r *http.Request) {
 		rules = s.getRules()
 	}
 	userData = s.loadUserData()
-	lockedApps, err := store.LoadLockedApps(s.home)
+	lockedApps, err := store.LoadLockedApps(base)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -228,11 +238,16 @@ func (s *Server) handleTrackerNew(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, s.t("errors.invalidTrackerName", nil))
 		return
 	}
-	if store.TrackerExists(s.home, body.ID) {
+	base, err := s.workspaceBase()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if store.TrackerExists(base, body.ID) {
 		writeError(w, http.StatusConflict, s.t("errors.trackerExists", nil))
 		return
 	}
-	if err := store.CreateTrackerFile(s.home, body.ID); err != nil {
+	if err := store.CreateTrackerFile(base, body.ID); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -254,8 +269,13 @@ func (s *Server) handleTrackerAdd(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, s.t("errors.missingAppId", nil))
 		return
 	}
+	base, err := s.workspaceBase()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 
-	if err := store.AddToTracker(s.home, store.DefaultTrackerID, store.TrackerEntry{
+	if err := store.AddToTracker(base, store.DefaultTrackerID, store.TrackerEntry{
 		AppID:     body.AppID,
 		Platforms: body.Platforms,
 	}); err != nil {
@@ -271,7 +291,12 @@ func (s *Server) handleTrackerAdd(w http.ResponseWriter, r *http.Request) {
 // GET /api/tracker/apps
 
 func (s *Server) handleTrackerApps(w http.ResponseWriter, r *http.Request) {
-	entries, err := store.LoadTracker(s.home)
+	base, err := s.workspaceBase()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	entries, err := store.LoadTracker(base)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return

@@ -6,20 +6,18 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/vanadiry/serein/core/store"
 )
 
 func TestSearchHandler(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	os.MkdirAll(filepath.Join(home, "rules"), 0755)
-	os.WriteFile(filepath.Join(home, "tracker", "a.toml"),
+	os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "a.toml"),
 		[]byte("display_name = \"A\"\n[[tracker]]\napp_id = \"Firefox\"\n[[tracker]]\napp_id = \"VLC\"\n"), 0644)
 	os.WriteFile(filepath.Join(home, "rules", "Firefox.toml"),
 		[]byte("[info]\napp_id = \"Firefox\"\nname = \"Firefox\"\ndescription = \"浏览器\"\nplatforms = [\"macos\"]\n"), 0644)
 
-	s := &Server{home: home, config: store.Config{}}
+	s := newTestServer(home)
 	s.config.Serein.Platforms = []string{"macos"}
 
 	search := func(q string) ([]map[string]any, []map[string]any) {
