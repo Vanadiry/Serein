@@ -183,7 +183,7 @@
                                     <span class="wb-card-trailing">
                                         {it.workspace_name ||
                                             ""}{#if it.workspace_name && it.tracker_name}
-                                            ·
+                                            -
                                         {/if}{it.tracker_name || ""}
                                     </span>
                                 {/if}
