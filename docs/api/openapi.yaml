@@ -63,6 +63,11 @@ paths:
           required: true
           description: 不含 .toml 后缀的 Tracker 文件名
           schema: { type: string }
+        - name: workspace_id
+          in: query
+          required: false
+          description: 目标工作区 id，省略时为当前工作区
+          schema: { type: string }
       responses:
         "200":
           description: OK
@@ -72,6 +77,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TrackerDetail"
+        "400": { description: workspace_id 不合法 }
+        "404": { description: 工作区不存在 }
   /api/tracker/new:
     post:
       tags: [Tracker]
@@ -162,7 +169,8 @@ paths:
       summary: 确认版本号
       description: |
         一次确认一个应用。app_id 为应用 ID，其余为形如 "平台名:版本号" 的键值对。
-        例：{"app_id": "pub.sakura.Zen", "macos": "1.2.3"}
+        可用可选 workspace_id 指定目标工作区，省略时为当前工作区。
+        例：{"app_id": "pub.sakura.Zen", "macos": "1.2.3", "workspace_id": "work"}
         已锁定版本的应用会被拒绝（403），需先在编辑接口中解除锁定。
       requestBody:
         required: true
@@ -174,6 +182,7 @@ paths:
               additionalProperties: { type: string }
               properties:
                 app_id: { type: string }
+                workspace_id: { type: string, description: 目标工作区 id，省略时为当前工作区 }
       responses:
         "200":
           description: OK
@@ -188,8 +197,9 @@ paths:
                     type: object
                     description: 确认后的版本号，含服务端写入的 _confirmed_at
                     additionalProperties: { type: string }
-        "400": { description: 缺少 app_id }
+        "400": { description: 缺少 app_id 或 workspace_id 不合法 }
         "403": { description: 该应用已锁定版本，禁止确认更新 }
+        "404": { description: 工作区不存在 }
         "500": { description: 写入失败 }
   /api/check/edit:
     post:
@@ -208,6 +218,7 @@ paths:
               required: [app_id]
               properties:
                 app_id: { type: string }
+                workspace_id: { type: string, description: 目标工作区 id，省略时为当前工作区 }
                 locked: { type: boolean, description: 仅修改锁状态时传入 }
                 versions:
                   type: object
@@ -228,7 +239,8 @@ paths:
                     description: 编辑后的版本号，含服务端写入的 _confirmed_at
                     additionalProperties: { type: string }
                   locked: { type: boolean }
-        "400": { description: 缺少 app_id 或 locked/versions 均为空 }
+        "400": { description: 缺少 app_id、locked/versions 均为空或 workspace_id 不合法 }
+        "404": { description: 工作区不存在 }
         "500": { description: 写入失败 }
   /api/check/state:
     get:
@@ -686,6 +698,10 @@ components:
     TrackerDetail:
       type: object
       properties:
+        workspace_id: { type: string }
+        workspace_name: { type: string }
+        tracker_id: { type: string }
+        tracker_name: { type: string }
         app_id: { type: string }
         name: { type: string }
         description: { type: string }
@@ -736,6 +752,8 @@ components:
     SearchAppHit:
       type: object
       properties:
+        workspace_id: { type: string }
+        workspace_name: { type: string }
         app_id: { type: string }
         name: { type: string }
         description: { type: string }

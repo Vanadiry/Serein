@@ -30,6 +30,8 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 
 	// 应用命中（遍历所有 Tracker）
 	type appHit struct {
+		WorkspaceID    string            `json:"workspace_id"`
+		WorkspaceName  string            `json:"workspace_name"`
 		AppID          string            `json:"app_id"`
 		Name           string            `json:"name"`
 		Description    string            `json:"description,omitempty"`
@@ -37,7 +39,7 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		TrackerName    string            `json:"tracker_name"`
 		CurrentVersion map[string]string `json:"current_version"`
 	}
-	base, err := s.workspaceBase()
+	ws, base, err := s.resolveWorkspace()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -47,7 +49,7 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	userData := s.loadUserData()
+	userData := s.loadUserDataAt(base)
 	var appItems []appHit
 	for _, ti := range infos {
 		entries, err := store.LoadTrackerFile(base, ti.ID)
@@ -72,6 +74,8 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			appItems = append(appItems, appHit{
+				WorkspaceID:    ws.ID,
+				WorkspaceName:  ws.DisplayName(),
 				AppID:          e.AppID,
 				Name:           name,
 				Description:    desc,

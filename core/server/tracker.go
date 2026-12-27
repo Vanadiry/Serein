@@ -117,6 +117,7 @@ func hasActionableUpdate(resp checker.CheckResponse, locked map[string]bool) boo
 }
 
 // GET /api/tracker/list/{id}
+// 可选查询参数 workspace_id，省略时读取当前工作区
 
 func (s *Server) handleTrackerListByID(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("tracker_id")
@@ -124,9 +125,9 @@ func (s *Server) handleTrackerListByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, s.t("errors.missingTrackerId", nil))
 		return
 	}
-	base, err := s.workspaceBase()
+	ws, base, err := s.workspaceByID(r.URL.Query().Get("workspace_id"))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		s.writeWorkspaceError(w, err)
 		return
 	}
 
@@ -137,88 +138,48 @@ func (s *Server) handleTrackerListByID(w http.ResponseWriter, r *http.Request) {
 	}
 
 	trackerType := store.GetTrackerType(base, id)
-	isVsixType := trackerType == "msvsix" || trackerType == "openvsx"
+	trackerName := id
+	if infos, err := store.LoadAllTrackerInfo(base); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	} else {
+		for _, ti := range infos {
+			if ti.ID == id {
+				if ti.DisplayName != "" {
+					trackerName = ti.DisplayName
+				}
+				if ti.Type != "" {
+					trackerType = ti.Type
+				}
+				break
+			}
+		}
+	}
 
 	var rules map[string]store.Rule
-	var userData store.UserData
-	if !isVsixType {
+	if trackerType != "msvsix" && trackerType != "openvsx" {
 		rules = s.getRules()
 	}
-	userData = s.loadUserData()
+	userData := s.loadUserDataAt(base)
 	lockedApps, err := store.LoadLockedApps(base)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-
-	type detail struct {
-		AppID           string            `json:"app_id"`
-		Description     string            `json:"description,omitempty"`
-		Name            string            `json:"name"`
-		OfficialWebsite string            `json:"official_website,omitempty"`
-		Status          store.RuleStatus  `json:"status"`
-		SourceID        string            `json:"source_id,omitempty"`
-		SourceName      string            `json:"source_name,omitempty"`
-		CurrentVersion  map[string]string `json:"current_version"`
-		ConfirmedAt     string            `json:"confirmed_at,omitempty"`
-		RuleMissing     bool              `json:"rule_missing,omitempty"`
-		Locked          bool              `json:"locked"`
+	ctx := trackerDetailContext{
+		workspace:        ws,
+		trackerID:        id,
+		trackerName:      trackerName,
+		trackerType:      trackerType,
+		rules:            rules,
+		userData:         userData,
+		lockedApps:       lockedApps,
+		sourceNames:      store.SourceNames(s.home),
+		defaultPlatforms: s.config.Serein.Platforms,
 	}
-
-	var result []detail
-	sourceNames := store.SourceNames(s.home)
-	for _, entry := range entries {
-		d := detail{
-			AppID:          entry.AppID,
-			CurrentVersion: make(map[string]string),
-			Locked:         lockedApps[entry.AppID],
-		}
-		if isVsixType {
-			d.Name = entry.AppID
-			if trackerType == "openvsx" {
-				d.OfficialWebsite = "https://open-vsx.org/extension/" + entry.AppID
-			} else {
-				d.OfficialWebsite = "https://marketplace.visualstudio.com/items?itemName=" + entry.AppID
-			}
-		} else {
-			rule, ok := rules[entry.AppID]
-			if !ok {
-				d.Name = entry.AppID
-				d.RuleMissing = true
-			} else {
-				d.Name = rule.Info.Name
-				d.Description = rule.Info.Description
-				d.OfficialWebsite = rule.Info.OfficialWebsite
-				d.Status = rule.Status
-				d.SourceID = rule.SourceID
-				d.SourceName = sourceNames[rule.SourceID]
-			}
-		}
-		platforms := entry.Platforms
-		if len(platforms) == 0 {
-			if isVsixType {
-				platforms = []string{trackerType}
-			} else {
-				platforms = s.config.Serein.Platforms
-			}
-		}
-		ud := userData[entry.AppID]
-		if ud != nil {
-			for _, p := range platforms {
-				if ud[p] != "" {
-					d.CurrentVersion[p] = ud[p]
-				}
-			}
-			d.ConfirmedAt = ud["_confirmed_at"]
-		} else {
-			for _, p := range platforms {
-				d.CurrentVersion[p] = ""
-			}
-		}
-		result = append(result, d)
-	}
+	result := buildTrackerDetailRows(ctx, entries)
 	if result == nil {
-		result = []detail{}
+		result = []trackerDetailRow{}
 	}
 	writeJSON(w, http.StatusOK, result)
 }

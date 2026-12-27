@@ -177,17 +177,18 @@ func (s *Server) handleCheckConfirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// body 里除 app_id 外的键为平台名、值为版本号
+	workspaceID := body["workspace_id"]
+	// body 里除 app_id 与 workspace_id 外的键为平台名、值为版本号
 	versions := make(map[string]string, len(body))
 	for k, v := range body {
-		if k == "app_id" {
+		if k == "app_id" || k == "workspace_id" {
 			continue
 		}
 		versions[k] = v
 	}
-	ws, base, err := s.resolveWorkspace()
+	ws, base, err := s.workspaceByID(workspaceID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		s.writeWorkspaceError(w, err)
 		return
 	}
 	confirmed, err := s.confirmVersion(base, appID, versions)
@@ -214,9 +215,10 @@ func (s *Server) handleCheckConfirm(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 	limitBody(w, r)
 	var body struct {
-		AppID    string            `json:"app_id"`
-		Locked   *bool             `json:"locked"`
-		Versions map[string]string `json:"versions"`
+		AppID       string            `json:"app_id"`
+		WorkspaceID string            `json:"workspace_id"`
+		Locked      *bool             `json:"locked"`
+		Versions    map[string]string `json:"versions"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, s.t("errors.invalidBody", nil))
@@ -233,9 +235,9 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ws, base, err := s.resolveWorkspace()
+	ws, base, err := s.workspaceByID(body.WorkspaceID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		s.writeWorkspaceError(w, err)
 		return
 	}
 
@@ -487,7 +489,19 @@ func (t checkTask) reportError(err error) {
 // 出错不中断，software.json 坏了不该让检查、搜索、列表整个打不开，用户还能把留档文件手工改回来
 // 整份损坏时 LoadUserData 已经把问题通过事件总线推给前端；其他读取错误至少记一条日志
 func (s *Server) loadUserData() store.UserData {
-	ud, err := s.loadUserDataErr()
+	base, err := s.workspaceBase()
+	if err != nil {
+		log.LogfWarn("[user] %v", err)
+		return make(store.UserData)
+	}
+	return s.loadUserDataAt(base)
+}
+
+// loadUserDataAt 读取指定工作区的用户数据
+func (s *Server) loadUserDataAt(base string) store.UserData {
+	s.userMu.RLock()
+	defer s.userMu.RUnlock()
+	ud, err := store.LoadUserData(base)
 	if err != nil && !store.IsUserDataPartial(err) {
 		log.LogfWarn("[user] %v", err)
 	}

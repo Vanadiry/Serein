@@ -38,6 +38,9 @@ func TestSearchHandler(t *testing.T) {
 	if len(apps) != 1 || apps[0]["app_id"] != "Firefox" || len(rules) != 1 {
 		t.Fatalf("描述匹配 apps=%v rules=%v", apps, rules)
 	}
+	if apps[0]["workspace_id"] != testWorkspaceID || apps[0]["workspace_name"] != testWorkspaceID {
+		t.Fatalf("搜索结果缺少工作区归属: %v", apps[0])
+	}
 	// 大小写不敏感
 	if a, _ := search("firefox"); len(a) != 1 {
 		t.Fatalf("name 匹配失败: %v", a)

@@ -315,6 +315,129 @@ func TestCheckStateIsolatedByWorkspace(t *testing.T) {
 	}
 }
 
+func TestTrackerDetailAndEditsAcceptWorkspaceID(t *testing.T) {
+	home := t.TempDir()
+	defaultDir := ensureTestWorkspace(home)
+	secondDir := writeTestWorkspace(t, home, "second", 1)
+	writeTestTracker(t, defaultDir, "apps", "DefaultApps")
+	writeTestTracker(t, secondDir, "apps", "SecondApps")
+	if err := os.WriteFile(filepath.Join(defaultDir, "tracker", "apps.toml"),
+		[]byte("display_name = \"DefaultApps\"\n[[tracker]]\napp_id = \"a\"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(secondDir, "tracker", "apps.toml"),
+		[]byte("display_name = \"SecondApps\"\n[[tracker]]\napp_id = \"b\"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	s.registerRoutes()
+
+	fetchDetail := func(workspaceID string) []trackerDetailRow {
+		t.Helper()
+		path := "/api/tracker/list/apps"
+		if workspaceID != "" {
+			path += "?workspace_id=" + workspaceID
+		}
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", path, nil)
+		req.SetPathValue("tracker_id", "apps")
+		s.handleTrackerListByID(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("detail workspace=%q code=%d body=%s", workspaceID, rec.Code, rec.Body)
+		}
+		var out []trackerDetailRow
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+
+	got := fetchDetail("")
+	if len(got) != 1 || got[0].WorkspaceID != store.DefaultWorkspaceID || got[0].WorkspaceName != store.DefaultWorkspaceID ||
+		got[0].TrackerID != "apps" || got[0].TrackerName != "DefaultApps" || got[0].AppID != "a" {
+		t.Fatalf("默认工作区 detail 异常: %+v", got)
+	}
+	got = fetchDetail("second")
+	if len(got) != 1 || got[0].WorkspaceID != "second" || got[0].WorkspaceName != "second" ||
+		got[0].TrackerID != "apps" || got[0].TrackerName != "SecondApps" || got[0].AppID != "b" {
+		t.Fatalf("指定工作区 detail 异常: %+v", got)
+	}
+	for query, want := range map[string]int{
+		"second":  http.StatusOK,
+		"missing": http.StatusNotFound,
+		"../x":    http.StatusBadRequest,
+	} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/api/tracker/list/apps?workspace_id="+query, nil)
+		req.SetPathValue("tracker_id", "apps")
+		s.handleTrackerListByID(rec, req)
+		if rec.Code != want {
+			t.Errorf("detail query=%s code=%d want=%d body=%s", query, rec.Code, want, rec.Body)
+		}
+	}
+
+	// confirm 指定 workspace_id 只写入目标工作区
+	rec := httptest.NewRecorder()
+	s.handleCheckConfirm(rec, httptest.NewRequest("POST", "/api/check/confirm",
+		strings.NewReader(`{"app_id":"b","workspace_id":"second","macos":"2.0"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("confirm code=%d body=%s", rec.Code, rec.Body)
+	}
+	ud, err := store.LoadUserData(secondDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ud["b"]["macos"] != "2.0" {
+		t.Fatalf("应写入 second: %+v", ud)
+	}
+	if ud["b"]["workspace_id"] != "" {
+		t.Fatalf("workspace_id 不应被当成平台版本: %+v", ud)
+	}
+	if ud, _ := store.LoadUserData(defaultDir); len(ud) != 0 {
+		t.Fatalf("不应写入默认工作区: %+v", ud)
+	}
+
+	// edit 指定 workspace_id，同时验证缓存只同步目标工作区
+	s.setCheckResults(store.DefaultWorkspaceID, "apps", []checker.CheckResponse{{
+		AppID:     "b",
+		Platforms: map[string]checker.CheckPlatform{"macos": {CurrentVersion: "1.0", LatestVersion: "3.0", CompareVersions: true}},
+	}})
+	s.setCheckResults("second", "apps", []checker.CheckResponse{{
+		AppID:     "b",
+		Platforms: map[string]checker.CheckPlatform{"macos": {CurrentVersion: "1.0", LatestVersion: "3.0", CompareVersions: true}},
+	}})
+	rec = httptest.NewRecorder()
+	s.handleCheckEdit(rec, httptest.NewRequest("POST", "/api/check/edit",
+		strings.NewReader(`{"app_id":"b","workspace_id":"second","locked":true,"versions":{"macos":"3.0"}}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("edit code=%d body=%s", rec.Code, rec.Body)
+	}
+	locked, _ := store.LoadLockedApps(secondDir)
+	if !locked["b"] {
+		t.Fatal("应锁定 second 中的 b")
+	}
+	if locked, _ := store.LoadLockedApps(defaultDir); locked["b"] {
+		t.Fatal("不应修改默认工作区的锁定状态")
+	}
+	if got := s.getCheckResults("second", "apps")[0].Platforms["macos"]; got.CurrentVersion != "3.0" {
+		t.Fatalf("second 缓存未同步: %+v", got)
+	}
+	if got := s.getCheckResults(store.DefaultWorkspaceID, "apps")[0].Platforms["macos"]; got.CurrentVersion != "1.0" {
+		t.Fatalf("默认工作区缓存不应同步: %+v", got)
+	}
+
+	for _, body := range []string{
+		`{"app_id":"b","workspace_id":"missing","macos":"1.0"}`,
+		`{"app_id":"b","workspace_id":"../x","macos":"1.0"}`,
+	} {
+		rec := httptest.NewRecorder()
+		s.handleCheckConfirm(rec, httptest.NewRequest("POST", "/api/check/confirm", strings.NewReader(body)))
+		if rec.Code != http.StatusNotFound && rec.Code != http.StatusBadRequest {
+			t.Errorf("body=%s 应返回 400/404，得到 %d", body, rec.Code)
+		}
+	}
+}
+
 func TestWorkspacesEmpty(t *testing.T) {
 	home := t.TempDir()
 	s := &Server{home: home, config: store.Config{}, mux: http.NewServeMux()}
