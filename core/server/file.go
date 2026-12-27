@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/vanadiry/serein/core/events"
 	"github.com/vanadiry/serein/core/httpx"
@@ -202,14 +203,28 @@ func sanitizeFilename(name string) string {
 		if len(ext) > 0 && len(ext) < 20 {
 			base := strings.TrimSuffix(name, ext)
 			if len(base) > maxProxyName-len(ext) {
-				base = base[:maxProxyName-len(ext)]
+				base = truncateUTF8(base, maxProxyName-len(ext))
 			}
 			name = base + ext
 		} else {
-			name = name[:maxProxyName]
+			name = truncateUTF8(name, maxProxyName)
 		}
 	}
 	return name
+}
+
+// truncateUTF8 按字节上限截断字符串，但不切开 UTF-8 字符
+func truncateUTF8(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	if max < 0 {
+		max = 0
+	}
+	for max > 0 && !utf8.RuneStart(s[max]) {
+		max--
+	}
+	return s[:max]
 }
 
 // filenameFromResponse 未显式指定 name 时，回退上游 Content-Disposition 或 URL 末段

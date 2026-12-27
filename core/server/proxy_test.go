@@ -4,8 +4,10 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/vanadiry/serein/core/checker"
 )
@@ -117,6 +119,19 @@ func TestSanitizeFilename(t *testing.T) {
 		if got := sanitizeFilename(in); got != want {
 			t.Errorf("sanitizeFilename(%q) = %q, want %q", in, got, want)
 		}
+	}
+
+	// 超长中文文件名按字节上限截断时不能切开 UTF-8 字符，扩展名尽量保留
+	long := strings.Repeat("中", 100) + ".zip"
+	got := sanitizeFilename(long)
+	if !utf8.ValidString(got) {
+		t.Fatalf("截断后不是合法 UTF-8: %q", got)
+	}
+	if len(got) > maxProxyName || !strings.HasSuffix(got, ".zip") {
+		t.Fatalf("截断结果异常: len=%d name=%q", len(got), got)
+	}
+	if !utf8.ValidString(sanitizeFilename(strings.Repeat("中", 100))) {
+		t.Fatal("无扩展名超长文件名截断后不是合法 UTF-8")
 	}
 }
 
