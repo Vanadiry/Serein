@@ -464,6 +464,66 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 	}
 }
 
+// software.json 损坏时确认更新应拒绝，不能用空数据覆盖
+func TestHandleCheckConfirmRejectsUnreadableUserData(t *testing.T) {
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, "user"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "user", "software.json"), []byte(`{"a":`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	rec := httptest.NewRecorder()
+	s.handleCheckConfirm(rec, httptest.NewRequest("POST", "/api/check/confirm",
+		strings.NewReader(`{"app_id":"a","macos":"2.0"}`)))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("用户数据损坏应返回 500，得到 %d body=%s", rec.Code, rec.Body)
+	}
+	if _, err := os.Stat(filepath.Join(home, "user", "software.json")); !os.IsNotExist(err) {
+		t.Fatalf("不应写入新的 software.json: %v", err)
+	}
+}
+
+// 搜索接口读取 tracker 目录失败时应报错而不是静默返回空结果
+func TestHandleSearchTrackerReadFails(t *testing.T) {
+	home := t.TempDir()
+	if err := os.WriteFile(filepath.Join(home, "tracker"), []byte("not a dir"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	rec := httptest.NewRecorder()
+	s.handleSearch(rec, httptest.NewRequest("GET", "/api/search?q=x", nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("tracker 读取失败应返回 500，得到 %d body=%s", rec.Code, rec.Body)
+	}
+}
+
+// 缺失项检查读取 tracker 目录失败时应报错
+func TestHandleCheckMissingTrackerReadFails(t *testing.T) {
+	home := t.TempDir()
+	if err := os.WriteFile(filepath.Join(home, "tracker"), []byte("not a dir"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	rec := httptest.NewRecorder()
+	s.handleCheck(rec, httptest.NewRequest("POST", "/api/check",
+		strings.NewReader(`{"scope":"missing"}`)))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("tracker 读取失败应返回 500，得到 %d body=%s", rec.Code, rec.Body)
+	}
+}
+
+// 规则校验请求体非法时应返回 400，而不是当成 dev=false
+func TestHandleRulesCheckRejectsInvalidBody(t *testing.T) {
+	s := newTestServer(t.TempDir())
+	rec := httptest.NewRecorder()
+	s.handleRulesCheck(rec, httptest.NewRequest("POST", "/api/rules/check", strings.NewReader(`{bad`)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("非法请求体应返回 400，得到 %d body=%s", rec.Code, rec.Body)
+	}
+}
+
 // lock.json 无法读取时确认更新应拒绝，不能当成未锁定放行
 func TestHandleCheckConfirmRejectsWhenLockReadFails(t *testing.T) {
 	home := t.TempDir()

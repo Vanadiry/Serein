@@ -328,6 +328,8 @@ func walkSource(ctx context.Context, s *SourceInfo, rawBody []byte, sourceURL, d
 		// 本地源路径可能以 ~ 开头，后续拼接子源和规则文件路径需要先展开
 		if expanded, err := expandHome(sourceURL); err == nil {
 			sourceURL = expanded
+		} else {
+			log.LogfWarn("[sync] expand %s failed: %v", sourceURL, err)
 		}
 	}
 	baseURL := s.BaseURL
@@ -341,6 +343,8 @@ func walkSource(ctx context.Context, s *SourceInfo, rawBody []byte, sourceURL, d
 	} else if isLocal {
 		if expanded, err := expandHome(baseURL); err == nil {
 			baseURL = expanded
+		} else {
+			log.LogfWarn("[sync] expand %s failed: %v", baseURL, err)
 		}
 	}
 	node := &sourceNode{info: s, rawBody: rawBody, baseURL: baseURL, isWeb: !isLocal, destRel: destRel}

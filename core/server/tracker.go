@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/vanadiry/serein/core/checker"
+	"github.com/vanadiry/serein/core/log"
 	"github.com/vanadiry/serein/core/store"
 )
 
@@ -28,8 +29,13 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 		Missing   int      `json:"missing"`
 		Failed    []string `json:"failed,omitempty"`
 	}
+	missingList, err := s.buildMissingCheckList()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	missingCounts := make(map[string]int)
-	for _, mt := range s.buildMissingCheckList() {
+	for _, mt := range missingList {
 		missingCounts[mt.id] = len(mt.entries)
 	}
 	checkableCounts := make(map[string]int)
@@ -41,6 +47,7 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 		}
 		entries, err := store.LoadTrackerFile(s.home, ti.ID)
 		if err != nil {
+			log.LogfWarn("[tracker] load %s: %v", ti.ID, err)
 			continue
 		}
 		checkableCounts[ti.ID] = len(checkableEntries(typ, entries, rules))
@@ -69,6 +76,7 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 				}
 				failed = kept
 			} else {
+				log.LogfWarn("[tracker] load %s: %v", ti.ID, err)
 				failed = nil
 			}
 		}

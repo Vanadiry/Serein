@@ -23,6 +23,21 @@ type UserData map[string]map[string]string
 
 const userDataFile = "software.json"
 
+// ErrUserDataPartial 标记 software.json 只有个别条目无法解析，其余数据仍可用
+var ErrUserDataPartial = errors.New("software.json contains malformed entries")
+
+type userDataPartialError struct{ msg string }
+
+func (e *userDataPartialError) Error() string { return e.msg }
+func (e *userDataPartialError) Is(target error) bool {
+	return target == ErrUserDataPartial
+}
+
+// IsUserDataPartial 报告错误是否只是个别条目损坏
+func IsUserDataPartial(err error) bool {
+	return errors.Is(err, ErrUserDataPartial)
+}
+
 // LoadUserData 读取“已确认安装到哪个版本”
 // 无论是否出错都返回一个可用的非 nil map。这份数据一旦被整份丢弃，所有应用会同时
 // 显示成“有更新”，用户以为全部过期，实际上只是文件读不出来
@@ -39,7 +54,11 @@ func LoadUserData(home string) (UserData, error) {
 		return ud, fmt.Errorf("%s: %w", locales.Get("store.userReadPrefix", nil), err)
 	}
 
-	info, _ := f.Stat()
+	info, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return ud, fmt.Errorf("%s: %w", locales.Get("store.userReadPrefix", nil), err)
+	}
 	if info.Size() == 0 {
 		f.Close()
 		return ud, nil // 空文件视为"还没确认过任何版本"
@@ -85,7 +104,7 @@ func LoadUserData(home string) (UserData, error) {
 		sort.Strings(bad)
 		log.LogfWarn("[user] software.json has %d malformed entries that were ignored: %s",
 			len(bad), strings.Join(bad, ", "))
-		return ud, fmt.Errorf("%s", locales.Get("store.userInvalidEntries", map[string]any{"count": len(bad), "entries": strings.Join(bad, ", ")}))
+		return ud, &userDataPartialError{msg: locales.Get("store.userInvalidEntries", map[string]any{"count": len(bad), "entries": strings.Join(bad, ", ")})}
 	}
 	return ud, nil
 }

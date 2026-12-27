@@ -9,6 +9,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/vanadiry/serein/core/log"
 )
 
 // Progress 一次操作的进度状态
@@ -101,7 +103,11 @@ func (p *Progress) SendMap(m map[string]any) {
 	if p.closed {
 		return
 	}
-	data, _ := json.Marshal(m)
+	data, err := json.Marshal(m)
+	if err != nil {
+		log.LogfWarn("[progress] marshal event failed: %v", err)
+		return
+	}
 	p.emit(string(data))
 }
 
@@ -138,7 +144,11 @@ func (p *Progress) Close() {
 	}
 	payload["step"] = "done"
 	payload["cancelled"] = p.cancelled
-	data, _ := json.Marshal(payload)
+	data, err := json.Marshal(payload)
+	if err != nil {
+		log.LogfWarn("[progress] marshal done payload failed: %v", err)
+		data = []byte(`{"step":"done"}`)
+	}
 	p.last.Store(string(data))
 	p.finished = true
 

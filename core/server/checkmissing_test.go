@@ -55,7 +55,10 @@ d_position = "(https://example\\.com/[^\"]+)"
 			"windows": {CurrentVersion: "0.9", DownloadMethod: "browser"},
 		}},
 	})
-	list := s.buildMissingCheckList()
+	list, err := s.buildMissingCheckList()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(list) != 1 || list[0].id != "t" {
 		t.Fatalf("missing list=%+v", list)
 	}
@@ -122,7 +125,10 @@ d_position = "(https://example\\.com/[^\"]+)"
 		}},
 	})
 	s.mergeFailedState(map[string][]string{"t": {"partial"}}, map[string][]string{"t": {"partial"}})
-	list := s.buildMissingCheckList()
+	list, err := s.buildMissingCheckList()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(list) != 1 || list[0].id != "t" {
 		t.Fatalf("missing list=%+v", list)
 	}
@@ -198,18 +204,27 @@ d_position = "(https://example\\.com/[^\"]+)"
 	s := newTestServer(home)
 	s.mergeFailedState(map[string][]string{"t1": {"a", "b"}, "t2": {"c"}}, map[string][]string{"t1": {"a"}, "t2": {"c"}})
 
-	all := s.buildFailedCheckList(nil)
+	all, err := s.buildFailedCheckList(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(all) != 2 {
 		t.Fatalf("全部失败项应覆盖两个 Tracker: %+v", all)
 	}
 	if len(all[0].entries) != 1 || all[0].entries[0].AppID != "a" || all[1].entries[0].AppID != "c" {
 		t.Fatalf("失败项内容异常: %+v", all)
 	}
-	onlyT2 := s.buildFailedCheckList([]string{"t2"})
+	onlyT2, err := s.buildFailedCheckList([]string{"t2"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(onlyT2) != 1 || onlyT2[0].id != "t2" || len(onlyT2[0].entries) != 1 || onlyT2[0].entries[0].AppID != "c" {
 		t.Fatalf("按 Tracker 过滤失败项异常: %+v", onlyT2)
 	}
-	onlyT1 := s.buildFailedCheckList([]string{"t1"})
+	onlyT1, err := s.buildFailedCheckList([]string{"t1"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(onlyT1) != 1 || onlyT1[0].id != "t1" || len(onlyT1[0].entries) != 1 || onlyT1[0].entries[0].AppID != "a" {
 		t.Fatalf("按 Tracker 过滤失败项异常: %+v", onlyT1)
 	}

@@ -2,6 +2,8 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"sort"
 	"strings"
@@ -55,7 +57,10 @@ func (s *Server) handleRulesCheck(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Dev bool `json:"dev"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&body)
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+		writeError(w, http.StatusBadRequest, s.t("errors.invalidBody", nil))
+		return
+	}
 
 	if body.Dev {
 		if len(s.config.Sources.SourceDev) == 0 {

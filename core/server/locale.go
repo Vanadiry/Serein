@@ -2,6 +2,7 @@
 package server
 
 import (
+	"github.com/vanadiry/serein/core/log"
 	"github.com/vanadiry/serein/core/store"
 	"github.com/vanadiry/serein/locales"
 )
@@ -15,6 +16,9 @@ func (s *Server) currentLocale() string {
 
 func (s *Server) setLocaleFromPrefs() {
 	pref, err := store.LoadPreferences(s.home)
+	if err != nil {
+		log.LogfWarn("[preferences] %v", err)
+	}
 	lang := "auto"
 	if err == nil && pref != nil {
 		lang = pref.Language

@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/vanadiry/serein/core/log"
 	"github.com/vanadiry/serein/core/store"
 )
 
@@ -36,12 +37,17 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		TrackerName    string            `json:"tracker_name"`
 		CurrentVersion map[string]string `json:"current_version"`
 	}
-	infos, _ := store.LoadAllTrackerInfo(s.home)
+	infos, err := store.LoadAllTrackerInfo(s.home)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	userData := s.loadUserData()
 	var appItems []appHit
 	for _, ti := range infos {
 		entries, err := store.LoadTrackerFile(s.home, ti.ID)
 		if err != nil {
+			log.LogfWarn("[search] load tracker %s: %v", ti.ID, err)
 			continue
 		}
 		for _, e := range entries {

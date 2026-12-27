@@ -155,6 +155,8 @@ func TestLoadUserDataSkipsBadKeysOnly(t *testing.T) {
 	ud, err := LoadUserData(home)
 	if err == nil {
 		t.Error("应报告坏掉的条目")
+	} else if !IsUserDataPartial(err) {
+		t.Errorf("坏条目应标记为 partial: %v", err)
 	}
 	if got := ud["good1"]["windows"]; got != "1.0" {
 		t.Errorf("good1/windows 应保留, 实际 %q", got)

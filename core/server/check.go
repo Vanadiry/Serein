@@ -61,13 +61,23 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 		if !validateIDs(body.TrackerIDs) {
 			return
 		}
-		list = filterCheckListByTrackers(s.buildMissingCheckList(), body.TrackerIDs)
+		missing, err := s.buildMissingCheckList()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		list = filterCheckListByTrackers(missing, body.TrackerIDs)
 		replace = false
 	case "failed":
 		if !validateIDs(body.TrackerIDs) {
 			return
 		}
-		list = s.buildFailedCheckList(body.TrackerIDs)
+		failed, err := s.buildFailedCheckList(body.TrackerIDs)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		list = failed
 		replace = false
 	case "trackers":
 		if len(body.TrackerIDs) == 0 {
@@ -249,7 +259,17 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else {
-		ud, _ := store.LoadUserData(s.home)
+		ud, udErr := s.loadUserDataForWrite()
+		if udErr != nil {
+			if lockChanged {
+				if rbErr := saveLockedApps(s.home, oldLocked); rbErr != nil {
+					log.LogfWarn("[edit] rollback lock.json failed: %v", rbErr)
+				}
+			}
+			s.userMu.Unlock()
+			writeError(w, http.StatusInternalServerError, udErr.Error())
+			return
+		}
 		if ud[body.AppID] != nil {
 			confirmed = ud[body.AppID]
 		} else {
@@ -440,10 +460,22 @@ func (t checkTask) reportError(err error) {
 
 // loadUserData 读“已确认安装到哪个版本”
 // 出错不中断，software.json 坏了不该让检查、搜索、列表整个打不开，用户还能把留档文件手工改回来
-// LoadUserData 出错时也会返回可用的空数据，并且已经把问题通过事件总线推给前端，这里不用再报一遍
+// 整份损坏时 LoadUserData 已经把问题通过事件总线推给前端；其他读取错误至少记一条日志
 func (s *Server) loadUserData() store.UserData {
-	ud, _ := s.loadUserDataErr()
+	ud, err := s.loadUserDataErr()
+	if err != nil && !store.IsUserDataPartial(err) {
+		log.LogfWarn("[user] %v", err)
+	}
 	return ud
+}
+
+// loadUserDataForWrite 写前读取用户数据：个别条目损坏可继续使用，其余读取错误必须拒绝写入
+func (s *Server) loadUserDataForWrite() (store.UserData, error) {
+	ud, err := store.LoadUserData(s.home)
+	if err != nil && !store.IsUserDataPartial(err) {
+		return nil, err
+	}
+	return ud, nil
 }
 
 func (s *Server) loadUserDataErr() (store.UserData, error) {
@@ -472,7 +504,10 @@ func (s *Server) confirmVersion(appID string, versions map[string]string) (map[s
 
 // confirmVersionLocked 在已持有 userMu 写锁时写入版本号
 func (s *Server) confirmVersionLocked(appID string, versions map[string]string) (map[string]string, error) {
-	ud, _ := store.LoadUserData(s.home)
+	ud, err := s.loadUserDataForWrite()
+	if err != nil {
+		return nil, err
+	}
 	if ud[appID] == nil {
 		ud[appID] = make(map[string]string)
 	}
@@ -513,10 +548,10 @@ func hasValidCheckResult(r checker.CheckResponse) bool {
 	return false
 }
 
-func (s *Server) buildMissingCheckList() []checkAllTracker {
+func (s *Server) buildMissingCheckList() ([]checkAllTracker, error) {
 	infos, err := store.LoadAllTrackerInfo(s.home)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	rules := s.getRules()
 	failedState := s.getFailedState()
@@ -528,7 +563,7 @@ func (s *Server) buildMissingCheckList() []checkAllTracker {
 		}
 		all, err := store.LoadTrackerFile(s.home, ti.ID)
 		if err != nil {
-			continue
+			return nil, err
 		}
 		entries := checkableEntries(typ, all, rules)
 		if len(entries) == 0 {
@@ -554,19 +589,19 @@ func (s *Server) buildMissingCheckList() []checkAllTracker {
 		}
 		list = append(list, checkAllTracker{id: ti.ID, name: ti.DisplayName, typ: typ, entries: missing})
 	}
-	return list
+	return list, nil
 }
 
 // buildFailedCheckList 构造上次检查明确失败的条目（用于 scope=failed）
 // trackerIDs 非空时只保留这些 Tracker；未指定则覆盖全部 Tracker
-func (s *Server) buildFailedCheckList(trackerIDs []string) []checkAllTracker {
+func (s *Server) buildFailedCheckList(trackerIDs []string) ([]checkAllTracker, error) {
 	infos, err := store.LoadAllTrackerInfo(s.home)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	failedState := s.getFailedState()
 	if len(failedState) == 0 {
-		return nil
+		return nil, nil
 	}
 	filter := make(map[string]bool, len(trackerIDs))
 	for _, id := range trackerIDs {
@@ -588,7 +623,7 @@ func (s *Server) buildFailedCheckList(trackerIDs []string) []checkAllTracker {
 		}
 		all, err := store.LoadTrackerFile(s.home, ti.ID)
 		if err != nil {
-			continue
+			return nil, err
 		}
 		entries := checkableEntries(typ, all, rules)
 		if len(entries) == 0 {
@@ -609,7 +644,7 @@ func (s *Server) buildFailedCheckList(trackerIDs []string) []checkAllTracker {
 		}
 		list = append(list, checkAllTracker{id: ti.ID, name: ti.DisplayName, typ: typ, entries: picked})
 	}
-	return list
+	return list, nil
 }
 
 // buildCheckTasks 将所有 Tracker 的检查条目展开为全局任务列表

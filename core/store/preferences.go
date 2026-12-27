@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+
+	"github.com/vanadiry/serein/core/log"
 )
 
 // Preferences 运行时前端偏好
@@ -83,6 +85,9 @@ func LoadPreferences(home string) (*Preferences, error) {
 func BuildPreferencesKV(home string) map[string]string {
 	m, err := loadPreferenceOverrides(home)
 	if err != nil {
+		if !os.IsNotExist(err) {
+			log.LogfWarn("[preferences] %v", err)
+		}
 		m = nil
 	}
 	result := make(map[string]string, len(preferenceDefaults))
