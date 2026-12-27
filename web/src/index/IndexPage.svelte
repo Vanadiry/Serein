@@ -840,50 +840,6 @@
         loadTrackers();
     }
 
-    function showNewTrackerModal() {
-        var modal = window.createModal({
-            title: window.t("index.newTracker"),
-            body:
-                '<input id="new-tracker-name" class="wb-input w-full" data-autofocus placeholder="' +
-                window.escapeAttr(window.t("index.trackerNamePlaceholder")) +
-                '">',
-            footer:
-                '<button type="button" data-modal-close class="wb-btn flex-1">' +
-                window.escapeHtml(window.t("common.cancel")) +
-                "</button>" +
-                '<button id="btn-create-tracker" type="button" class="wb-btn wb-btn-primary flex-1">' +
-                window.escapeHtml(window.t("common.create")) +
-                "</button>",
-            headerDivider: true,
-            footerDivider: true
-        });
-        var createBtn = modal.querySelector("#btn-create-tracker");
-        createBtn.onclick = async function () {
-            if (createBtn.disabled) return;
-            var name = modal.querySelector("#new-tracker-name").value.trim();
-            if (!name) return;
-            var label = createBtn.textContent;
-            createBtn.disabled = true;
-            createBtn.textContent = window.t("common.creating");
-            var res;
-            try {
-                res = await window.apiPost("/api/tracker/new", { id: name });
-            } catch (e) {
-                createBtn.disabled = false;
-                createBtn.textContent = label;
-                window.showRequestError(e);
-                return;
-            }
-            if (res && res.error) {
-                createBtn.disabled = false;
-                createBtn.textContent = label;
-                return;
-            }
-            window.closeModal(modal);
-            loadTrackers();
-        };
-    }
-
     async function editVersion(appId) {
         var detail;
         try {
@@ -1131,7 +1087,6 @@
         onSelect={selectTracker}
         onJumpUpdate={jumpToTrackerUpdate}
         onToggleMulti={toggleMultiSelect}
-        onNewTracker={showNewTrackerModal}
     />
 
     <main class="flex-1 min-w-0 pb-6">

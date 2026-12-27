@@ -184,37 +184,6 @@ func (s *Server) handleTrackerListByID(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, result)
 }
 
-// POST /api/tracker/new
-
-func (s *Server) handleTrackerNew(w http.ResponseWriter, r *http.Request) {
-	limitBody(w, r)
-	var body struct {
-		ID string `json:"id"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ID == "" {
-		writeError(w, http.StatusBadRequest, s.t("errors.missingId", nil))
-		return
-	}
-	if !store.ValidTrackerName(body.ID) {
-		writeError(w, http.StatusBadRequest, s.t("errors.invalidTrackerName", nil))
-		return
-	}
-	base, err := s.workspaceBase()
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	if store.TrackerExists(base, body.ID) {
-		writeError(w, http.StatusConflict, s.t("errors.trackerExists", nil))
-		return
-	}
-	if err := store.CreateTrackerFile(base, body.ID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusCreated, map[string]string{"id": body.ID})
-}
-
 // POST /api/tracker/add 仅写入默认 Tracker
 func (s *Server) handleTrackerAdd(w http.ResponseWriter, r *http.Request) {
 	limitBody(w, r)

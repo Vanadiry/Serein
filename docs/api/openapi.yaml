@@ -79,22 +79,6 @@ paths:
                   $ref: "#/components/schemas/TrackerDetail"
         "400": { description: workspace_id 不合法 }
         "404": { description: 工作区不存在 }
-  /api/tracker/new:
-    post:
-      tags: [Tracker]
-      summary: 新建 Tracker
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [id]
-              properties:
-                id: { type: string }
-      responses:
-        "201": { description: 已创建 }
-        "409": { description: id 已存在 }
   /api/tracker/add:
     post:
       tags: [Tracker]

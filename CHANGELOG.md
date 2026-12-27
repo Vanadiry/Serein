@@ -5,6 +5,7 @@
 ### Breaking Changes
 
 - Tracker 与用户数据改为存放在 `workspaces/<id>/` 目录中
+- 移除 `POST /api/tracker/new` 与前端新建 Tracker 入口
 
 ### Added
 

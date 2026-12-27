@@ -206,25 +206,6 @@ func GetTrackerType(base, name string) string {
 	return meta.Type
 }
 
-// TrackerExists 检查 tracker 文件（按文件名）是否存在
-func TrackerExists(base, name string) bool {
-	path, err := trackerPath(base, name)
-	if err != nil {
-		return false
-	}
-	_, statErr := os.Stat(path)
-	return statErr == nil
-}
-
-// CreateTrackerFile 创建 tracker 文件，写入默认模板
-func CreateTrackerFile(base, name string) error {
-	path, err := trackerPath(base, name)
-	if err != nil {
-		return err
-	}
-	return WriteAtomic(path, []byte(DefaultTrackerTOML), 0644)
-}
-
 // AddToTracker 追加 [[tracker]] 条目到指定 tracker 文件，保留 display_name
 // app_id 已存在时合并平台，不存在时新增条目
 func AddToTracker(base, name string, entry TrackerEntry) error {

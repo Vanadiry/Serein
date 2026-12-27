@@ -269,7 +269,6 @@ func (s *Server) registerRoutes() {
 
 	s.mux.HandleFunc("GET /api/tracker/list/all", s.handleTrackerListAll)
 	s.mux.HandleFunc("GET /api/tracker/list/{tracker_id}", s.handleTrackerListByID)
-	s.mux.HandleFunc("POST /api/tracker/new", s.handleTrackerNew)
 	s.mux.HandleFunc("POST /api/tracker/add", s.handleTrackerAdd)
 	s.mux.HandleFunc("GET /api/tracker/apps", s.handleTrackerApps)
 

@@ -943,27 +943,44 @@ func TestHandleTrackerListLockReadFails(t *testing.T) {
 	}
 }
 
-func TestHandleTrackerNew(t *testing.T) {
+func TestTrackerNewRouteRemoved(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	s := newTestServer(home)
+	s.registerRoutes()
 
 	rec := httptest.NewRecorder()
-	s.handleTrackerNew(rec, httptest.NewRequest("POST", "/api/tracker/new", strings.NewReader(`{"id":"mine"}`)))
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("新建应 201，得到 %d body=%s", rec.Code, rec.Body)
+	s.mux.ServeHTTP(rec, httptest.NewRequest("POST", "/api/tracker/new", strings.NewReader(`{"id":"mine"}`)))
+	if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("创建 Tracker 路由应已移除，得到 %d body=%s", rec.Code, rec.Body)
 	}
-
-	rec2 := httptest.NewRecorder()
-	s.handleTrackerNew(rec2, httptest.NewRequest("POST", "/api/tracker/new", strings.NewReader(`{"id":"mine"}`)))
-	if rec2.Code != http.StatusConflict {
-		t.Fatalf("重复应 409，得到 %d", rec2.Code)
+	if _, err := os.Stat(filepath.Join(testWorkspaceDir(home), "tracker", "mine.toml")); !os.IsNotExist(err) {
+		t.Fatalf("不应创建 Tracker 文件: %v", err)
 	}
+}
 
-	rec3 := httptest.NewRecorder()
-	s.handleTrackerNew(rec3, httptest.NewRequest("POST", "/api/tracker/new", strings.NewReader(`{"id":"bad/name"}`)))
-	if rec3.Code != http.StatusBadRequest {
-		t.Fatalf("非法 id 应 400，得到 %d", rec3.Code)
+func TestHandleTrackerAddUsesSelectedWorkspace(t *testing.T) {
+	home := t.TempDir()
+	ensureTestWorkspace(home)
+	secondDir := writeTestWorkspace(t, home, "second", 1)
+	s := newTestServer(home)
+	s.registerRoutes()
+
+	rec := httptest.NewRecorder()
+	s.mux.ServeHTTP(rec, httptest.NewRequest("POST", "/api/workspaces/select", strings.NewReader(`{"id":"second"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("select code=%d body=%s", rec.Code, rec.Body)
+	}
+	rec = httptest.NewRecorder()
+	s.mux.ServeHTTP(rec, httptest.NewRequest("POST", "/api/tracker/add", strings.NewReader(`{"app_id":"a","platforms":["macos"]}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("add code=%d body=%s", rec.Code, rec.Body)
+	}
+	entries, err := store.LoadTrackerFile(secondDir, store.DefaultTrackerID)
+	if err != nil || len(entries) != 1 || entries[0].AppID != "a" {
+		t.Fatalf("应写入所选工作区的默认 Tracker: entries=%+v err=%v", entries, err)
+	}
+	if entries, _ := store.LoadTrackerFile(testWorkspaceDir(home), store.DefaultTrackerID); len(entries) != 0 {
+		t.Fatalf("不应写入其它工作区: %+v", entries)
 	}
 }
 
