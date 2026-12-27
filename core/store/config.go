@@ -48,11 +48,23 @@ func (c Config) ProxyURL() *url.URL {
 }
 
 type SereinConfig struct {
-	Host             string   `toml:"host"`
-	Port             int      `toml:"port"`
-	FetchConcurrency int      `toml:"fetch_concurrency"`
-	Platforms        []string `toml:"platforms,omitempty"`
-	AllowPrivate     bool     `toml:"allow_private,omitempty"` // 放行私网与保留地址，关闭 SSRF 防护
+	Host                 string   `toml:"host"`
+	Port                 int      `toml:"port"`
+	FetchConcurrency     int      `toml:"fetch_concurrency"`
+	RuleFetchConcurrency int      `toml:"rule_fetch_concurrency,omitempty"`
+	Platforms            []string `toml:"platforms,omitempty"`
+	AllowPrivate         bool     `toml:"allow_private,omitempty"` // 放行私网与保留地址，关闭 SSRF 防护
+}
+
+// DefaultRuleFetchConcurrency 为未配置规则拉取并发时的默认值
+const DefaultRuleFetchConcurrency = 4
+
+// EffectiveRuleFetchConcurrency 返回规则拉取实际使用的并发数，未配置时回落默认值
+func (s SereinConfig) EffectiveRuleFetchConcurrency() int {
+	if s.RuleFetchConcurrency <= 0 {
+		return DefaultRuleFetchConcurrency
+	}
+	return s.RuleFetchConcurrency
 }
 
 // DownloaderList 下载器名称列表，TOML 中只接受字符串数组
@@ -146,7 +158,16 @@ func (c Config) Validate() []string {
 		errs = append(errs, locales.Get("store.portRange", map[string]any{"port": c.Serein.Port}))
 	}
 	if c.Serein.FetchConcurrency < 1 {
-		errs = append(errs, locales.Get("store.concurrencyRange", map[string]any{"value": c.Serein.FetchConcurrency}))
+		errs = append(errs, locales.Get("store.concurrencyRange", map[string]any{
+			"field": "serein.fetch_concurrency",
+			"value": c.Serein.FetchConcurrency,
+		}))
+	}
+	if c.Serein.RuleFetchConcurrency < 0 {
+		errs = append(errs, locales.Get("store.concurrencyRange", map[string]any{
+			"field": "serein.rule_fetch_concurrency",
+			"value": c.Serein.RuleFetchConcurrency,
+		}))
 	}
 	usedDownloaders := map[string]bool{}
 	for _, dl := range c.Downloader.EffectiveDownloaders() {

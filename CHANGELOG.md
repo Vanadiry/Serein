@@ -5,6 +5,7 @@
 ### Added
 
 - 添加限流提示
+- 新增 `serein.rule_fetch_concurrency` 控制规则拉取并发
 
 ### Fixed
 

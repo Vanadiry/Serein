@@ -18,7 +18,8 @@ func TestDecodeTOMLWithBOM(t *testing.T) {
 	if err := decodeTOML(path, &cfg); err != nil {
 		t.Fatalf("带 BOM 的配置应能解析: %v", err)
 	}
-	if cfg.Serein.Host != "127.0.0.1" || cfg.Serein.Port != 12510 {
+	if cfg.Serein.Host != "127.0.0.1" || cfg.Serein.Port != 12510 ||
+		cfg.Serein.FetchConcurrency != 16 || cfg.Serein.RuleFetchConcurrency != 4 {
 		t.Fatalf("解析结果异常: %+v", cfg.Serein)
 	}
 	if len(cfg.Sources.Rules) != 1 || len(cfg.Sources.Profiles) != 1 {
@@ -180,6 +181,34 @@ func TestValidateDownloadConfig(t *testing.T) {
 				t.Fatalf("错误应含 %q，实际 %v", tc.want, errs)
 			}
 		})
+	}
+}
+
+func TestRuleFetchConcurrency(t *testing.T) {
+	if got := (SereinConfig{}).EffectiveRuleFetchConcurrency(); got != 4 {
+		t.Fatalf("未配置时应使用默认值 4，得到 %d", got)
+	}
+	if got := (SereinConfig{RuleFetchConcurrency: 8}).EffectiveRuleFetchConcurrency(); got != 8 {
+		t.Fatalf("显式配置应生效，得到 %d", got)
+	}
+
+	cfg := Config{
+		Serein: SereinConfig{
+			Host:                 "127.0.0.1",
+			Port:                 12510,
+			FetchConcurrency:     16,
+			RuleFetchConcurrency: -1,
+		},
+	}
+	errs := cfg.Validate()
+	found := false
+	for _, e := range errs {
+		if strings.Contains(e, "serein.rule_fetch_concurrency") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("负并发数应报错，实际 %v", errs)
 	}
 }
 

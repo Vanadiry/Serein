@@ -14,7 +14,8 @@ On first launch, Serein generates a default configuration:
 [serein]
 host = "127.0.0.1"               # Listen address; set to 0.0.0.0 to allow LAN access
 port = 12510                     # Listen port
-fetch_concurrency = 16           # Concurrency for update checks and rule sync
+fetch_concurrency = 16           # Concurrency for update checks
+rule_fetch_concurrency = 4       # Concurrency for rule fetching
 platforms = ["macos", "windows"] # Global platform preference; can be overridden by Tracker entries
 # allow_private = false          # Whether to allow access to private and reserved addresses
 

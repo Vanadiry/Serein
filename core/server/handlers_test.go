@@ -65,6 +65,9 @@ func TestHandleConfig(t *testing.T) {
 	if kv["downloader"] != "浏览器" {
 		t.Errorf("默认下载器 = %q", kv["downloader"])
 	}
+	if kv["rule_fetch_concurrency"] != "4" {
+		t.Errorf("默认规则拉取并发 = %q, want 4", kv["rule_fetch_concurrency"])
+	}
 	if _, ok := kv["aria2_endpoint"]; ok {
 		t.Error("未使用 aria2 不应展示端点")
 	}

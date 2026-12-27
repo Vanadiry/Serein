@@ -57,7 +57,11 @@
     let configSections = $derived([
         {
             title: window.t("settings.server"),
-            keys: ["listen_address", "fetch_concurrency"]
+            keys: [
+                "listen_address",
+                "fetch_concurrency",
+                "rule_fetch_concurrency"
+            ]
         },
         {
             title: window.t("settings.download"),

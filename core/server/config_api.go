@@ -49,10 +49,11 @@ func (s *Server) buildConfigKV(cfg store.Config) map[string]string {
 	notConfigured := s.t("config.notConfigured", nil)
 	unconfigured := s.t("config.unconfigured", nil)
 	kv := map[string]string{
-		"listen_address":    fmt.Sprintf("%s:%d", cfg.Serein.Host, cfg.Serein.Port),
-		"downloader":        s.formatDownloaderChain(cfg.Downloader),
-		"fetch_concurrency": fmt.Sprintf("%d", cfg.Serein.FetchConcurrency),
-		"default_platforms": strings.Join(cfg.Serein.Platforms, ", "),
+		"listen_address":         fmt.Sprintf("%s:%d", cfg.Serein.Host, cfg.Serein.Port),
+		"downloader":             s.formatDownloaderChain(cfg.Downloader),
+		"fetch_concurrency":      fmt.Sprintf("%d", cfg.Serein.FetchConcurrency),
+		"rule_fetch_concurrency": fmt.Sprintf("%d", cfg.Serein.EffectiveRuleFetchConcurrency()),
+		"default_platforms":      strings.Join(cfg.Serein.Platforms, ", "),
 	}
 	if downloaderUses(cfg.Downloader, "aria2") {
 		kv["aria2_endpoint"] = cfg.Downloader.Aria2.EffectiveEndpoint()
