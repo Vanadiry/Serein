@@ -160,7 +160,7 @@ func SyncProfiles(ctx context.Context, home string, sources []string) (Profile, 
 		if err != nil && !os.IsNotExist(err) {
 			addWarn("%s", locales.Get("store.profileLocalReadFailed", map[string]any{"id": remote.ProfileID, "detail": err}))
 		}
-		if err := os.WriteFile(localPath, body, 0644); err != nil {
+		if err := WriteAtomic(localPath, body, 0644); err != nil {
 			addWarn("%s", locales.Get("store.profileWriteFailed", map[string]any{"id": remote.ProfileID, "detail": err}))
 			continue
 		}

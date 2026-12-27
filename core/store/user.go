@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -117,23 +118,15 @@ func quarantineUserData(path string) (string, error) {
 	return "", fmt.Errorf("%s", locales.Get("store.userQuarantineConflict", nil))
 }
 
-// SaveUserData 写入已确认版本号。数据在调用前已在内存里拼好，直接覆盖写
+// SaveUserData 写入已确认版本号。数据在调用前已在内存里拼好，通过临时文件原子替换
 func SaveUserData(home string, ud UserData) error {
 	path := filepath.Join(home, "user", userDataFile)
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
-	if err != nil {
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(ud); err != nil {
 		return err
 	}
-	if err := json.NewEncoder(f).Encode(ud); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
+	return WriteAtomic(path, buf.Bytes(), 0600)
 }

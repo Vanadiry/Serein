@@ -211,7 +211,7 @@ func CreateTrackerFile(home, name string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, []byte(DefaultTrackerTOML), 0644)
+	return WriteAtomic(path, []byte(DefaultTrackerTOML), 0644)
 }
 
 // AddToTracker 追加 [[tracker]] 条目到指定 tracker 文件，保留 display_name

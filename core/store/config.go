@@ -141,12 +141,11 @@ func trimBOM(data []byte) []byte {
 }
 
 func encodeTOML(path string, v any) error {
-	f, err := os.Create(path)
-	if err != nil {
+	var buf bytes.Buffer
+	if err := toml.NewEncoder(&buf).Encode(v); err != nil {
 		return err
 	}
-	defer f.Close()
-	return toml.NewEncoder(f).Encode(v)
+	return WriteAtomic(path, buf.Bytes(), 0644)
 }
 
 // Validate 校验会影响程序正常运行的字段，返回全部错误

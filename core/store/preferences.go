@@ -50,7 +50,7 @@ func savePreferenceOverrides(home string, m map[string]string) error {
 		return err
 	}
 	data = append(data, '\n')
-	return os.WriteFile(path, data, filePerm)
+	return WriteAtomic(path, data, filePerm)
 }
 
 // LoadPreferences 读取偏好，缺失项使用默认值

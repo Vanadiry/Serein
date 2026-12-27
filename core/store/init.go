@@ -61,7 +61,7 @@ func initConfigFile(home string) error {
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(path, []byte(content), filePerm); err != nil {
+		if err := WriteAtomic(path, []byte(content), filePerm); err != nil {
 			return err
 		}
 		return nil
@@ -89,7 +89,7 @@ func defaultConfigWithToken() (string, error) {
 func initProfileFile(home string) error {
 	path := filepath.Join(profileDir(home), DefaultProfileID+".json")
 	if _, err := os.Stat(path); os.IsNotExist(err) {
-		return os.WriteFile(path, []byte(DefaultProfileJSON), 0644)
+		return WriteAtomic(path, []byte(DefaultProfileJSON), 0644)
 	}
 	return nil
 }
