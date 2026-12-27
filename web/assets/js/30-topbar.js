@@ -3,6 +3,7 @@ var workspaceState = { list: [], current: "" };
 var workspaceSwitcherHandle = null;
 
 async function refreshWorkspaceSwitcher() {
+  if (!document.getElementById("workspace-switcher")) return;
   var seq = ++workspaceSwitcherSeq;
   var data;
   try {
@@ -197,7 +198,11 @@ function renderTopbar(current) {
           `
                 : ""
           }
-          <div id="workspace-switcher" class="items-center" style="display:none"></div>
+          ${
+            isSearch || isSettings
+              ? ""
+              : '<div id="workspace-switcher" class="items-center" style="display:none"></div>'
+          }
         </nav>
       </div>
     </div>`;
