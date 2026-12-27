@@ -63,7 +63,7 @@ function renderWorkspaceSwitcher() {
       : "/assets/svg/chevron-down.svg";
   chevron.alt = "";
   chevron.draggable = false;
-  chevron.className = "w-4 h-4";
+  chevron.className = "w-4 h-4 workspace-switcher-chevron";
   btn.appendChild(chevron);
 
   if (curWs.has_updates) {
@@ -126,9 +126,10 @@ async function selectWorkspace(id) {
   workspaceState.current = res.current || id;
   workspaceState.list = res.workspaces || workspaceState.list;
   renderWorkspaceSwitcher();
-  window.dispatchEvent(
+  document.dispatchEvent(
     new CustomEvent("serein:workspace-changed", {
-      detail: { current: workspaceState.current, previous: prev }
+      detail: { current: workspaceState.current, previous: prev },
+      bubbles: true
     })
   );
 }
@@ -177,7 +178,6 @@ function renderTopbar(current) {
       <div class="wb-topbar-inner relative">
         <div class="wb-topbar-group">
           <h1 class="text-lg font-bold shrink-0"><a href="/" class="no-underline">Serein</a></h1>
-          <div id="workspace-switcher" class="items-center" style="display:none"></div>
         </div>
         <nav class="wb-topbar-group">
           <a href="/" class="${navCls("/")}">${t("nav.apps")}</a>
@@ -202,6 +202,7 @@ function renderTopbar(current) {
                 : ""
           }
         </nav>
+        <div id="workspace-switcher" class="wb-topbar-group items-center" style="display:none"></div>
       </div>
     </div>`;
   refreshWorkspaceSwitcher();

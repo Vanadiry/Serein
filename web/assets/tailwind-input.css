@@ -421,6 +421,13 @@ html.light #index-check-actions .check-more-chevron {
 .workspace-switcher-dot {
   margin-left: 2px;
 }
+.workspace-switcher-chevron {
+  transition: transform var(--wb-motion-fast, 150ms) ease;
+}
+#workspace-switcher-btn[aria-expanded="true"] .workspace-switcher-chevron,
+#workspace-switcher-btn[data-wb-floating-open="true"] .workspace-switcher-chevron {
+  transform: rotate(180deg);
+}
 .workspace-menu-item {
   display: flex;
   align-items: center;
