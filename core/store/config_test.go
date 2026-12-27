@@ -87,6 +87,7 @@ func TestDownloadConfigParse(t *testing.T) {
 	path = filepath.Join(dir, "config.toml")
 	data := `[downloader]
 method = ["aria2"]
+download_dir = "~/Downloads"
 aria2.endpoint = "http://127.0.0.1:6801/jsonrpc"
 aria2.secret = "s3cret"
 command.args = ["/path with space/app", "{url}"]
@@ -97,6 +98,9 @@ command.args = ["/path with space/app", "{url}"]
 	cfg, err = LoadConfig(dir)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if cfg.Downloader.DownloadDir != "~/Downloads" {
+		t.Errorf("download_dir = %q", cfg.Downloader.DownloadDir)
 	}
 	if cfg.Downloader.Aria2.EffectiveEndpoint() != "http://127.0.0.1:6801/jsonrpc" ||
 		cfg.Downloader.Aria2.Secret != "s3cret" {

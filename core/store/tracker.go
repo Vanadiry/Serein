@@ -17,8 +17,9 @@ const DefaultTrackerID = "_serein"
 
 // TrackerEntry 单条追踪记录
 type TrackerEntry struct {
-	AppID     string   `toml:"app_id"`
-	Platforms []string `toml:"platforms,omitempty"`
+	AppID       string   `toml:"app_id"`
+	Platforms   []string `toml:"platforms,omitempty"`
+	DownloadDir string   `toml:"download_dir,omitempty"`
 }
 
 // TrackerInfo tracker 文件元信息（前端侧栏用）
@@ -35,6 +36,7 @@ type trackerFile struct {
 	DisplayName string         `toml:"display_name,omitempty"`
 	Order       int            `toml:"order,omitempty"`
 	Type        string         `toml:"type,omitempty"`
+	DownloadDir string         `toml:"download_dir,omitempty"`
 	Trackers    []TrackerEntry `toml:"tracker"`
 }
 
@@ -43,6 +45,7 @@ type trackerMeta struct {
 	DisplayName string `toml:"display_name,omitempty"`
 	Order       int    `toml:"order,omitempty"`
 	Type        string `toml:"type,omitempty"`
+	DownloadDir string `toml:"download_dir,omitempty"`
 }
 
 // decodeTrackerFile 读取 tracker 文件，返回元信息与条目

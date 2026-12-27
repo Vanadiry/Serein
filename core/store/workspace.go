@@ -143,7 +143,7 @@ func LoadWorkspaces(home string) ([]Workspace, error) {
 			continue
 		}
 		clearWorkspaceWarn(metaPath)
-		list = append(list, Workspace{ID: id, Name: strings.TrimSpace(meta.Name), Order: meta.Order, DownloadDir: meta.DownloadDir})
+		list = append(list, Workspace{ID: id, Name: strings.TrimSpace(meta.Name), Order: meta.Order, DownloadDir: strings.TrimSpace(meta.DownloadDir)})
 	}
 	sort.Slice(list, func(i, j int) bool {
 		if list[i].Order != list[j].Order {

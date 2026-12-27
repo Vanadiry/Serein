@@ -92,9 +92,10 @@ type CommandDownloadConfig struct {
 }
 
 type DownloaderConfig struct {
-	Method  DownloaderList        `toml:"method,omitempty"`
-	Aria2   Aria2DownloadConfig   `toml:"aria2,omitempty"`
-	Command CommandDownloadConfig `toml:"command,omitempty"`
+	Method      DownloaderList        `toml:"method,omitempty"`
+	DownloadDir string                `toml:"download_dir,omitempty"`
+	Aria2       Aria2DownloadConfig   `toml:"aria2,omitempty"`
+	Command     CommandDownloadConfig `toml:"command,omitempty"`
 }
 
 // EffectiveDownloaders 返回实际使用的下载器顺序，未配置时为 browser

@@ -68,6 +68,52 @@ app_id = "a.b"
 	}
 }
 
+func TestTrackerDownloadDirPreserved(t *testing.T) {
+	home := t.TempDir()
+	writeTrackerFile(t, home, "dirs", `display_name = "D"
+download_dir = "top"
+[[tracker]]
+app_id = "a"
+download_dir = "entry"
+`)
+	if err := AddToTracker(home, "dirs", TrackerEntry{AppID: "a", Platforms: []string{"macos"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := AddToTracker(home, "dirs", TrackerEntry{AppID: "b", DownloadDir: "other"}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(home, "tracker", "dirs.toml")
+	var tf trackerFile
+	if err := decodeTOML(path, &tf); err != nil {
+		t.Fatal(err)
+	}
+	if tf.DownloadDir != "top" {
+		t.Fatalf("顶层 download_dir 丢失: %q", tf.DownloadDir)
+	}
+	if len(tf.Trackers) != 2 || tf.Trackers[0].DownloadDir != "entry" || tf.Trackers[1].DownloadDir != "other" {
+		t.Fatalf("条目 download_dir 丢失: %+v", tf.Trackers)
+	}
+	meta, entries, err := decodeTrackerFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if meta.DownloadDir != "top" || len(entries) != 2 || entries[0].DownloadDir != "entry" {
+		t.Fatalf("decodeTrackerFile 未保留 download_dir: meta=%+v entries=%+v", meta, entries)
+	}
+
+	// VSIX Tracker 顶层同样保留
+	writeTrackerFile(t, home, "vsix", `download_dir = "vsixdir"
+type = "msvsix"
+
+[tracker]
+app_id = ["a.b"]
+`)
+	meta, _, err = decodeTrackerFile(filepath.Join(home, "tracker", "vsix.toml"))
+	if err != nil || meta.DownloadDir != "vsixdir" {
+		t.Fatalf("VSIX download_dir 未保留: meta=%+v err=%v", meta, err)
+	}
+}
+
 func TestAddToDefaultTracker(t *testing.T) {
 	home := t.TempDir()
 	if err := AddToTracker(home, DefaultTrackerID, TrackerEntry{AppID: "x", Platforms: []string{"macos"}}); err != nil {

@@ -88,7 +88,7 @@ func TestInitRecreatesDefaultOnlyWhenNoWorkspace(t *testing.T) {
 
 func TestLoadWorkspacesSortsAndSkipsInvalid(t *testing.T) {
 	home := t.TempDir()
-	writeWorkspaceMeta(t, home, "b", "name = \"乙工作区\"\norder = 1\ndownload_dir = \"/tmp/b\"\n")
+	writeWorkspaceMeta(t, home, "b", "name = \"乙工作区\"\norder = 1\ndownload_dir = \"  /tmp/b  \"\n")
 	writeWorkspaceMeta(t, home, "a", "order = 1\n")
 	writeWorkspaceMeta(t, home, "c", "order = 0\n")
 	writeWorkspaceMeta(t, home, "broken", "order = [\n")

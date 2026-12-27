@@ -12,6 +12,7 @@ platforms = ["macos", "windows"] # 全局平台偏好，可被 Tracker 中的记
 
 [downloader]
 # method = ["browser"]            # 下载器数组：browser | aria2 | command，按顺序回退到浏览器
+# download_dir = ""              # 下载目录基础路径，留空则跟随下载器
 # aria2.endpoint = "http://127.0.0.1:6800/jsonrpc" # JSON-RPC 地址
 # aria2.secret = "xxx"            # 密钥
 # command.args = ["aria2c", "{url}"] # 第一项为程序路径，{url} 会替换为下载链接，路径可包含空格
@@ -43,10 +44,12 @@ const DefaultTrackerTOML = `# Serein Tracker
 display_name = "新建追踪列表" # 可选，仅供前端展示
 # order = 1                   # 可选，排序（数字小的在前）
 # type = "app"                # 可选，类型："app"（默认）或 "msvsix"（VSCode 扩展）
+# download_dir = ""           # 可选，Tracker 默认下载目录，留空则继承工作区/全局设置
 
 # [[tracker]]
 # app_id = "abc-123"
 # platforms = ["macos"]       # 未指定则使用config.toml中的platforms
+# download_dir = ""           # 可选，条目级下载目录，覆盖 Tracker 默认目录
 
 # [[tracker]]
 # app_id = "def-456"
