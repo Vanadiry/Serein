@@ -62,7 +62,7 @@ function renderWorkspaceSwitcher() {
       : "/assets/svg/chevron-down.svg";
   chevron.alt = "";
   chevron.draggable = false;
-  chevron.className = "w-4 h-4 workspace-switcher-chevron";
+  chevron.className = "nav-chevron";
   btn.appendChild(chevron);
 
   if (curWs.has_updates) {
@@ -197,8 +197,8 @@ function renderTopbar(current) {
           `
                 : ""
           }
+          <div id="workspace-switcher" class="items-center" style="display:none"></div>
         </nav>
-        <div id="workspace-switcher" class="wb-topbar-group items-center" style="display:none"></div>
       </div>
     </div>`;
   refreshWorkspaceSwitcher();

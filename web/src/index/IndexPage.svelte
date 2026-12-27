@@ -281,7 +281,7 @@
             window.t("index.more") +
             '<img src="' +
             window.wb.iconSrc("chevron-down", "svg/chevron-down.svg") +
-            '" alt="" draggable="false" class="check-more-chevron"></span></button>'
+            '" alt="" draggable="false" class="nav-chevron"></span></button>'
         );
     }
 

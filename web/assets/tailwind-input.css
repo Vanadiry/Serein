@@ -337,7 +337,8 @@ main > div:not(.hidden) {
   align-items: center;
   gap: 4px;
 }
-#index-check-actions .check-more-chevron {
+/* 顶栏下拉箭头（检查更多与工作区切换共用） */
+.nav-chevron {
   display: block;
   width: 16px;
   height: 16px;
@@ -346,16 +347,19 @@ main > div:not(.hidden) {
     transform 0.16s ease,
     opacity 0.15s ease;
 }
-html.light #index-check-actions .check-more-chevron {
+html.light .nav-chevron {
   filter: invert(1);
+}
+#index-check-actions [data-check-toggle-menu]:hover .nav-chevron,
+#workspace-switcher-btn:hover .nav-chevron {
+  opacity: 0.9;
 }
 #index-check-actions
   [data-check-toggle-menu][data-wb-floating-open="true"]
-  .check-more-chevron {
+  .nav-chevron,
+#workspace-switcher-btn[aria-expanded="true"] .nav-chevron,
+#workspace-switcher-btn[data-wb-floating-open="true"] .nav-chevron {
   transform: rotate(180deg);
-}
-#index-check-actions [data-check-toggle-menu]:hover .check-more-chevron {
-  opacity: 0.9;
 }
 .wb-floating-card:has(.check-menu-list) {
   padding: 4px;
@@ -421,14 +425,7 @@ html.light #index-check-actions .check-more-chevron {
 .workspace-switcher-label {
   white-space: nowrap;
 }
-.workspace-switcher-chevron {
-  transition: transform var(--wb-motion-fast, 150ms) ease;
-}
-#workspace-switcher-btn[aria-expanded="true"] .workspace-switcher-chevron,
-#workspace-switcher-btn[data-wb-floating-open="true"]
-  .workspace-switcher-chevron {
-  transform: rotate(180deg);
-}
+
 .wb-floating-card:has(.workspace-menu-list) {
   min-width: 7rem;
 }
