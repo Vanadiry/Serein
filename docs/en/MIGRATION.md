@@ -4,6 +4,32 @@
 
 [简体中文](../../MIGRATION.md)
 
+## v4.2
+
+Applies to upgrading from v4 to v4.2.  
+Added `[serein].rule_fetch_concurrency` and `[serein].api_token`.
+
+### Rule Fetch Concurrency
+
+`fetch_concurrency` now only controls update checks. Rule fetching has a separate `rule_fetch_concurrency` option with a default value of 4.  
+When omitted, 4 concurrency is used; to adjust it, add it manually:
+
+```toml
+[serein]
+rule_fetch_concurrency = 4
+```
+
+### Local API Token
+
+Added `api_token`, used to verify local API POST requests.  
+It is only generated automatically when the configuration is first created; existing configurations are not modified to add it.  
+Existing configurations without this field do not verify POST requests; to enable it, add it manually:
+
+```toml
+[serein]
+api_token = "random-token"
+```
+
 ## v3
 
 Applies to upgrading from v2 to v3.  

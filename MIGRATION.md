@@ -2,6 +2,32 @@
 
 [English](docs/en/MIGRATION.md)
 
+## v4.2
+
+适用于从 v4 升级至 v4.2。  
+新增 `[serein].rule_fetch_concurrency` 与 `[serein].api_token`。
+
+### 规则拉取并发
+
+`fetch_concurrency` 现在只控制检查更新，规则拉取新增独立配置项 `rule_fetch_concurrency`，默认值为 4。  
+未写该项时视为 4 并发，如需调整可手动合入：
+
+```toml
+[serein]
+rule_fetch_concurrency = 4
+```
+
+### 本地 API 令牌
+
+新增 `api_token`，它用于校验本地 API 的 POST 请求。  
+仅在首次创建配置时自动生成，已有配置不会自动补充。  
+已有配置缺少该项时，不会校验 POST，如需启用，可手动合入：
+
+```toml
+[serein]
+api_token = "随机令牌"
+```
+
 ## v3
 
 适用于从 v2 升级至 v3。  
