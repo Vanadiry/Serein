@@ -1,12 +1,15 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/vanadiry/serein/core/store"
 )
 
 func setupDownloadContextServer(t *testing.T) (*Server, string) {
@@ -66,6 +69,90 @@ func TestResolveDownloadDirContextFallback(t *testing.T) {
 	dir, _, ctxErr = s.resolveDownloadDir("", "t", "a")
 	if dir != "" || ctxErr == "" {
 		t.Fatalf("全局为空应不传目录: dir=%q ctxErr=%q", dir, ctxErr)
+	}
+}
+
+func captureAria2Dir(t *testing.T) (*httptest.Server, *map[string]any) {
+	t.Helper()
+	var options map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Params []any `json:"params"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Errorf("解析 aria2 请求失败: %v", err)
+		}
+		if len(req.Params) >= 3 {
+			options, _ = req.Params[2].(map[string]any)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"serein","result":"gid-1"}`))
+	}))
+	return srv, &options
+}
+
+func TestHandleCallDownloaderUsesContextDir(t *testing.T) {
+	s, _ := setupDownloadContextServer(t)
+	srv, options := captureAria2Dir(t)
+	defer srv.Close()
+	s.config.Downloader.Method = store.DownloaderList{"aria2"}
+	s.config.Downloader.Aria2.Endpoint = srv.URL + "/jsonrpc"
+	s.config.Downloader.Aria2.Secret = "secret"
+
+	req := httptest.NewRequest("POST", "/api/call/downloader", strings.NewReader(
+		`{"url":"https://example.com/a.zip","workspace_id":"main","tracker_id":"t","app_id":"a"}`))
+	req.RemoteAddr = "127.0.0.1:12345"
+	rec := httptest.NewRecorder()
+	s.handleCallDownloader(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
+	}
+	if got := (*options)["dir"]; got != "/global/ws/entry" {
+		t.Fatalf("aria2 dir = %#v, options=%v", got, *options)
+	}
+
+	// 缺少上下文：回退全局目录
+	*options = nil
+	req = httptest.NewRequest("POST", "/api/call/downloader",
+		strings.NewReader(`{"url":"https://example.com/b.zip"}`))
+	req.RemoteAddr = "127.0.0.1:12345"
+	rec = httptest.NewRecorder()
+	s.handleCallDownloader(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
+	}
+	if got := (*options)["dir"]; got != "/global" {
+		t.Fatalf("回退全局目录异常: %#v", got)
+	}
+
+	// 全局也为空：不传 dir
+	s.config.Downloader.DownloadDir = ""
+	*options = nil
+	req = httptest.NewRequest("POST", "/api/call/downloader",
+		strings.NewReader(`{"url":"https://example.com/c.zip"}`))
+	req.RemoteAddr = "127.0.0.1:12345"
+	rec = httptest.NewRecorder()
+	s.handleCallDownloader(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
+	}
+	if _, ok := (*options)["dir"]; ok {
+		t.Fatalf("不应传 dir: %v", *options)
+	}
+}
+
+func TestRenderDownloadCommandArgs(t *testing.T) {
+	args := renderDownloadCommandArgs(
+		[]string{"aria2c", "--dir={dir}", "{url}"},
+		"https://example.com/a.zip",
+		"/tmp/下载",
+	)
+	if len(args) != 3 || args[0] != "aria2c" || args[1] != "--dir=/tmp/下载" || args[2] != "https://example.com/a.zip" {
+		t.Fatalf("args=%q", args)
+	}
+	args = renderDownloadCommandArgs([]string{"aria2c", "--dir={dir}", "{url}"}, "https://example.com/a.zip", "")
+	if args[1] != "--dir=" {
+		t.Fatalf("空目录应替换为空串: %q", args)
 	}
 }
 

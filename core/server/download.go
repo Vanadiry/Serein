@@ -143,6 +143,15 @@ func (s *Server) dispatchDownload(targetURL, dir string) (string, string) {
 	return "ok", s.t("download.openedInBrowser", nil)
 }
 
+func renderDownloadCommandArgs(raw []string, targetURL, dir string) []string {
+	args := append([]string(nil), raw...)
+	for i := range args {
+		args[i] = strings.ReplaceAll(args[i], "{url}", targetURL)
+		args[i] = strings.ReplaceAll(args[i], "{dir}", dir)
+	}
+	return args
+}
+
 func runDownloadCommand(cfg store.CommandDownloadConfig, targetURL, dir string) (string, error) {
 	return (&Server{}).runDownloadCommand(cfg, targetURL, dir)
 }
@@ -151,11 +160,7 @@ func (s *Server) runDownloadCommand(cfg store.CommandDownloadConfig, targetURL, 
 	if len(cfg.Args) == 0 {
 		return "", errors.New(s.t("download.commandEmpty", nil))
 	}
-	args := append([]string(nil), cfg.Args...)
-	for i := range args {
-		args[i] = strings.ReplaceAll(args[i], "{url}", targetURL)
-		args[i] = strings.ReplaceAll(args[i], "{dir}", dir)
-	}
+	args := renderDownloadCommandArgs(cfg.Args, targetURL, dir)
 	program := args[0]
 	if _, err := exec.LookPath(program); err != nil {
 		return "", errors.New(s.t("download.programNotFound", map[string]any{"program": program}))
