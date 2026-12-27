@@ -44,7 +44,10 @@
                             {
                                 method: p.download_method,
                                 proxy: proxies[i],
-                                command: p.is_command
+                                command: p.is_command,
+                                workspaceId: app.workspace_id,
+                                trackerId: app.tracker_id,
+                                appId: app.app_id
                             }
                         )
                     });
@@ -203,7 +206,9 @@
                 onOpenLinks(
                     app.app_id,
                     app.official_website || "",
-                    app.name || app.app_id
+                    app.name || app.app_id,
+                    app.workspace_id,
+                    app.tracker_id
                 )}
             class="cursor-pointer hover:opacity-80 transition-opacity border-0 bg-transparent p-0 w-7 h-7 shrink-0 inline-flex items-center justify-center"
             data-tip={window.t("software.linksTip")}

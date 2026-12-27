@@ -1,8 +1,11 @@
 package server
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -63,6 +66,17 @@ func TestResolveDownloadDirContextFallback(t *testing.T) {
 	dir, _, ctxErr = s.resolveDownloadDir("", "t", "a")
 	if dir != "" || ctxErr == "" {
 		t.Fatalf("全局为空应不传目录: dir=%q ctxErr=%q", dir, ctxErr)
+	}
+}
+
+func TestHandleCallDownloaderRejectsRemote(t *testing.T) {
+	s, _ := setupDownloadContextServer(t)
+	req := httptest.NewRequest("POST", "/api/call/downloader", strings.NewReader(`{"url":"https://example.com/a.zip"}`))
+	req.RemoteAddr = "192.168.1.5:12345"
+	rec := httptest.NewRecorder()
+	s.handleCallDownloader(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("远程访问不应允许调用本地下载器接口，code=%d body=%s", rec.Code, rec.Body)
 	}
 }
 

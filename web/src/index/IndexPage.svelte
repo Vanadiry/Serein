@@ -1143,8 +1143,20 @@
                             checked={checkResults[d.app_id]}
                             onConfirm={confirmUpdate}
                             onEdit={editVersion}
-                            onOpenLinks={(id, site, name) =>
-                                window.openLinksModal(id, site, name)}
+                            onOpenLinks={(
+                                id,
+                                site,
+                                name,
+                                workspaceId,
+                                trackerId
+                            ) =>
+                                window.openLinksModal(
+                                    id,
+                                    site,
+                                    name,
+                                    workspaceId,
+                                    trackerId
+                                )}
                             onRefresh={refreshApp}
                         />
                     {/each}

@@ -54,6 +54,10 @@ function isLocalAccess() {
 function hasDownloader() {
   return SEREIN_DOWNLOADER_TYPE === "downloader";
 }
+// 仅本机访问时允许调用外部下载器；远程访问一律交给远端浏览器
+function canUseDownloader() {
+  return isLocalAccess() && hasDownloader();
+}
 // URL 补全和协议校验由 web-base 提供
 window.absoluteUrl = window.wb.absoluteUrl;
 window.isAllowedUrl = window.wb.isAllowedUrl;
