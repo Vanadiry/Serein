@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -460,6 +461,62 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 	s.handleCheckEdit(rec5, httptest.NewRequest("POST", "/api/check/edit", strings.NewReader(`{"app_id":"a"}`)))
 	if rec5.Code != http.StatusBadRequest {
 		t.Fatalf("缺 locked/versions 应 400，得到 %d", rec5.Code)
+	}
+}
+
+// 版本写入失败时，已写入的 lock 状态要回滚
+func TestHandleCheckEditRollsBackLockOnVersionFailure(t *testing.T) {
+	home := t.TempDir()
+	s := newTestServer(home)
+	if err := store.SaveLockedApps(home, map[string]bool{"keep": true}); err != nil {
+		t.Fatal(err)
+	}
+	oldSave := saveUserData
+	saveUserData = func(string, store.UserData) error {
+		return errors.New("versions write failed")
+	}
+	t.Cleanup(func() { saveUserData = oldSave })
+
+	rec := httptest.NewRecorder()
+	s.handleCheckEdit(rec, httptest.NewRequest("POST", "/api/check/edit",
+		strings.NewReader(`{"app_id":"a","locked":true,"versions":{"macos":"2.0"}}`)))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("版本写入失败应返回 500，得到 %d body=%s", rec.Code, rec.Body)
+	}
+	locked, err := store.LoadLockedApps(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if locked["a"] || !locked["keep"] {
+		t.Fatalf("lock 状态未回滚: %v", locked)
+	}
+}
+
+// lock 写入失败时不写版本号
+func TestHandleCheckEditLockFailureLeavesVersionsUntouched(t *testing.T) {
+	home := t.TempDir()
+	s := newTestServer(home)
+	if err := store.SaveUserData(home, store.UserData{"a": {"macos": "1.0"}}); err != nil {
+		t.Fatal(err)
+	}
+	oldLock := saveLockedApps
+	saveLockedApps = func(string, map[string]bool) error {
+		return errors.New("lock write failed")
+	}
+	t.Cleanup(func() { saveLockedApps = oldLock })
+
+	rec := httptest.NewRecorder()
+	s.handleCheckEdit(rec, httptest.NewRequest("POST", "/api/check/edit",
+		strings.NewReader(`{"app_id":"a","locked":true,"versions":{"macos":"2.0"}}`)))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("lock 写入失败应返回 500，得到 %d body=%s", rec.Code, rec.Body)
+	}
+	ud, err := store.LoadUserData(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ud["a"]["macos"] != "1.0" {
+		t.Fatalf("lock 写入失败不应修改版本号: %+v", ud)
 	}
 }
 

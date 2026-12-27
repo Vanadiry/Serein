@@ -23,6 +23,12 @@ import (
 	"github.com/vanadiry/serein/locales"
 )
 
+// 写盘函数声明为 var 便于测试注入失败
+var (
+	saveUserData   = store.SaveUserData
+	saveLockedApps = store.SaveLockedApps
+)
+
 // POST /api/check
 func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 	limitBody(w, r)
@@ -204,14 +210,42 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 
 	s.userMu.Lock()
 	var lockedApps map[string]bool
+	var oldLocked map[string]bool
 	if lockChanged {
-		lockedApps, _ = store.LoadLockedApps(s.home)
+		var err error
+		lockedApps, err = store.LoadLockedApps(s.home)
+		if err != nil {
+			s.userMu.Unlock()
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		oldLocked = make(map[string]bool, len(lockedApps))
+		for id, v := range lockedApps {
+			oldLocked[id] = v
+		}
+		if *body.Locked {
+			lockedApps[body.AppID] = true
+		} else {
+			delete(lockedApps, body.AppID)
+		}
+		// 先写 lock.json；失败时还没有改动版本号，直接返回
+		if err := saveLockedApps(s.home, lockedApps); err != nil {
+			s.userMu.Unlock()
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
 	}
 	var confirmed map[string]string
 	if versionsChanged {
 		var err error
 		confirmed, err = s.confirmVersionLocked(body.AppID, body.Versions)
 		if err != nil {
+			if lockChanged {
+				// 版本写失败时回滚刚写入的 lock.json，避免只成功一半
+				if rbErr := saveLockedApps(s.home, oldLocked); rbErr != nil {
+					log.LogfWarn("[edit] rollback lock.json failed: %v", rbErr)
+				}
+			}
 			s.userMu.Unlock()
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -224,18 +258,7 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 			confirmed = map[string]string{}
 		}
 	}
-	if lockChanged {
-		if *body.Locked {
-			lockedApps[body.AppID] = true
-		} else {
-			delete(lockedApps, body.AppID)
-		}
-		if err := store.SaveLockedApps(s.home, lockedApps); err != nil {
-			s.userMu.Unlock()
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-	} else {
+	if !lockChanged {
 		lockedApps, _ = store.LoadLockedApps(s.home)
 	}
 	locked := lockedApps[body.AppID]
@@ -458,7 +481,7 @@ func (s *Server) confirmVersionLocked(appID string, versions map[string]string) 
 		ud[appID][k] = v
 	}
 	ud[appID]["_confirmed_at"] = strconv.FormatInt(time.Now().UTC().Unix(), 10)
-	if err := store.SaveUserData(s.home, ud); err != nil {
+	if err := saveUserData(s.home, ud); err != nil {
 		return nil, err
 	}
 	return ud[appID], nil
