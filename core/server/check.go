@@ -842,10 +842,34 @@ func (s *Server) buildFailedCheckListForWorkspace(ws store.Workspace, base strin
 // buildCheckTasks 将所有 Tracker 的检查条目展开为全局任务列表
 // 前置请求与真正的检查都在任务执行阶段完成，统一受并发池限制
 func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs, failed *checkTargets) []checkTask {
+	if err := s.fillTrackerWorkspaceIDs(list); err != nil {
+		ce.add(CheckError{Message: s.t("errors.loadUserDataFailed", map[string]any{"detail": err})})
+	}
 	rules := s.getRules()
-	userData, udErr := s.loadUserDataErr()
-	if udErr != nil {
-		ce.add(CheckError{Message: s.t("errors.loadUserDataFailed", map[string]any{"detail": udErr})})
+	userDataByWS := make(map[string]store.UserData)
+	loadedWS := make(map[string]bool)
+	loadUserData := func(workspaceID string) store.UserData {
+		if loadedWS[workspaceID] {
+			return userDataByWS[workspaceID]
+		}
+		loadedWS[workspaceID] = true
+		ws, base, err := s.workspaceByID(workspaceID)
+		if err != nil {
+			ce.add(CheckError{WorkspaceID: workspaceID, Message: s.t("errors.loadUserDataFailed", map[string]any{"detail": err})})
+			userDataByWS[workspaceID] = make(store.UserData)
+			return userDataByWS[workspaceID]
+		}
+		s.userMu.RLock()
+		ud, err := store.LoadUserData(base)
+		s.userMu.RUnlock()
+		if err != nil {
+			ce.add(CheckError{WorkspaceID: ws.ID, WorkspaceName: ws.DisplayName(), Message: s.t("errors.loadUserDataFailed", map[string]any{"detail": err})})
+		}
+		if ud == nil {
+			ud = make(store.UserData)
+		}
+		userDataByWS[workspaceID] = ud
+		return ud
 	}
 	var tasks []checkTask
 	nextID := 0
@@ -855,6 +879,7 @@ func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs, failed *
 		tasks = append(tasks, t)
 	}
 	for _, tr := range list {
+		userData := loadUserData(tr.workspaceID)
 		reportFor := func(appID string) func(CheckError) {
 			return func(e CheckError) {
 				if e.WorkspaceID == "" {

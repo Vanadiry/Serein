@@ -150,6 +150,56 @@ func TestHandleCheckStateAllWorkspaceCounts(t *testing.T) {
 	}
 }
 
+func TestBuildCheckTasksUsesPerWorkspaceUserData(t *testing.T) {
+	home := t.TempDir()
+	defaultDir := ensureTestWorkspace(home)
+	secondDir := writeTestWorkspace(t, home, "second", 1)
+	ruleDir := filepath.Join(home, "rules", "test")
+	if err := os.MkdirAll(ruleDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"a", "b"} {
+		body := `[info]
+app_id = "` + id + `"
+name = "` + id + `"
+platforms = ["macos"]
+
+[config]
+type = "regex"
+url = "https://example.com"
+v_position = "(\\d+(?:\\.\\d+)*)"
+d_position = "(https://example\\.com/[^\"]+)"
+`
+		if err := os.WriteFile(filepath.Join(ruleDir, id+".toml"), []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.SaveUserData(defaultDir, store.UserData{"a": {"macos": "1.0"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveUserData(secondDir, store.UserData{"b": {"macos": "2.0"}}); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(home)
+	tasks := s.buildCheckTasks([]checkAllTracker{
+		{workspaceID: testWorkspaceID, workspaceName: testWorkspaceID, id: "t", name: "T", typ: "app", entries: []store.TrackerEntry{{AppID: "a", Platforms: []string{"macos"}}}},
+		{workspaceID: "second", workspaceName: "second", id: "t", name: "T", typ: "app", entries: []store.TrackerEntry{{AppID: "b", Platforms: []string{"macos"}}}},
+	}, &checkErrs{}, nil)
+	if len(tasks) != 2 {
+		t.Fatalf("tasks=%+v", tasks)
+	}
+	byApp := map[string]checkTask{}
+	for _, task := range tasks {
+		byApp[task.appID] = task
+	}
+	if byApp["a"].userData["a"]["macos"] != "1.0" || byApp["a"].userData["b"] != nil {
+		t.Fatalf("a 应使用默认工作区的用户数据: %+v", byApp["a"].userData)
+	}
+	if byApp["b"].userData["b"]["macos"] != "2.0" || byApp["b"].userData["a"] != nil {
+		t.Fatalf("b 应使用 second 工作区的用户数据: %+v", byApp["b"].userData)
+	}
+}
+
 func TestCheckTargetsNestedWorkspace(t *testing.T) {
 	var f checkTargets
 	f.add("w1", "t", "a")
