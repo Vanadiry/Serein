@@ -49,6 +49,7 @@ def from_cli(binary):
             capture_output=True,
             text=True,
             timeout=60,
+            check=False,
         )
     except (OSError, subprocess.SubprocessError):
         return None

@@ -1,10 +1,10 @@
-import subprocess
-import os
-import sys
-import shutil
-import json
 import glob as _glob
+import json
+import os
 import platform as _platform
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -140,7 +140,7 @@ def cmd_sdev():
 
     env = {**os.environ, "SEREIN_DEV": "1"}
     try:
-        subprocess.run([str(go_out)], cwd=ROOT, env=env)
+        subprocess.run([str(go_out)], cwd=ROOT, env=env, check=False)
     except KeyboardInterrupt:
         pass
     finally:
