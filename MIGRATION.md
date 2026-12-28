@@ -9,18 +9,16 @@
 
 ### 工作区目录
 
-旧的主目录下 `tracker/`、`user/` 不再读取，程序只读取 `workspaces/<id>/` 下的 Tracker 与用户数据。  
-升级前需要手动迁移：
+程序现在只读取 `workspaces/<id>/` 下的数据，请前往 Serein HOME 目录，按照以下步骤迁移：
 
-1. 新建 `workspaces/<id>/`（`<id>` 为工作区目录名，如 `main`）
-2. 将原 `tracker/` 内容移到 `workspaces/<id>/tracker/`
-3. 将原 `user/software.json`、`user/lock.json` 移到 `workspaces/<id>/user/`
-4. 按需在 `workspaces/<id>/workspace.toml` 中配置展示名与排序
+1. 将 Serein 升级到 v5，然后启动一次程序，Serein 会为你创建默认工作区
+2. 在 `workspaces/_default/workspace.toml` 按需配置展示名与排序
+3. 将原 `tracker/` 内容移到 `workspaces/_default/tracker/`
+4. 将原 `user/software.json`、`user/lock.json` 移到 `workspaces/_default/user/`
 5. 将原 `user/settings/preferences.json` 移到 `settings/preferences.json`
 6. 删除旧的 `tracker/`、`user/` 目录
 
-工作区 ID 即目录名，不能包含路径分隔符。程序启动时若不存在有效工作区，会自动创建 `_default`。  
-程序内不再提供创建 Tracker 的入口与 `POST /api/tracker/new` 接口，需要手动创建 Tracker 文件。
+工作区使用路径名作为工作区 ID，例如自动创建的 `_default` 为默认 ID。你可自行修改，但不能包含路径分隔符。
 
 ### 移除 NDM 下载器
 

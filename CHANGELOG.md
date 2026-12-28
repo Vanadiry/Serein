@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [v5.0.0] - 2026-12-28
 
 > 从 v4 升级前请阅读[迁移说明](MIGRATION.md)。
 
@@ -12,22 +12,14 @@
 
 ### Added
 
-- 新增 `/api/workspaces` 与 `/api/workspaces/select` 接口，用于查询和切换当前工作区
-- 新增工作区切换下拉框
-- 支持 `[downloader].download_dir`、工作区与 Tracker 的 `download_dir`，aria2 与 command 下载器接收解析后的目录
+- 新增工作区及相关接口，支持隔离 Tracker、版本、Lock 数据
+- 支持为全局、工作区、Tracker、App 配置独立或继承的下载路径
 
 ### Changed
 
-- 检查数据按工作区隔离，`/api/check/result/{tracker_id}` 支持可选 `workspace_id` 查询参数
-- Tracker 详情行与搜索结果附带工作区和 Tracker 归属字段
-- Tracker 详情、确认版本与编辑接口支持可选 `workspace_id`
-- `POST /api/check` 支持 `all_workspaces` 与按工作区组织的 `ids`，检查错误与完成事件附带工作区信息
-- 跨工作区检查时并发相同的 GET 请求会合并为一次，并缓存响应供复用
-- 检查菜单新增跨工作区检查全部、缺失项与失败项入口，跨工作区错误按工作区分组显示
-- 检查状态接口补充所有工作区的无结果项与失败项数量，检查菜单跨工作区项显示数量
-- `workspace.toml` 支持 `name` 配置工作区展示名，未配置时使用目录名
-- 远程访问时统一使用浏览器打开，不调用本机下载器
-- 搜索接口改为 `POST /api/search`，跨所有工作区返回全部匹配结果并在搜索页展示工作区归属
+- 跨工作区检查时合并并发相同的 GET 请求并缓存响应
+- 远程访问时强制在远程机器浏览器打开
+- 搜索接口变更为 `POST /api/search`，并允许跨工作区匹配
 
 ### Fixed
 

@@ -11,18 +11,16 @@ This version introduces the workspace directory layout and removes some legacy A
 
 ### Workspace Directories
 
-The old `tracker/` and `user/` directories under the home directory are no longer read; Serein only reads Tracker and user data under `workspaces/<id>/`.  
-Migrate manually before upgrading:
+Serein now only reads data under `workspaces/<id>/`. Go to the Serein HOME directory and follow these steps to migrate:
 
-1. Create `workspaces/<id>/` (`<id>` is the workspace directory name, such as `main`)
-2. Move the contents of `tracker/` to `workspaces/<id>/tracker/`
-3. Move `user/software.json` and `user/lock.json` to `workspaces/<id>/user/`
-4. Optionally configure the display name and order in `workspaces/<id>/workspace.toml`
+1. Upgrade Serein to v5 and launch it once; Serein will create the default workspace for you
+2. Optionally configure the display name and order in `workspaces/_default/workspace.toml`
+3. Move the contents of `tracker/` to `workspaces/_default/tracker/`
+4. Move `user/software.json` and `user/lock.json` to `workspaces/_default/user/`
 5. Move `user/settings/preferences.json` to `settings/preferences.json`
 6. Delete the old `tracker/` and `user/` directories
 
-The workspace ID is the directory name and cannot contain path separators. If no valid workspace exists at startup, `_default` is created automatically.  
-Creating Trackers in the UI and the `POST /api/tracker/new` API are removed; create Tracker files manually.
+The workspace directory name is used as the workspace ID; for example, the automatically created `_default` uses the default ID. You can rename it, but it cannot contain path separators.
 
 ### NDM Downloader Removed
 

@@ -14,7 +14,7 @@ import (
 	"github.com/vanadiry/serein/locales"
 )
 
-// DefaultWorkspaceID 首次启动自动创建的工作区目录名
+// DefaultWorkspaceID 不存在有效工作区时自动创建的工作区目录名
 const DefaultWorkspaceID = "_default"
 
 const DefaultWorkspaceTOML = `# Serein 工作区
