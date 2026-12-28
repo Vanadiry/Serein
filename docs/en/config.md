@@ -7,6 +7,8 @@
 By default, the program uses `~/.vSoft/Serein/` as its home directory. You can override it with the `SEREIN_HOME` environment variable.  
 The configuration file is located at `config.toml` in the home directory.
 
+## Global Configuration
+
 On first launch, Serein generates a default configuration:
 
 ```toml
@@ -21,7 +23,8 @@ platforms = ["macos", "windows"] # Global platform preference; can be overridden
 # allow_private = false          # Whether to allow access to private and reserved addresses
 
 [downloader]
-# method = ["browser"]            # Downloader array: browser | ndm | aria2 | command; falls back to browser in order
+# method = ["browser"]            # Downloader array: browser | aria2 | command; falls back to browser in order
+# download_dir = ""              # Base download directory; leave empty to follow the downloader
 # aria2.endpoint = "http://127.0.0.1:6800/jsonrpc" # JSON-RPC address
 # aria2.secret = "xxx"            # Secret
 # command.args = ["aria2c", "{url}"] # First item is the program path; {url} is replaced with the download link; path may contain spaces
@@ -49,13 +52,13 @@ profiles = [
 ]
 ```
 
-## Local API Token
+### Local API Token
 
 Protects local API POST requests from being called by other web pages.  
 A random token is generated automatically when the configuration is first created and can be changed manually later.  
 An empty token disables POST request verification. Existing configurations are not modified to add this field.
 
-## GitHub Token
+### GitHub Token
 
 If you track many apps hosted on GitHub Releases, configuring this is recommended.  
 GitHub limits unauthenticated requests to 60 per hour; configuring a token raises it to 5000 per hour.
@@ -66,18 +69,18 @@ After creation, write the token to `[access].token.github` in the configuration 
 
 Serein does not collect your token. Do not leak your token.
 
-## Rule Sources
+### Rule Sources
 
 Rule sources are configured in `[sources].rules`. You can list multiple entries, each pointing to a `_source.json` file, either remote or local; local paths support `~` expansion.  
 If you are a rule author, see [rules/source](rules/_source.md).
 
-## Dynamic Profiles
+### Dynamic Profiles
 
 The address of `profile.json` is configured in `[sources].profiles`. You can list multiple remote addresses or local paths; local paths support `~` expansion.  
 Serein fetches `profile.json` from remote or local sources to automatically update frontend parameters and version handling behavior, such as which links are captured by the downloader and version prefix/suffix removal.  
 You can fetch dynamic profiles from the top-right corner of the Rules page.
 
-## Rule Variables
+### Rule Variables
 
 Some rules declare custom variables.  
 After filling them in `[rule_values]`, Serein can automatically replace these values.  
@@ -92,7 +95,7 @@ AnotherApp.value = "yyy"
 This feature lets you persistently store tokens and other data without having to modify them again every time rules are updated.  
 If a variable is not configured, the program skips that check and reports a notice.
 
-## Proxy
+### Proxy
 
 If your network cannot directly access upstream sources (rule sources, GitHub Releases, etc.), you can configure an HTTP proxy for the backend.  
 Both `host` (IP or domain) and `port` must be filled in; leaving `host` empty disables the proxy. For example:
@@ -109,7 +112,7 @@ Downloads initiated directly by the browser or downloader are not affected.
 If your proxy tool supports TUN mode, enabling it means you do not need to configure a proxy separately for Serein.  
 (Depending on the tool, this mode may be called virtual network adapter mode, enhanced mode, capture all traffic, transparent proxy, etc.)
 
-## Allowing Private Addresses
+### Allowing Private Addresses
 
 By default, the program blocks outbound requests that resolve to private or reserved addresses.  
 If you use a campus network, some VPNs, or private internal mirrors, requests may be incorrectly blocked.  
@@ -119,3 +122,34 @@ You can set `allow_private` to `true` in the `[serein]` section of the configura
 [serein]
 allow_private = true
 ```
+
+## Workspace Configuration
+
+Workspaces are stored under `workspaces/<id>/` and contain `workspace.toml`, `tracker/`, and `user/`.  
+`workspace.toml` supports:
+
+```toml
+name = "Main"        # Optional display name; defaults to the directory name
+order = 1            # Sort order; smaller values come first
+download_dir = ""    # Optional workspace base download directory
+```
+
+## Download Paths
+
+The download directory is resolved layer by layer in this order:
+
+1. Global `[downloader].download_dir`
+2. Workspace `workspace.toml` `download_dir`
+3. Tracker top-level `download_dir`, with entry-level `download_dir` overriding the top-level value
+
+Rules:
+
+- Empty values are skipped
+- An absolute path (with `~` expansion) resets the current base
+- A relative path is joined to an existing absolute base; if no absolute base exists, it is ignored
+- Supports POSIX `/...`, Windows drive `C:\...` / `C:/...`, and UNC `\\server\share\...`, joining with the base path separator style
+- `~` is expanded on the machine running Serein; the final directory is interpreted by the machine running the downloader
+- Serein does not create directories or check whether they exist
+- If the download request is missing data or cannot be resolved, fall back to the global directory; if the global directory is empty, leave it entirely to the downloader
+
+Note: remote access never invokes the local downloader; all download links are opened by the remote browser.

@@ -13,7 +13,12 @@ import (
 // GET /api/tracker/list/all
 
 func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
-	list, err := store.LoadAllTrackerInfo(s.home)
+	ws, base, err := s.resolveWorkspace()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	list, err := store.LoadAllTrackerInfo(base)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -45,15 +50,15 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 		if typ == "" {
 			typ = "app"
 		}
-		entries, err := store.LoadTrackerFile(s.home, ti.ID)
+		entries, err := store.LoadTrackerFile(base, ti.ID)
 		if err != nil {
 			log.LogfWarn("[tracker] load %s: %v", ti.ID, err)
 			continue
 		}
 		checkableCounts[ti.ID] = len(checkableEntries(typ, entries, rules))
 	}
-	failedState := s.getFailedState()
-	lockedApps, err := store.LoadLockedApps(s.home)
+	failedState := s.getFailedState(ws.ID)
+	lockedApps, err := store.LoadLockedApps(base)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -63,7 +68,7 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 	for _, ti := range list {
 		failed := failedState[ti.ID]
 		if len(failed) > 0 {
-			if entries, err := store.LoadTrackerFile(s.home, ti.ID); err == nil {
+			if entries, err := store.LoadTrackerFile(base, ti.ID); err == nil {
 				present := make(map[string]bool, len(entries))
 				for _, e := range entries {
 					present[e.AppID] = true
@@ -81,10 +86,10 @@ func (s *Server) handleTrackerListAll(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		it := item{TrackerInfo: ti, Checkable: checkableCounts[ti.ID], Missing: missingCounts[ti.ID], Failed: failed}
-		if s.isTrackerChecked(ti.ID) {
+		if s.isTrackerChecked(ws.ID, ti.ID) {
 			it.Checked = true
 		}
-		if bucket, ok := s.results[ti.ID]; ok {
+		if bucket, ok := s.results[checkBucketKey{workspaceID: ws.ID, trackerID: ti.ID}]; ok {
 			it.Checked = true
 			for _, resp := range bucket {
 				if hasActionableUpdate(resp, lockedApps) {
@@ -112,6 +117,7 @@ func hasActionableUpdate(resp checker.CheckResponse, locked map[string]bool) boo
 }
 
 // GET /api/tracker/list/{id}
+// 可选查询参数 workspace_id，省略时读取当前工作区
 
 func (s *Server) handleTrackerListByID(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("tracker_id")
@@ -119,124 +125,63 @@ func (s *Server) handleTrackerListByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, s.t("errors.missingTrackerId", nil))
 		return
 	}
+	ws, base, err := s.workspaceByID(r.URL.Query().Get("workspace_id"))
+	if err != nil {
+		s.writeWorkspaceError(w, err)
+		return
+	}
 
-	entries, err := store.LoadTrackerFile(s.home, id)
+	entries, err := store.LoadTrackerFile(base, id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	trackerType := store.GetTrackerType(s.home, id)
-	isVsixType := trackerType == "msvsix" || trackerType == "openvsx"
+	trackerType := store.GetTrackerType(base, id)
+	trackerName := id
+	if infos, err := store.LoadAllTrackerInfo(base); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	} else {
+		for _, ti := range infos {
+			if ti.ID == id {
+				if ti.DisplayName != "" {
+					trackerName = ti.DisplayName
+				}
+				if ti.Type != "" {
+					trackerType = ti.Type
+				}
+				break
+			}
+		}
+	}
 
 	var rules map[string]store.Rule
-	var userData store.UserData
-	if !isVsixType {
+	if trackerType != "msvsix" && trackerType != "openvsx" {
 		rules = s.getRules()
 	}
-	userData = s.loadUserData()
-	lockedApps, err := store.LoadLockedApps(s.home)
+	userData := s.loadUserDataAt(base)
+	lockedApps, err := store.LoadLockedApps(base)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-
-	type detail struct {
-		AppID           string            `json:"app_id"`
-		Description     string            `json:"description,omitempty"`
-		Name            string            `json:"name"`
-		OfficialWebsite string            `json:"official_website,omitempty"`
-		Status          store.RuleStatus  `json:"status"`
-		SourceID        string            `json:"source_id,omitempty"`
-		SourceName      string            `json:"source_name,omitempty"`
-		CurrentVersion  map[string]string `json:"current_version"`
-		ConfirmedAt     string            `json:"confirmed_at,omitempty"`
-		RuleMissing     bool              `json:"rule_missing,omitempty"`
-		Locked          bool              `json:"locked"`
+	ctx := trackerDetailContext{
+		workspace:        ws,
+		trackerID:        id,
+		trackerName:      trackerName,
+		trackerType:      trackerType,
+		rules:            rules,
+		userData:         userData,
+		lockedApps:       lockedApps,
+		sourceNames:      store.SourceNames(s.home),
+		defaultPlatforms: s.config.Serein.Platforms,
 	}
-
-	var result []detail
-	sourceNames := store.SourceNames(s.home)
-	for _, entry := range entries {
-		d := detail{
-			AppID:          entry.AppID,
-			CurrentVersion: make(map[string]string),
-			Locked:         lockedApps[entry.AppID],
-		}
-		if isVsixType {
-			d.Name = entry.AppID
-			if trackerType == "openvsx" {
-				d.OfficialWebsite = "https://open-vsx.org/extension/" + entry.AppID
-			} else {
-				d.OfficialWebsite = "https://marketplace.visualstudio.com/items?itemName=" + entry.AppID
-			}
-		} else {
-			rule, ok := rules[entry.AppID]
-			if !ok {
-				d.Name = entry.AppID
-				d.RuleMissing = true
-			} else {
-				d.Name = rule.Info.Name
-				d.Description = rule.Info.Description
-				d.OfficialWebsite = rule.Info.OfficialWebsite
-				d.Status = rule.Status
-				d.SourceID = rule.SourceID
-				d.SourceName = sourceNames[rule.SourceID]
-			}
-		}
-		platforms := entry.Platforms
-		if len(platforms) == 0 {
-			if isVsixType {
-				platforms = []string{trackerType}
-			} else {
-				platforms = s.config.Serein.Platforms
-			}
-		}
-		ud := userData[entry.AppID]
-		if ud != nil {
-			for _, p := range platforms {
-				if ud[p] != "" {
-					d.CurrentVersion[p] = ud[p]
-				}
-			}
-			d.ConfirmedAt = ud["_confirmed_at"]
-		} else {
-			for _, p := range platforms {
-				d.CurrentVersion[p] = ""
-			}
-		}
-		result = append(result, d)
-	}
+	result := buildTrackerDetailRows(ctx, entries)
 	if result == nil {
-		result = []detail{}
+		result = []trackerDetailRow{}
 	}
 	writeJSON(w, http.StatusOK, result)
-}
-
-// POST /api/tracker/new
-
-func (s *Server) handleTrackerNew(w http.ResponseWriter, r *http.Request) {
-	limitBody(w, r)
-	var body struct {
-		ID string `json:"id"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ID == "" {
-		writeError(w, http.StatusBadRequest, s.t("errors.missingId", nil))
-		return
-	}
-	if !store.ValidTrackerName(body.ID) {
-		writeError(w, http.StatusBadRequest, s.t("errors.invalidTrackerName", nil))
-		return
-	}
-	if store.TrackerExists(s.home, body.ID) {
-		writeError(w, http.StatusConflict, s.t("errors.trackerExists", nil))
-		return
-	}
-	if err := store.CreateTrackerFile(s.home, body.ID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusCreated, map[string]string{"id": body.ID})
 }
 
 // POST /api/tracker/add 仅写入默认 Tracker
@@ -254,8 +199,13 @@ func (s *Server) handleTrackerAdd(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, s.t("errors.missingAppId", nil))
 		return
 	}
+	base, err := s.workspaceBase()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 
-	if err := store.AddToTracker(s.home, store.DefaultTrackerID, store.TrackerEntry{
+	if err := store.AddToTracker(base, store.DefaultTrackerID, store.TrackerEntry{
 		AppID:     body.AppID,
 		Platforms: body.Platforms,
 	}); err != nil {
@@ -271,7 +221,12 @@ func (s *Server) handleTrackerAdd(w http.ResponseWriter, r *http.Request) {
 // GET /api/tracker/apps
 
 func (s *Server) handleTrackerApps(w http.ResponseWriter, r *http.Request) {
-	entries, err := store.LoadTracker(s.home)
+	base, err := s.workspaceBase()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	entries, err := store.LoadTracker(base)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return

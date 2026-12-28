@@ -24,7 +24,7 @@ If you need new rules, you can create them yourself, or submit an Issue or PR in
 
 1. Start Serein.
 2. On first use, go to the "Rules" page and click "Fetch Rules" in the top-right corner to fetch the rule tables.
-3. On the "Rules" page, search for the software you want to track and click "Track" to add it to the Tracker. You can also manually edit files under `tracker/`.
+3. On the "Rules" page, search for the software you want to track and click "Track" to add it to the current workspace's default Tracker. You can also manually edit files under `workspaces/<id>/tracker/`.
 4. Go back to the "Apps" page and select a Tracker. You can see the check actions in the top bar.
 
 For actual usage, try it yourself; I believe you will immediately understand how to use it.  
@@ -41,4 +41,4 @@ After locking:
 - The program treats it as "no update" and does not count it toward the update count
 - The version cannot be confirmed; it can only be edited manually
 
-Lock state is saved per app ID in `user/lock.json`.
+Lock state is saved per app ID in the corresponding workspace's `workspaces/<id>/user/lock.json`.

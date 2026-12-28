@@ -5,7 +5,6 @@
 在 `[downloader]` 节配置 `method` 数组，留空则为默认：
 
 - `browser`（默认）：在浏览器中打开下载链接
-- `ndm`：发送到 Neat Download Manager
 - `aria2`：发送到 aria2 RPC
 - `command`：调用本地命令
 
@@ -14,15 +13,25 @@
 ```toml
 [downloader]
 method = ["aria2", "command"]
-# ndm 与 browser 不需要额外配置
+# browser 不需要额外配置
+# download_dir = ""              # 全局下载目录基础路径，留空则跟随下载器
 
 # aria2.endpoint 为 JSON-RPC 地址，省略时为 http://127.0.0.1:6800/jsonrpc
 aria2.endpoint = "http://127.0.0.1:6800/jsonrpc"
 # aria2.secret 为必填密钥
 aria2.secret = "xxx"
-# command.args 为参数数组，第一项为程序路径，参数中的 {url} 会替换为下载链接，程序路径可包含空格
-command.args = ["aria2c", "{url}"]
+# command.args 为参数数组，第一项为程序路径
+# {url} 会替换为下载链接，{dir} 会替换为解析出的下载目录（未解析出时为空串）
+command.args = ["aria2c", "--dir={dir}", "{url}"]
 ```
+
+## 下载目录
+
+下载目录由多处配置的路径逐层叠加，具体规则见[配置](config.md)与 [Tracker](tracker.md)。  
+
+- `aria2`：通过 `options.dir` 传递给 aria2
+- `command`：把 `{dir}` 替换为最终目录
+- `browser`：忽略
 
 ## Mister Download Manager
 

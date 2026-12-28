@@ -41,23 +41,28 @@ type Server struct {
 	rules   map[string]store.Rule
 	rulesFP string
 
-	// 检查结果缓存：按 Tracker（或 direct 的 type）分桶，内层按 app_id；随进程释放
+	// 检查结果缓存：按（工作区、Tracker 或 direct 的 type）分桶，内层按 app_id；随进程释放
 	resultsMu sync.RWMutex
-	results   map[string]map[string]checker.CheckResponse
+	results   map[checkBucketKey]map[string]checker.CheckResponse
 
-	// 最近一次检查的失败应用集合：按 Tracker 分组；随进程释放，供刷新后恢复失败项
+	// 最近一次检查的失败应用集合：按（工作区、Tracker）分组；随进程释放，供刷新后恢复失败项
 	failedMu sync.RWMutex
-	failed   map[string]map[string]bool
+	failed   map[checkBucketKey]map[string]bool
 
 	// 本轮进程内已经执行过检查的 Tracker（即使取消或没有产出结果）
 	checkedTrackersMu sync.RWMutex
-	checkedTrackers   map[string]bool
+	checkedTrackers   map[checkBucketKey]bool
 
-	// 本轮进程内是否完整执行过“检查全部”（取消不算）
-	allChecked atomic.Bool
+	// 本轮进程内是否完整执行过“检查全部”（按工作区，取消不算）
+	allCheckedMu sync.Mutex
+	allChecked   map[string]bool
 
 	// 当前生效语言
 	locale atomic.Value
+
+	// 当前工作区 id，仅保存在进程内存
+	workspaceMu      sync.RWMutex
+	currentWorkspace string
 
 	// userMu 保护 user/software.json（已确认的版本号）的读改写全过程
 	// 读和写都要加锁，不只是防“后写覆盖先写”
@@ -259,9 +264,11 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/call/downloader", s.handleCallDownloader)
 	s.mux.HandleFunc("GET /api/file", s.handleFile)
 
+	s.mux.HandleFunc("GET /api/workspaces", s.handleWorkspaces)
+	s.mux.HandleFunc("POST /api/workspaces/select", s.handleWorkspaceSelect)
+
 	s.mux.HandleFunc("GET /api/tracker/list/all", s.handleTrackerListAll)
 	s.mux.HandleFunc("GET /api/tracker/list/{tracker_id}", s.handleTrackerListByID)
-	s.mux.HandleFunc("POST /api/tracker/new", s.handleTrackerNew)
 	s.mux.HandleFunc("POST /api/tracker/add", s.handleTrackerAdd)
 	s.mux.HandleFunc("GET /api/tracker/apps", s.handleTrackerApps)
 
@@ -281,7 +288,7 @@ func (s *Server) registerRoutes() {
 
 	s.mux.HandleFunc("GET /api/rules", s.handleRules)
 	s.mux.HandleFunc("POST /api/rules/check", s.handleRulesCheck)
-	s.mux.HandleFunc("GET /api/search", s.handleSearch)
+	s.mux.HandleFunc("POST /api/search", s.handleSearch)
 
 	s.mux.Handle("GET /locales/", http.StripPrefix("/locales/", http.FileServer(http.FS(locales.FS))))
 
@@ -357,8 +364,6 @@ func (s *Server) downloaderLabel(method string) string {
 	switch method {
 	case "browser":
 		return s.t("download.browserLabel", nil)
-	case "ndm":
-		return "Neat Download Manager"
 	case "aria2":
 		return "aria2"
 	case "command":
@@ -400,7 +405,7 @@ func downloaderType(cfg store.DownloaderConfig) string {
 		return "browser"
 	}
 	switch methods[0] {
-	case "ndm", "aria2", "command":
+	case "aria2", "command":
 		return "downloader"
 	default:
 		return "browser"
@@ -451,7 +456,7 @@ func New(home string, webFS fs.FS) (*Server, error) {
 		mux:          http.NewServeMux(),
 		webFS:        webFS,
 		rules:        make(map[string]store.Rule),
-		results:      make(map[string]map[string]checker.CheckResponse),
+		results:      make(map[checkBucketKey]map[string]checker.CheckResponse),
 	}
 	if profileErr == nil {
 		s.setProfile(profile)

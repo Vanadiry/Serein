@@ -19,12 +19,31 @@ import (
 	"github.com/vanadiry/serein/core/store"
 )
 
+const testWorkspaceID = store.DefaultWorkspaceID
+
+func testWorkspaceDir(home string) string {
+	return filepath.Join(home, "workspaces", store.DefaultWorkspaceID)
+}
+
+// ensureTestWorkspace 创建默认工作区元数据，模拟 store.Init 的布局
+func ensureTestWorkspace(home string) string {
+	dir := testWorkspaceDir(home)
+	if err := os.MkdirAll(dir, 0700); err == nil {
+		meta := filepath.Join(dir, "workspace.toml")
+		if _, err := os.Stat(meta); os.IsNotExist(err) {
+			_ = os.WriteFile(meta, []byte(store.DefaultWorkspaceTOML), 0600)
+		}
+	}
+	return dir
+}
+
 func newTestServer(home string) *Server {
+	ensureTestWorkspace(home)
 	return &Server{
 		home:    home,
 		config:  store.Config{},
 		mux:     http.NewServeMux(),
-		results: map[string]map[string]checker.CheckResponse{},
+		results: map[checkBucketKey]map[string]checker.CheckResponse{},
 	}
 }
 
@@ -78,12 +97,12 @@ func TestHandleConfig(t *testing.T) {
 
 	// 单下载器
 	cfg := store.Config{Downloader: store.DownloaderConfig{
-		Method: store.DownloaderList{"ndm"},
+		Method: store.DownloaderList{"browser"},
 		Aria2:  store.Aria2DownloadConfig{Secret: "unused"},
 	}}
 	kv, _ = load(t, cfg)
-	if kv["downloader"] != "Neat Download Manager" {
-		t.Errorf("ndm 下载器 = %q", kv["downloader"])
+	if kv["downloader"] != "浏览器" {
+		t.Errorf("browser 下载器 = %q", kv["downloader"])
 	}
 	if _, ok := kv["aria2_endpoint"]; ok {
 		t.Error("未列出的 aria2 配置不应展示")
@@ -168,17 +187,17 @@ func TestHandleRulesCheck(t *testing.T) {
 
 func TestCheckResultsCache(t *testing.T) {
 	s := newTestServer(t.TempDir())
-	s.setCheckResult("k", checker.CheckResponse{AppID: "x", Platforms: map[string]checker.CheckPlatform{"macos": {LatestVersion: "1"}}})
-	got := s.getCheckResults("k")
+	s.setCheckResult(testWorkspaceID, "k", checker.CheckResponse{AppID: "x", Platforms: map[string]checker.CheckPlatform{"macos": {LatestVersion: "1"}}})
+	got := s.getCheckResults(testWorkspaceID, "k")
 	if len(got) != 1 || got[0].AppID != "x" {
 		t.Fatalf("set/get = %+v", got)
 	}
-	s.setCheckResults("k", []checker.CheckResponse{{AppID: "y"}})
-	got = s.getCheckResults("k")
+	s.setCheckResults(testWorkspaceID, "k", []checker.CheckResponse{{AppID: "y"}})
+	got = s.getCheckResults(testWorkspaceID, "k")
 	if len(got) != 1 || got[0].AppID != "y" {
 		t.Fatalf("setCheckResults 应整桶替换: %+v", got)
 	}
-	if len(s.getCheckResults("nope")) != 0 {
+	if len(s.getCheckResults(testWorkspaceID, "nope")) != 0 {
 		t.Fatal("不存在的桶应为空")
 	}
 }
@@ -188,12 +207,12 @@ func TestCheckResultsCache(t *testing.T) {
 // fatal error: concurrent map read and map write
 func TestCheckResultsCacheIsolatesPlatforms(t *testing.T) {
 	s := newTestServer(t.TempDir())
-	s.setCheckResults("k", []checker.CheckResponse{{
+	s.setCheckResults(testWorkspaceID, "k", []checker.CheckResponse{{
 		AppID:     "x",
 		Platforms: map[string]checker.CheckPlatform{"macos": {LatestVersion: "2"}},
 	}})
 
-	got := s.getCheckResults("k")
+	got := s.getCheckResults(testWorkspaceID, "k")
 	if len(got) != 1 || len(got[0].Platforms) != 1 {
 		t.Fatalf("getCheckResults = %+v", got)
 	}
@@ -201,14 +220,14 @@ func TestCheckResultsCacheIsolatesPlatforms(t *testing.T) {
 	// 读方改动不应污染缓存
 	got[0].Platforms["macos"] = checker.CheckPlatform{LatestVersion: "改写"}
 	got[0].Platforms["windows"] = checker.CheckPlatform{LatestVersion: "新增"}
-	again := s.getCheckResults("k")
+	again := s.getCheckResults(testWorkspaceID, "k")
 	if len(again[0].Platforms) != 1 || again[0].Platforms["macos"].LatestVersion != "2" {
 		t.Fatalf("读方结果与缓存发生别名: %+v", again[0].Platforms)
 	}
 
 	// 写方改动不应污染此前已读出的切片
-	s.syncCachedCurrent("x", map[string]string{"macos": "1.5.0"})
-	latest := s.getCheckResults("k")
+	s.syncCachedCurrent(testWorkspaceID, "x", map[string]string{"macos": "1.5.0"})
+	latest := s.getCheckResults(testWorkspaceID, "k")
 	if latest[0].Platforms["macos"].CurrentVersion != "1.5.0" {
 		t.Fatalf("syncCachedCurrent 未写回: %+v", latest[0].Platforms["macos"])
 	}
@@ -224,7 +243,7 @@ func TestCheckResultsCacheIsolatesPlatforms(t *testing.T) {
 // 需配合 go test -race 运行
 func TestCheckResultsCacheConcurrentReadWrite(t *testing.T) {
 	s := newTestServer(t.TempDir())
-	s.setCheckResults("t1", []checker.CheckResponse{{
+	s.setCheckResults(testWorkspaceID, "t1", []checker.CheckResponse{{
 		AppID:     "x",
 		Platforms: map[string]checker.CheckPlatform{"macos": {LatestVersion: "2"}},
 	}})
@@ -241,7 +260,7 @@ func TestCheckResultsCacheConcurrentReadWrite(t *testing.T) {
 				return
 			default:
 			}
-			for _, r := range s.getCheckResults("t1") {
+			for _, r := range s.getCheckResults(testWorkspaceID, "t1") {
 				if _, err := json.Marshal(r); err != nil {
 					t.Errorf("marshal: %v", err)
 					return
@@ -254,7 +273,7 @@ func TestCheckResultsCacheConcurrentReadWrite(t *testing.T) {
 	go func() { // 写方：模拟 handleCheckConfirm
 		defer wg.Done()
 		for i := range 200 {
-			s.syncCachedCurrent("x", map[string]string{"macos": "1." + strconv.Itoa(i)})
+			s.syncCachedCurrent(testWorkspaceID, "x", map[string]string{"macos": "1." + strconv.Itoa(i)})
 		}
 		close(stop)
 	}()
@@ -264,7 +283,7 @@ func TestCheckResultsCacheConcurrentReadWrite(t *testing.T) {
 
 func TestHandleCheckTemp(t *testing.T) {
 	s := newTestServer(t.TempDir())
-	s.setCheckResults("t1", []checker.CheckResponse{{AppID: "a"}})
+	s.setCheckResults(testWorkspaceID, "t1", []checker.CheckResponse{{AppID: "a"}})
 
 	rec := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", "/api/check/result/t1", nil)
@@ -294,31 +313,37 @@ func TestHandleCheckTemp(t *testing.T) {
 
 func TestBuildCheckList(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\n[[tracker]]\napp_id = \"b\"\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "apps.toml"), []byte(body), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
 
-	list := s.buildCheckList(nil, nil)
+	list, err := s.buildCheckList(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(list) != 1 || list[0].id != "apps" || len(list[0].entries) != 2 {
 		t.Fatalf("全量列表: %+v", list)
 	}
 
-	list = s.buildCheckList(nil, map[string][]string{"apps": {"a"}})
+	list, err = s.buildCheckList(nil, map[string][]string{"apps": {"a"}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(list) != 1 || len(list[0].entries) != 1 || list[0].entries[0].AppID != "a" {
 		t.Fatalf("按 id 过滤: %+v", list)
 	}
 
-	if l := s.buildCheckList([]string{"nope"}, nil); len(l) != 0 {
+	if l, err := s.buildCheckList([]string{"nope"}, nil); err != nil || len(l) != 0 {
 		t.Fatalf("不存在的 tracker 应为空: %+v", l)
 	}
 }
 
 func TestHandleCheckConfirm(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "user"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "user"), 0755)
 	s := newTestServer(home)
 
 	rec := httptest.NewRecorder()
@@ -326,7 +351,7 @@ func TestHandleCheckConfirm(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
 	}
-	ud, err := store.LoadUserData(home)
+	ud, err := store.LoadUserData(testWorkspaceDir(home))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +368,7 @@ func TestHandleCheckConfirm(t *testing.T) {
 
 func TestHandleCheckConfirmRejectsLocked(t *testing.T) {
 	home := t.TempDir()
-	if err := store.SaveLockedApps(home, map[string]bool{"a": true}); err != nil {
+	if err := store.SaveLockedApps(testWorkspaceDir(home), map[string]bool{"a": true}); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -355,7 +380,7 @@ func TestHandleCheckConfirmRejectsLocked(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "已锁定版本") {
 		t.Errorf("错误信息应说明版本已锁定: %s", rec.Body)
 	}
-	ud, _ := store.LoadUserData(home)
+	ud, _ := store.LoadUserData(testWorkspaceDir(home))
 	if ud["a"]["macos"] == "1.2" {
 		t.Fatal("锁定应用不应写入版本号")
 	}
@@ -364,7 +389,7 @@ func TestHandleCheckConfirmRejectsLocked(t *testing.T) {
 func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 	home := t.TempDir()
 	s := newTestServer(home)
-	s.setCheckResults("t", []checker.CheckResponse{{
+	s.setCheckResults(testWorkspaceID, "t", []checker.CheckResponse{{
 		AppID: "a",
 		Platforms: map[string]checker.CheckPlatform{
 			"macos": {CurrentVersion: "1.0", LatestVersion: "2.0", VersionStatus: checker.VersionStatusUpdate, CompareVersions: true},
@@ -383,15 +408,15 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 	if resp["locked"] != true {
 		t.Errorf("响应 locked 应为 true: %v", resp)
 	}
-	ud, _ := store.LoadUserData(home)
+	ud, _ := store.LoadUserData(testWorkspaceDir(home))
 	if ud["a"]["macos"] != "2.0" {
 		t.Fatalf("版本未更新: %+v", ud)
 	}
-	locked, _ := store.LoadLockedApps(home)
+	locked, _ := store.LoadLockedApps(testWorkspaceDir(home))
 	if !locked["a"] {
 		t.Fatal("lock.json 未写入")
 	}
-	got := s.getCheckResults("t")[0].Platforms["macos"]
+	got := s.getCheckResults(testWorkspaceID, "t")[0].Platforms["macos"]
 	if got.CurrentVersion != "2.0" || got.VersionStatus != checker.VersionStatusSame {
 		t.Errorf("检查缓存未同步: %+v", got)
 	}
@@ -409,11 +434,11 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 	if rec2.Code != http.StatusOK {
 		t.Fatalf("解锁失败: %d body=%s", rec2.Code, rec2.Body)
 	}
-	locked, _ = store.LoadLockedApps(home)
+	locked, _ = store.LoadLockedApps(testWorkspaceDir(home))
 	if locked["a"] {
 		t.Fatal("解锁后 lock.json 仍含 a")
 	}
-	ud, _ = store.LoadUserData(home)
+	ud, _ = store.LoadUserData(testWorkspaceDir(home))
 	if ud["a"]["macos"] != "2.0" {
 		t.Errorf("仅切换 lock 不应改动版本: %+v", ud)
 	}
@@ -431,7 +456,7 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 	if resp3["locked"] != false {
 		t.Errorf("未传 locked 应返回当前锁状态 false: %v", resp3)
 	}
-	ud, _ = store.LoadUserData(home)
+	ud, _ = store.LoadUserData(testWorkspaceDir(home))
 	if ud["a"]["macos"] != "2.0" || ud["a"]["windows"] != "9.0" {
 		t.Errorf("部分更新不应丢失其他平台版本: %+v", ud)
 	}
@@ -447,11 +472,11 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 	if rec4.Code != http.StatusOK {
 		t.Fatalf("只改 lock 失败: %d body=%s", rec4.Code, rec4.Body)
 	}
-	ud, _ = store.LoadUserData(home)
+	ud, _ = store.LoadUserData(testWorkspaceDir(home))
 	if ud["a"]["_confirmed_at"] != ts {
 		t.Errorf("只改 lock 不应刷新确认时间: before=%s after=%s", ts, ud["a"]["_confirmed_at"])
 	}
-	locked, _ = store.LoadLockedApps(home)
+	locked, _ = store.LoadLockedApps(testWorkspaceDir(home))
 	if !locked["a"] {
 		t.Fatal("只改 lock 后应为锁定")
 	}
@@ -467,10 +492,10 @@ func TestHandleCheckEditAllowsLockedAndTogglesLock(t *testing.T) {
 // software.json 损坏时确认更新应拒绝，不能用空数据覆盖
 func TestHandleCheckConfirmRejectsUnreadableUserData(t *testing.T) {
 	home := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(home, "user"), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Join(testWorkspaceDir(home), "user"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, "user", "software.json"), []byte(`{"a":`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "user", "software.json"), []byte(`{"a":`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -480,7 +505,7 @@ func TestHandleCheckConfirmRejectsUnreadableUserData(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("用户数据损坏应返回 500，得到 %d body=%s", rec.Code, rec.Body)
 	}
-	if _, err := os.Stat(filepath.Join(home, "user", "software.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(testWorkspaceDir(home), "user", "software.json")); !os.IsNotExist(err) {
 		t.Fatalf("不应写入新的 software.json: %v", err)
 	}
 }
@@ -488,12 +513,13 @@ func TestHandleCheckConfirmRejectsUnreadableUserData(t *testing.T) {
 // 搜索接口读取 tracker 目录失败时应报错而不是静默返回空结果
 func TestHandleSearchTrackerReadFails(t *testing.T) {
 	home := t.TempDir()
-	if err := os.WriteFile(filepath.Join(home, "tracker"), []byte("not a dir"), 0644); err != nil {
+	ensureTestWorkspace(home)
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker"), []byte("not a dir"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
 	rec := httptest.NewRecorder()
-	s.handleSearch(rec, httptest.NewRequest("GET", "/api/search?q=x", nil))
+	s.handleSearch(rec, httptest.NewRequest("POST", "/api/search", strings.NewReader(`{"q":"x"}`)))
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("tracker 读取失败应返回 500，得到 %d body=%s", rec.Code, rec.Body)
 	}
@@ -502,7 +528,8 @@ func TestHandleSearchTrackerReadFails(t *testing.T) {
 // 缺失项检查读取 tracker 目录失败时应报错
 func TestHandleCheckMissingTrackerReadFails(t *testing.T) {
 	home := t.TempDir()
-	if err := os.WriteFile(filepath.Join(home, "tracker"), []byte("not a dir"), 0644); err != nil {
+	ensureTestWorkspace(home)
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker"), []byte("not a dir"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -527,7 +554,7 @@ func TestHandleRulesCheckRejectsInvalidBody(t *testing.T) {
 // lock.json 无法读取时确认更新应拒绝，不能当成未锁定放行
 func TestHandleCheckConfirmRejectsWhenLockReadFails(t *testing.T) {
 	home := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(home, "user", "lock.json"), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Join(testWorkspaceDir(home), "user", "lock.json"), 0755); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -537,7 +564,7 @@ func TestHandleCheckConfirmRejectsWhenLockReadFails(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("锁定列表读取失败应返回 500，得到 %d body=%s", rec.Code, rec.Body)
 	}
-	ud, err := store.LoadUserData(home)
+	ud, err := store.LoadUserData(testWorkspaceDir(home))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -550,7 +577,7 @@ func TestHandleCheckConfirmRejectsWhenLockReadFails(t *testing.T) {
 func TestHandleCheckEditRollsBackLockOnVersionFailure(t *testing.T) {
 	home := t.TempDir()
 	s := newTestServer(home)
-	if err := store.SaveLockedApps(home, map[string]bool{"keep": true}); err != nil {
+	if err := store.SaveLockedApps(testWorkspaceDir(home), map[string]bool{"keep": true}); err != nil {
 		t.Fatal(err)
 	}
 	oldSave := saveUserData
@@ -565,7 +592,7 @@ func TestHandleCheckEditRollsBackLockOnVersionFailure(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("版本写入失败应返回 500，得到 %d body=%s", rec.Code, rec.Body)
 	}
-	locked, err := store.LoadLockedApps(home)
+	locked, err := store.LoadLockedApps(testWorkspaceDir(home))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -578,7 +605,7 @@ func TestHandleCheckEditRollsBackLockOnVersionFailure(t *testing.T) {
 func TestHandleCheckEditLockFailureLeavesVersionsUntouched(t *testing.T) {
 	home := t.TempDir()
 	s := newTestServer(home)
-	if err := store.SaveUserData(home, store.UserData{"a": {"macos": "1.0"}}); err != nil {
+	if err := store.SaveUserData(testWorkspaceDir(home), store.UserData{"a": {"macos": "1.0"}}); err != nil {
 		t.Fatal(err)
 	}
 	oldLock := saveLockedApps
@@ -593,7 +620,7 @@ func TestHandleCheckEditLockFailureLeavesVersionsUntouched(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("lock 写入失败应返回 500，得到 %d body=%s", rec.Code, rec.Body)
 	}
-	ud, err := store.LoadUserData(home)
+	ud, err := store.LoadUserData(testWorkspaceDir(home))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -747,7 +774,7 @@ func TestServeAppJS(t *testing.T) {
 		"assets/app.min.js": &fstest.MapFile{Data: []byte(`var a="__DL__";var b="__DL_TYPE__";`)},
 	}
 	s := &Server{webFS: webFS, config: store.Config{}}
-	s.config.Downloader.Method = store.DownloaderList{"ndm"}
+	s.config.Downloader.Method = store.DownloaderList{"aria2"}
 	s.config.Serein.APIToken = "tok123"
 
 	rec := httptest.NewRecorder()
@@ -755,7 +782,7 @@ func TestServeAppJS(t *testing.T) {
 		t.Fatal("应处理 app.min.js")
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `"Neat Download Manager"`) || !strings.Contains(body, `"downloader"`) {
+	if !strings.Contains(body, `"aria2"`) || !strings.Contains(body, `"downloader"`) {
 		t.Fatalf("注入结果 = %q", body)
 	}
 	if !strings.HasPrefix(body, `window.SEREIN_API_TOKEN="tok123";`+"\n") {
@@ -856,13 +883,13 @@ func TestHandleProgressCancel(t *testing.T) {
 
 func TestHandleTrackerListByIDLocked(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
-	os.MkdirAll(filepath.Join(home, "user"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "user"), 0755)
 	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"b\"\nplatforms = [\"windows\"]\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "apps.toml"), []byte(body), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, "user", "lock.json"), []byte(`["a"]`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "user", "lock.json"), []byte(`["a"]`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -891,12 +918,12 @@ func TestHandleTrackerListByIDLocked(t *testing.T) {
 // lock.json 读取失败时 Tracker 列表应明确报错，不把锁定状态显示成未锁定
 func TestHandleTrackerListLockReadFails(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
-	if err := os.MkdirAll(filepath.Join(home, "user", "lock.json"), 0755); err != nil {
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
+	if err := os.MkdirAll(filepath.Join(testWorkspaceDir(home), "user", "lock.json"), 0755); err != nil {
 		t.Fatal(err)
 	}
 	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\nplatforms = [\"windows\"]\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "apps.toml"), []byte(body), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -916,27 +943,44 @@ func TestHandleTrackerListLockReadFails(t *testing.T) {
 	}
 }
 
-func TestHandleTrackerNew(t *testing.T) {
+func TestTrackerNewRouteRemoved(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
 	s := newTestServer(home)
+	s.registerRoutes()
 
 	rec := httptest.NewRecorder()
-	s.handleTrackerNew(rec, httptest.NewRequest("POST", "/api/tracker/new", strings.NewReader(`{"id":"mine"}`)))
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("新建应 201，得到 %d body=%s", rec.Code, rec.Body)
+	s.mux.ServeHTTP(rec, httptest.NewRequest("POST", "/api/tracker/new", strings.NewReader(`{"id":"mine"}`)))
+	if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("创建 Tracker 路由应已移除，得到 %d body=%s", rec.Code, rec.Body)
 	}
-
-	rec2 := httptest.NewRecorder()
-	s.handleTrackerNew(rec2, httptest.NewRequest("POST", "/api/tracker/new", strings.NewReader(`{"id":"mine"}`)))
-	if rec2.Code != http.StatusConflict {
-		t.Fatalf("重复应 409，得到 %d", rec2.Code)
+	if _, err := os.Stat(filepath.Join(testWorkspaceDir(home), "tracker", "mine.toml")); !os.IsNotExist(err) {
+		t.Fatalf("不应创建 Tracker 文件: %v", err)
 	}
+}
 
-	rec3 := httptest.NewRecorder()
-	s.handleTrackerNew(rec3, httptest.NewRequest("POST", "/api/tracker/new", strings.NewReader(`{"id":"bad/name"}`)))
-	if rec3.Code != http.StatusBadRequest {
-		t.Fatalf("非法 id 应 400，得到 %d", rec3.Code)
+func TestHandleTrackerAddUsesSelectedWorkspace(t *testing.T) {
+	home := t.TempDir()
+	ensureTestWorkspace(home)
+	secondDir := writeTestWorkspace(t, home, "second", 1)
+	s := newTestServer(home)
+	s.registerRoutes()
+
+	rec := httptest.NewRecorder()
+	s.mux.ServeHTTP(rec, httptest.NewRequest("POST", "/api/workspaces/select", strings.NewReader(`{"id":"second"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("select code=%d body=%s", rec.Code, rec.Body)
+	}
+	rec = httptest.NewRecorder()
+	s.mux.ServeHTTP(rec, httptest.NewRequest("POST", "/api/tracker/add", strings.NewReader(`{"app_id":"a","platforms":["macos"]}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("add code=%d body=%s", rec.Code, rec.Body)
+	}
+	entries, err := store.LoadTrackerFile(secondDir, store.DefaultTrackerID)
+	if err != nil || len(entries) != 1 || entries[0].AppID != "a" {
+		t.Fatalf("应写入所选工作区的默认 Tracker: entries=%+v err=%v", entries, err)
+	}
+	if entries, _ := store.LoadTrackerFile(testWorkspaceDir(home), store.DefaultTrackerID); len(entries) != 0 {
+		t.Fatalf("不应写入其它工作区: %+v", entries)
 	}
 }
 
@@ -949,7 +993,7 @@ func TestHandleTrackerAddAndApps(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
 	}
-	entries, err := store.LoadTrackerFile(home, store.DefaultTrackerID)
+	entries, err := store.LoadTrackerFile(testWorkspaceDir(home), store.DefaultTrackerID)
 	if err != nil || len(entries) != 1 || entries[0].AppID != "a" {
 		t.Fatalf("entries=%+v err=%v", entries, err)
 	}
@@ -973,13 +1017,13 @@ func TestHandleTrackerAddAndApps(t *testing.T) {
 
 func TestHandleTrackerListAll(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "apps.toml"), []byte(body), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
-	s.setCheckResults("apps", []checker.CheckResponse{{
+	s.setCheckResults(testWorkspaceID, "apps", []checker.CheckResponse{{
 		AppID: "a",
 		Platforms: map[string]checker.CheckPlatform{
 			"macos": {LatestVersion: "2", CurrentVersion: "1", VersionStatus: checker.VersionStatusUpdate},
@@ -1005,16 +1049,16 @@ func TestHandleTrackerListAll(t *testing.T) {
 
 func TestHandleTrackerListAllExcludesLockedFromUpdated(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\n[[tracker]]\napp_id = \"b\"\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "apps.toml"), []byte(body), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveLockedApps(home, map[string]bool{"a": true}); err != nil {
+	if err := store.SaveLockedApps(testWorkspaceDir(home), map[string]bool{"a": true}); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
-	s.setCheckResults("apps", []checker.CheckResponse{
+	s.setCheckResults(testWorkspaceID, "apps", []checker.CheckResponse{
 		{AppID: "a", Platforms: map[string]checker.CheckPlatform{"macos": {LatestVersion: "2", CurrentVersion: "1", VersionStatus: checker.VersionStatusUpdate}}},
 		{AppID: "b", Platforms: map[string]checker.CheckPlatform{"macos": {LatestVersion: "2", CurrentVersion: "1", VersionStatus: checker.VersionStatusUpdate}}},
 	})
@@ -1034,13 +1078,13 @@ func TestHandleTrackerListAllExcludesLockedFromUpdated(t *testing.T) {
 
 func TestHandleTrackerListAllOlderNotUpdated(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "apps.toml"), []byte(body), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
-	s.setCheckResults("apps", []checker.CheckResponse{{
+	s.setCheckResults(testWorkspaceID, "apps", []checker.CheckResponse{{
 		AppID: "a",
 		Platforms: map[string]checker.CheckPlatform{
 			"macos": {LatestVersion: "1", CurrentVersion: "2", VersionStatus: checker.VersionStatusOlder},
@@ -1059,7 +1103,7 @@ func TestHandleTrackerListAllOlderNotUpdated(t *testing.T) {
 
 func TestSyncCachedCurrentRecomputesStatus(t *testing.T) {
 	s := newTestServer(t.TempDir())
-	s.setCheckResults("k", []checker.CheckResponse{{
+	s.setCheckResults(testWorkspaceID, "k", []checker.CheckResponse{{
 		AppID: "x",
 		Platforms: map[string]checker.CheckPlatform{
 			"macos": {
@@ -1070,8 +1114,8 @@ func TestSyncCachedCurrentRecomputesStatus(t *testing.T) {
 			},
 		},
 	}})
-	s.syncCachedCurrent("x", map[string]string{"macos": "2.0"})
-	got := s.getCheckResults("k")[0].Platforms["macos"]
+	s.syncCachedCurrent(testWorkspaceID, "x", map[string]string{"macos": "2.0"})
+	got := s.getCheckResults(testWorkspaceID, "k")[0].Platforms["macos"]
 	if got.VersionStatus != checker.VersionStatusSame {
 		t.Fatalf("确认后状态应重算为 same: %+v", got)
 	}

@@ -29,9 +29,7 @@
         loading = true;
         var mySeq = ++seq;
         try {
-            var d =
-                (await window.api("/api/search?q=" + encodeURIComponent(q))) ||
-                {};
+            var d = (await window.apiPost("/api/search", { q: q })) || {};
             if (mySeq !== seq) return;
             apps = d.apps || [];
             rules = d.rules || [];
@@ -88,6 +86,14 @@
         return parts.length
             ? parts.join(" · ")
             : window.t("common.notRecorded");
+    }
+
+    function appHref(it) {
+        var params = new URLSearchParams();
+        if (it.workspace_id) params.set("workspace_id", it.workspace_id);
+        params.set("tracker", it.tracker_id);
+        params.set("app", it.app_id);
+        return "/?" + params.toString();
     }
 
     onMount(function () {
@@ -159,12 +165,9 @@
                     <span class="text-xs text-sub">({apps.length})</span>
                 </div>
                 <div class="flex flex-col gap-1">
-                    {#each apps as it (it.tracker_id + ":" + it.app_id)}
+                    {#each apps as it (it.workspace_id + ":" + it.tracker_id + ":" + it.app_id)}
                         <a
-                            href={"/?tracker=" +
-                                encodeURIComponent(it.tracker_id) +
-                                "&app=" +
-                                encodeURIComponent(it.app_id)}
+                            href={appHref(it)}
                             class="wb-card wb-card-row wb-card-bordered wb-hover-border cursor-pointer no-underline"
                         >
                             <div class="wb-card-row-content">
@@ -176,9 +179,12 @@
                                         {versionText(it.current_version)}
                                     </div>
                                 </div>
-                                {#if it.tracker_name}
+                                {#if it.workspace_name || it.tracker_name}
                                     <span class="wb-card-trailing">
-                                        {it.tracker_name}
+                                        {it.workspace_name ||
+                                            ""}{#if it.workspace_name && it.tracker_name}
+                                            -
+                                        {/if}{it.tracker_name || ""}
                                     </span>
                                 {/if}
                             </div>

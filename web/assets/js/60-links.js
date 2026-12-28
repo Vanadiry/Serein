@@ -3,11 +3,19 @@ function isDirectDownload(href) {
   return DOWNLOAD_EXTS.test(href);
 }
 
-async function downloadFile(url) {
+async function downloadFile(url, workspaceId, trackerId, appId) {
   url = absoluteUrl(url);
+  if (!canUseDownloader()) {
+    openUrl(url);
+    return;
+  }
+  var body = { url: url };
+  if (workspaceId) body.workspace_id = workspaceId;
+  if (trackerId) body.tracker_id = trackerId;
+  if (appId) body.app_id = appId;
   var ld = showLoading(t("links.downloadTitle"), t("links.sending"));
   try {
-    var res = await apiPost("/api/call/downloader", { url: url });
+    var res = await apiPost("/api/call/downloader", body);
     var failed = !res || !!res.error || res.status === "error";
     ld.done(
       res && res.message ? res.message : "",
@@ -45,6 +53,16 @@ function linkWithTooltip(href, innerHTML, os, opts) {
   var tipHTML = window.tooltipBody(window.highlightLink(href));
   var hrefAttr = escapeAttr(href);
   var dl = opts.proxy || href;
+  var ctxAttrs = "";
+  if (opts.workspaceId) {
+    ctxAttrs += ' data-workspace-id="' + escapeAttr(opts.workspaceId) + '"';
+  }
+  if (opts.trackerId) {
+    ctxAttrs += ' data-tracker-id="' + escapeAttr(opts.trackerId) + '"';
+  }
+  if (opts.appId) {
+    ctxAttrs += ' data-app-id="' + escapeAttr(opts.appId) + '"';
+  }
   var attrs =
     ' href="' +
     hrefAttr +
@@ -52,24 +70,28 @@ function linkWithTooltip(href, innerHTML, os, opts) {
     hrefAttr +
     '" data-dl="' +
     escapeAttr(dl) +
-    '" class="no-underline inline-flex items-center justify-center w-7 h-7 shrink-0" data-tip="' +
+    '"' +
+    ctxAttrs +
+    ' class="no-underline inline-flex items-center justify-center w-7 h-7 shrink-0" data-tip="' +
     escapeAttr(tipHTML) +
     '" onmouseenter="showTooltip(event)" onmouseleave="hideTooltip()"';
   var method = opts.method || "";
-  var canDownload = isLocalAccess() && hasDownloader();
+  var canDownload = canUseDownloader();
+  var dlArgs =
+    "this.dataset.dl, this.dataset.workspaceId, this.dataset.trackerId, this.dataset.appId";
   var action;
   if (method === "browser") {
     action = "openUrl(this.dataset.dl)";
   } else if (method === "downloader") {
     action = canDownload
-      ? "downloadFile(this.dataset.dl)"
+      ? "downloadFile(" + dlArgs + ")"
       : "openUrl(this.dataset.dl)";
   } else if (os === "msvsix" || os === "openvsx" || isDirectDownload(href)) {
     action = canDownload
-      ? "downloadFile(this.dataset.dl)"
+      ? "downloadFile(" + dlArgs + ")"
       : "openUrl(this.dataset.dl)";
   } else {
-    action = "openDownloadPage(this.dataset.dl)";
+    action = "openDownloadPage(" + dlArgs + ")";
   }
   return (
     "<a" +
@@ -83,7 +105,7 @@ function linkWithTooltip(href, innerHTML, os, opts) {
 }
 
 // 链接弹窗：官网 + 各平台下载链接（含代理链接）
-function openLinksModal(appId, site, appName) {
+function openLinksModal(appId, site, appName, workspaceId, trackerId) {
   var r =
     typeof checkResults !== "undefined" && checkResults
       ? checkResults[appId]
@@ -120,13 +142,19 @@ function openLinksModal(appId, site, appName) {
         rows.push({
           url: u,
           command: !!p.is_command,
-          tag: ""
+          tag: "",
+          workspaceId: workspaceId,
+          trackerId: trackerId,
+          appId: appId
         });
         if (!p.is_command && proxies[i]) {
           rows.push({
             url: proxies[i],
             command: false,
-            tag: t("links.proxyTag")
+            tag: t("links.proxyTag"),
+            workspaceId: workspaceId,
+            trackerId: trackerId,
+            appId: appId
           });
         }
       });
@@ -337,9 +365,9 @@ function copyCommandText(text) {
 }
 
 // 非白名单下载链接弹窗：用 web-base modal 组合块拼装，保留“仍然发送到下载器”
-function openDownloadPage(url) {
+function openDownloadPage(url, workspaceId, trackerId, appId) {
   var urlAttr = escapeAttr(url);
-  var showDownloader = isLocalAccess() && hasDownloader();
+  var showDownloader = canUseDownloader();
   var footer =
     '<button type="button" data-url="' +
     urlAttr +
@@ -377,7 +405,7 @@ function openDownloadPage(url) {
   var downloadBtn = modal.querySelector("[data-external-download]");
   if (downloadBtn) {
     downloadBtn.onclick = function () {
-      downloadFile(url);
+      downloadFile(url, workspaceId, trackerId, appId);
       window.closeModal(modal);
     };
   }

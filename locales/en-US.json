@@ -50,8 +50,9 @@
     "missingUrl": "missing url",
     "onlyLocal": "Only available locally",
     "missingId": "missing id",
-    "invalidTrackerName": "id contains invalid characters",
-    "trackerExists": "Tracker already exists",
+    "invalidWorkspaceId": "workspace id is invalid",
+    "workspaceNotFound": "workspace not found",
+    "allWorkspacesConflict": "all_workspaces only supports scope all, missing, or failed and cannot be combined with workspace_id, tracker_ids, or ids",
     "crossSiteBlocked": "Cross-site request blocked",
     "originNotAllowed": "Origin not allowed",
     "hostNotAllowed": "Invalid request Host",
@@ -90,7 +91,8 @@
     "profileUpdated": "Profile updated",
     "profileLatest": "Profile is up to date",
     "cancelled": "Cancelled",
-    "profileNotUpdated": "Profile was not updated"
+    "profileNotUpdated": "Profile was not updated",
+    "workspace": "Workspace"
   },
   "settings": {
     "appearance": "Appearance",
@@ -128,8 +130,6 @@
   },
   "index": {
     "more": "More",
-    "newTracker": "New Tracker",
-    "trackerNamePlaceholder": "Tracker name",
     "nameWithId": "{name} ({id})",
     "versionPlaceholder": "Enter version",
     "noEditablePlatforms": "No editable platform versions",
@@ -207,7 +207,16 @@
     "preRequestNoResult": "Pre-request result was not obtained",
     "preRequestStepMissing": "No result found for pre_request.{id}",
     "directMissingVersion": "{typ}: failed to extract version",
-    "directMissingLink": "{typ}: failed to extract download link"
+    "directMissingLink": "{typ}: failed to extract download link",
+    "allWorkspaces": "Check All Workspaces",
+    "allWorkspacesMissing": "Check All Workspaces Missing ({count})",
+    "allWorkspacesFailed": "Check All Workspaces Failed ({count})",
+    "allWorkspacesTitle": "Check updates for all apps in all workspaces",
+    "allWorkspacesMissingTitle": "Check {count} missing items in all workspaces",
+    "allWorkspacesFailedTitle": "Recheck {count} failed apps in all workspaces",
+    "confirmAllWorkspaces": "Check updates for all apps in all workspaces",
+    "confirmAllWorkspacesMissing": "Check {count} missing items in all workspaces",
+    "confirmAllWorkspacesFailed": "Recheck {count} failed apps in all workspaces"
   },
   "software": {
     "statusPrefix": "Status: {status}",
@@ -328,8 +337,6 @@
   },
   "download": {
     "openedInBrowser": "Opened in browser",
-    "ndmNotRunning": "Neat Download Manager is not running",
-    "sentNdm": "Sent to Neat Download Manager",
     "aria2Failed": "aria2 RPC call failed",
     "sentAria2": "Sent to aria2",
     "commandInvoked": "Invoked {program}",
@@ -339,6 +346,8 @@
     "programNotFound": "Program not found: {program}",
     "programStartFailed": "Failed to start {program}",
     "aria2EndpointInvalid": "downloader.aria2.endpoint is invalid",
+    "contextMissing": "Download request is missing workspace_id, tracker_id, or app_id; fell back to the global download directory",
+    "contextResolveFailed": "Failed to resolve download context ({detail}); fell back to the global download directory",
     "aria2ConnectFailed": "Connection failed: {detail}",
     "aria2ReadFailed": "Failed to read response: {detail}",
     "aria2InvalidResponse": "Invalid response",
@@ -440,7 +449,7 @@
     "hostRequired": "serein.host cannot be empty",
     "portRange": "serein.port value {port} is invalid; expected 1 to 65535",
     "concurrencyRange": "{field} value {value} is invalid; expected >= 1",
-    "downloaderMethodInvalid": "downloader.method value {method} is invalid; expected browser, ndm, aria2, or command",
+    "downloaderMethodInvalid": "downloader.method value {method} is invalid; expected browser, aria2, or command",
     "aria2EndpointInvalid": "downloader.aria2.endpoint is invalid; expected an http or https URL",
     "aria2SecretRequired": "downloader.aria2.secret cannot be empty",
     "commandArgsRequired": "downloader.command.args cannot be empty",
@@ -577,10 +586,20 @@
     "trackerParsePrefix": "Failed to parse tracker file {path}",
     "lockReadFailed": "Failed to read lock data",
     "readTrackerDirFailed": "Failed to read tracker directory",
+    "trackerNotDir": "Tracker path {path} is not a directory",
     "walkRuleDirFailed": "Failed to walk rule directory",
     "walkRulesFailed": "Failed to walk rule directory",
     "mkdirFailed": "Failed to create directory {path}",
-    "chmodFailed": "Failed to chmod directory {path}"
+    "chmodFailed": "Failed to chmod directory {path}",
+    "invalidWorkspaceId": "workspace name {id} is invalid",
+    "readWorkspaceDirFailed": "Failed to read workspace directory",
+    "workspaceMissingConfig": "Workspace {id} is missing workspace.toml and was skipped",
+    "workspaceInvalidConfig": "Workspace {id} has an invalid workspace.toml ({detail}) and was skipped",
+    "workspaceInvalidName": "Workspace directory name {id} is invalid and was skipped",
+    "noWorkspace": "No workspace is available",
+    "downloadDirRelativeIgnored": "Download directory {value} in {layer} is relative but there is no absolute base path from upper layers; ignored",
+    "downloadDirExpandFailed": "Failed to expand download directory {value} in {layer}: {detail}",
+    "trackerEntryNotFound": "Tracker {tracker} does not contain entry {app_id}"
   },
   "schema": {
     "invalidStructure": "invalid structure",

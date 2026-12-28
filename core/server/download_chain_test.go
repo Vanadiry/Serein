@@ -35,7 +35,7 @@ func TestSendToAria2(t *testing.T) {
 		Endpoint: srv.URL + "/jsonrpc",
 		Secret:   "topsecret",
 	}
-	if err := sendToAria2(cfg, "https://example.com/a.zip"); err != nil {
+	if err := sendToAria2(cfg, "https://example.com/a.zip", "/tmp/downloads"); err != nil {
 		t.Fatalf("调用失败: %v", err)
 	}
 	if got["jsonrpc"] != "2.0" || got["method"] != "aria2.addUri" {
@@ -52,7 +52,8 @@ func TestSendToAria2(t *testing.T) {
 	if !ok || len(urls) != 1 || urls[0] != "https://example.com/a.zip" {
 		t.Errorf("urls = %#v", params[1])
 	}
-	if _, ok := params[2].(map[string]any); !ok {
+	options, ok := params[2].(map[string]any)
+	if !ok || options["dir"] != "/tmp/downloads" {
 		t.Errorf("options = %#v", params[2])
 	}
 }
@@ -65,14 +66,14 @@ func TestSendToAria2Error(t *testing.T) {
 	defer srv.Close()
 
 	cfg := store.Aria2DownloadConfig{Endpoint: srv.URL + "/jsonrpc", Secret: "topsecret"}
-	err := sendToAria2(cfg, "https://example.com/a.zip")
+	err := sendToAria2(cfg, "https://example.com/a.zip", "")
 	if err == nil || !strings.Contains(err.Error(), "Unauthorized") {
 		t.Fatalf("应返回 RPC 错误，实际 %v", err)
 	}
 	if strings.Contains(err.Error(), "topsecret") {
 		t.Errorf("错误信息不应包含密钥: %v", err)
 	}
-	if err := sendToAria2(store.Aria2DownloadConfig{Endpoint: "ftp://x/jsonrpc"}, "https://example.com/a.zip"); err == nil {
+	if err := sendToAria2(store.Aria2DownloadConfig{Endpoint: "ftp://x/jsonrpc"}, "https://example.com/a.zip", ""); err == nil {
 		t.Fatal("非法 endpoint 应报错")
 	}
 }
@@ -94,7 +95,7 @@ func TestDispatchDownloadChain(t *testing.T) {
 	s.config.Downloader.Aria2.Endpoint = "http://127.0.0.1:1/jsonrpc"
 	s.config.Downloader.Aria2.Secret = "secret"
 	s.config.Downloader.Command.Args = []string{exe, "{url}"}
-	status, msg := s.dispatchDownload("https://example.com/a.zip")
+	status, msg := s.dispatchDownload("https://example.com/a.zip", "")
 	if status != "ok" || msg != "已调用 "+exe {
 		t.Fatalf("状态 = %q 消息 = %q", status, msg)
 	}
@@ -105,7 +106,7 @@ func TestDispatchDownloadChain(t *testing.T) {
 	// 全部失败后回落浏览器
 	opened = ""
 	s.config.Downloader.Method = store.DownloaderList{"aria2"}
-	status, msg = s.dispatchDownload("https://example.com/b.zip")
+	status, msg = s.dispatchDownload("https://example.com/b.zip", "")
 	if status != "ok" || opened != "https://example.com/b.zip" {
 		t.Fatalf("状态 = %q 消息 = %q 打开 = %q", status, msg, opened)
 	}
@@ -116,7 +117,7 @@ func TestDispatchDownloadChain(t *testing.T) {
 	// 默认配置直接使用浏览器
 	opened = ""
 	s.config = store.Config{}
-	status, msg = s.dispatchDownload("https://example.com/c.zip")
+	status, msg = s.dispatchDownload("https://example.com/c.zip", "")
 	if status != "ok" || opened != "https://example.com/c.zip" || msg != "已在浏览器中打开" {
 		t.Fatalf("默认: 状态 = %q 消息 = %q 打开 = %q", status, msg, opened)
 	}
@@ -125,7 +126,7 @@ func TestDispatchDownloadChain(t *testing.T) {
 	opened = ""
 	s.config.Downloader.Method = store.DownloaderList{"command"}
 	s.config.Downloader.Command.Args = []string{"definitely-not-a-command-serein", "{url}"}
-	status, msg = s.dispatchDownload("https://example.com/d.zip")
+	status, msg = s.dispatchDownload("https://example.com/d.zip", "")
 	if status != "ok" || opened != "https://example.com/d.zip" || !strings.Contains(msg, "未找到") {
 		t.Fatalf("命令缺失: 状态 = %q 消息 = %q 打开 = %q", status, msg, opened)
 	}
@@ -144,8 +145,8 @@ func TestCommandPathWithSpace(t *testing.T) {
 		t.Fatal(err)
 	}
 	program, err := runDownloadCommand(store.CommandDownloadConfig{
-		Args: []string{script, "{url}"},
-	}, "https://example.com/a.zip")
+		Args: []string{script, "{url}", "{dir}"},
+	}, "https://example.com/a.zip", "/tmp/downloads")
 	if err != nil || program != script {
 		t.Fatalf("program = %q err = %v", program, err)
 	}

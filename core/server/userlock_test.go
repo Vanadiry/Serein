@@ -41,7 +41,7 @@ func TestConcurrentConfirmKeepsBoth(t *testing.T) {
 	}
 	wg.Wait()
 
-	ud, err := store.LoadUserData(home)
+	ud, err := store.LoadUserData(testWorkspaceDir(home))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestConcurrentConfirmSameApp(t *testing.T) {
 	}
 	wg.Wait()
 
-	ud, err := store.LoadUserData(home)
+	ud, err := store.LoadUserData(testWorkspaceDir(home))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestConcurrentConfirmSameApp(t *testing.T) {
 // 写方的数据就跟着进了 .corrupt- 文件，正式路径反而空了
 func TestReadDuringWriteDoesNotQuarantine(t *testing.T) {
 	home := t.TempDir()
-	if err := store.SaveUserData(home, store.UserData{"a": {"windows": "1.0"}}); err != nil {
+	if err := store.SaveUserData(testWorkspaceDir(home), store.UserData{"a": {"windows": "1.0"}}); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
@@ -107,13 +107,13 @@ func TestReadDuringWriteDoesNotQuarantine(t *testing.T) {
 	}
 	wg.Wait()
 
-	entries, _ := readDirNames(home + "/user")
+	entries, _ := readDirNames(testWorkspaceDir(home) + "/user")
 	for _, e := range entries {
 		if strings.HasPrefix(e, "software.json.corrupt-") {
 			t.Errorf("读写并发不应触发留档，却留下了 %s（目录：%v）", e, entries)
 		}
 	}
-	ud, err := store.LoadUserData(home)
+	ud, err := store.LoadUserData(testWorkspaceDir(home))
 	if err != nil {
 		t.Fatalf("数据应完好: %v", err)
 	}

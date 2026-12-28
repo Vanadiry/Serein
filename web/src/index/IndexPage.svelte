@@ -13,6 +13,9 @@
     let multiSelect = $state(false);
     let selectedTrackers = $state([]);
     let allChecked = $state(false);
+    let allWorkspaceCounts = $state({ missing: 0, failed: 0 });
+    let currentWorkspaceId = $state("");
+    let workspaces = $state([]);
 
     let prevMainView = "placeholder";
     let detailSeq = 0;
@@ -30,13 +33,18 @@
             currentTracker,
             multiSelect,
             selectedTrackers,
-            allChecked
+            allChecked,
+            workspaces,
+            allWorkspaceCounts
         });
     });
 
     async function loadTrackers() {
         try {
             trackers = (await window.api("/api/tracker/list/all")) || [];
+            if (typeof window.refreshWorkspaceSwitcher === "function") {
+                window.refreshWorkspaceSwitcher();
+            }
         } catch (e) {
             window.showRequestError(e);
         }
@@ -46,6 +54,10 @@
         try {
             var st = await window.api("/api/check/state");
             allChecked = !!(st && st.all_checked);
+            allWorkspaceCounts = {
+                missing: Number(st && st.all_workspaces_missing) || 0,
+                failed: Number(st && st.all_workspaces_failed) || 0
+            };
         } catch (e) {
             window.showRequestError(e);
         }
@@ -269,7 +281,7 @@
             window.t("index.more") +
             '<img src="' +
             window.wb.iconSrc("chevron-down", "svg/chevron-down.svg") +
-            '" alt="" draggable="false" class="check-more-chevron"></span></button>'
+            '" alt="" draggable="false" class="nav-chevron"></span></button>'
         );
     }
 
@@ -314,6 +326,8 @@
         var totalCheckable = st.trackers.reduce(function (sum, t) {
             return sum + checkableCount(t);
         }, 0);
+        var multiWorkspace = (st.workspaces || []).length > 1;
+        var wsCounts = st.allWorkspaceCounts || { missing: 0, failed: 0 };
         return {
             cur: cur,
             actions: {
@@ -367,6 +381,32 @@
                     enabled: total.failed > 0,
                     title: window.t("check.allFailedTitle", {
                         count: total.failed
+                    })
+                },
+                allWorkspaces: {
+                    action: "all-workspaces",
+                    label: window.t("check.allWorkspaces"),
+                    enabled: multiWorkspace,
+                    title: window.t("check.allWorkspacesTitle")
+                },
+                allWorkspacesMissing: {
+                    action: "all-workspaces-missing",
+                    label: window.t("check.allWorkspacesMissing", {
+                        count: wsCounts.missing
+                    }),
+                    enabled: multiWorkspace && wsCounts.missing > 0,
+                    title: window.t("check.allWorkspacesMissingTitle", {
+                        count: wsCounts.missing
+                    })
+                },
+                allWorkspacesFailed: {
+                    action: "all-workspaces-failed",
+                    label: window.t("check.allWorkspacesFailed", {
+                        count: wsCounts.failed
+                    }),
+                    enabled: multiWorkspace && wsCounts.failed > 0,
+                    title: window.t("check.allWorkspacesFailedTitle", {
+                        count: wsCounts.failed
                     })
                 }
             }
@@ -437,6 +477,13 @@
             "trackerMissing",
             "trackerFailed"
         ];
+        if ((st.workspaces || []).length > 1) {
+            order = order.concat([
+                "allWorkspaces",
+                "allWorkspacesMissing",
+                "allWorkspacesFailed"
+            ]);
+        }
         var outside;
         if (st.allChecked) {
             outside = ["allMissing", "allFailed"];
@@ -494,6 +541,11 @@
         else if (action === "selected-all") checkSelected("trackers");
         else if (action === "selected-missing") checkSelected("missing");
         else if (action === "selected-failed") checkSelected("failed");
+        else if (action === "all-workspaces") checkAllWorkspaces("all");
+        else if (action === "all-workspaces-missing")
+            checkAllWorkspaces("missing");
+        else if (action === "all-workspaces-failed")
+            checkAllWorkspaces("failed");
     }
 
     function onTopbarActionsClick(e) {
@@ -673,6 +725,50 @@
         );
     }
 
+    function checkAllWorkspaces(scope) {
+        var msg;
+        if (scope === "missing") {
+            msg = window.t("check.confirmAllWorkspacesMissing", {
+                count: allWorkspaceCounts.missing
+            });
+        } else if (scope === "failed") {
+            msg = window.t("check.confirmAllWorkspacesFailed", {
+                count: allWorkspaceCounts.failed
+            });
+        } else {
+            msg = window.t("check.confirmAllWorkspaces");
+        }
+        runCheck(
+            { scope: scope, all_workspaces: true },
+            function (cancelled, errs, overflow, empty, lost) {
+                showCheckDone(cancelled, errs, overflow, empty, lost);
+                if (lost) {
+                    loadTrackers();
+                    return;
+                }
+                if (cancelled) {
+                    if (currentTracker) finishCheckTracker(true);
+                    else loadTrackers();
+                    return;
+                }
+                if (empty) {
+                    loadTrackers();
+                    return;
+                }
+                if (scope === "all") {
+                    afterCheckJump(null);
+                    return;
+                }
+                if (currentTracker) {
+                    reloadCheckResults();
+                    loadTrackerDetail(currentTracker);
+                }
+                loadTrackers();
+            },
+            msg
+        );
+    }
+
     function checkFailedAll() {
         var total = sumCounts(null);
         runCheck(
@@ -693,9 +789,23 @@
         );
     }
 
-    function refreshApp(appId) {
+    async function loadCurrentWorkspace() {
+        try {
+            var data = await window.api("/api/workspaces");
+            currentWorkspaceId = (data && data.current) || "";
+            workspaces = (data && data.workspaces) || [];
+        } catch (e) {
+            window.showRequestError(e);
+        }
+    }
+
+    async function refreshApp(appId) {
+        if (!currentWorkspaceId) await loadCurrentWorkspace();
         runCheck(
-            { scope: "ids", ids: { [currentTracker]: [appId] } },
+            {
+                scope: "ids",
+                ids: { [currentWorkspaceId]: { [currentTracker]: [appId] } }
+            },
             function (cancelled, errs, overflow, empty, lost) {
                 showCheckDone(cancelled, errs, overflow, empty, lost);
                 return finishCheckTracker(cancelled);
@@ -728,50 +838,6 @@
         await reloadCheckResults();
         await loadTrackerDetail(currentTracker);
         loadTrackers();
-    }
-
-    function showNewTrackerModal() {
-        var modal = window.createModal({
-            title: window.t("index.newTracker"),
-            body:
-                '<input id="new-tracker-name" class="wb-input w-full" data-autofocus placeholder="' +
-                window.escapeAttr(window.t("index.trackerNamePlaceholder")) +
-                '">',
-            footer:
-                '<button type="button" data-modal-close class="wb-btn flex-1">' +
-                window.escapeHtml(window.t("common.cancel")) +
-                "</button>" +
-                '<button id="btn-create-tracker" type="button" class="wb-btn wb-btn-primary flex-1">' +
-                window.escapeHtml(window.t("common.create")) +
-                "</button>",
-            headerDivider: true,
-            footerDivider: true
-        });
-        var createBtn = modal.querySelector("#btn-create-tracker");
-        createBtn.onclick = async function () {
-            if (createBtn.disabled) return;
-            var name = modal.querySelector("#new-tracker-name").value.trim();
-            if (!name) return;
-            var label = createBtn.textContent;
-            createBtn.disabled = true;
-            createBtn.textContent = window.t("common.creating");
-            var res;
-            try {
-                res = await window.apiPost("/api/tracker/new", { id: name });
-            } catch (e) {
-                createBtn.disabled = false;
-                createBtn.textContent = label;
-                window.showRequestError(e);
-                return;
-            }
-            if (res && res.error) {
-                createBtn.disabled = false;
-                createBtn.textContent = label;
-                return;
-            }
-            window.closeModal(modal);
-            loadTrackers();
-        };
     }
 
     async function editVersion(appId) {
@@ -939,23 +1005,60 @@
         };
     }
 
+    function onWorkspaceChanged(e) {
+        currentWorkspaceId = (e && e.detail && e.detail.current) || "";
+        detailSeq++;
+        trackers = [];
+        currentTracker = null;
+        checkResults = {};
+        softwareList = [];
+        detailLoaded = false;
+        multiSelect = false;
+        selectedTrackers = [];
+        allChecked = false;
+        loadCurrentWorkspace();
+        loadCheckState();
+        loadTrackers();
+    }
+
     onMount(function () {
         window.renderTopbar(window.t("nav.apps"));
         window.loadTrackers = loadTrackers;
         var slot = document.getElementById("index-check-actions");
         if (slot) slot.addEventListener("click", onTopbarActionsClick);
         document.addEventListener("click", onCheckMenuClick);
+        document.addEventListener(
+            "serein:workspace-changed",
+            onWorkspaceChanged
+        );
         renderCheckActions({
             trackers,
             currentTracker,
             multiSelect,
             selectedTrackers,
-            allChecked
+            allChecked,
+            workspaces,
+            allWorkspaceCounts
         });
-        loadCheckState();
-        loadTrackers();
         (async function () {
+            await loadCurrentWorkspace();
             var qp = new URLSearchParams(location.search);
+            var wid = qp.get("workspace_id") || qp.get("workspace");
+            if (wid && wid !== currentWorkspaceId) {
+                var res;
+                try {
+                    res = await window.apiPost("/api/workspaces/select", {
+                        id: wid
+                    });
+                } catch (e) {
+                    window.showRequestError(e);
+                }
+                if (res && !res.error) {
+                    currentWorkspaceId = res.current || wid;
+                    workspaces = res.workspaces || workspaces;
+                }
+            }
+            await Promise.all([loadCheckState(), loadTrackers()]);
             var tid = qp.get("tracker");
             var aid = qp.get("app");
             if (!tid) return;
@@ -974,6 +1077,10 @@
         detailSeq++;
         destroyCheckMenu();
         document.removeEventListener("click", onCheckMenuClick);
+        document.removeEventListener(
+            "serein:workspace-changed",
+            onWorkspaceChanged
+        );
         var slot = document.getElementById("index-check-actions");
         if (slot) {
             slot.removeEventListener("click", onTopbarActionsClick);
@@ -994,7 +1101,6 @@
         onSelect={selectTracker}
         onJumpUpdate={jumpToTrackerUpdate}
         onToggleMulti={toggleMultiSelect}
-        onNewTracker={showNewTrackerModal}
     />
 
     <main class="flex-1 min-w-0 pb-6">
@@ -1037,8 +1143,20 @@
                             checked={checkResults[d.app_id]}
                             onConfirm={confirmUpdate}
                             onEdit={editVersion}
-                            onOpenLinks={(id, site, name) =>
-                                window.openLinksModal(id, site, name)}
+                            onOpenLinks={(
+                                id,
+                                site,
+                                name,
+                                workspaceId,
+                                trackerId
+                            ) =>
+                                window.openLinksModal(
+                                    id,
+                                    site,
+                                    name,
+                                    workspaceId,
+                                    trackerId
+                                )}
                             onRefresh={refreshApp}
                         />
                     {/each}

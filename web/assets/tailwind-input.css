@@ -337,7 +337,8 @@ main > div:not(.hidden) {
   align-items: center;
   gap: 4px;
 }
-#index-check-actions .check-more-chevron {
+/* 顶栏下拉箭头（检查更多与工作区切换共用） */
+.nav-chevron {
   display: block;
   width: 16px;
   height: 16px;
@@ -346,16 +347,19 @@ main > div:not(.hidden) {
     transform 0.16s ease,
     opacity 0.15s ease;
 }
-html.light #index-check-actions .check-more-chevron {
+html.light .nav-chevron {
   filter: invert(1);
+}
+#index-check-actions [data-check-toggle-menu]:hover .nav-chevron,
+#workspace-switcher-btn:hover .nav-chevron {
+  opacity: 0.9;
 }
 #index-check-actions
   [data-check-toggle-menu][data-wb-floating-open="true"]
-  .check-more-chevron {
+  .nav-chevron,
+#workspace-switcher-btn[aria-expanded="true"] .nav-chevron,
+#workspace-switcher-btn[data-wb-floating-open="true"] .nav-chevron {
   transform: rotate(180deg);
-}
-#index-check-actions [data-check-toggle-menu]:hover .check-more-chevron {
-  opacity: 0.9;
 }
 .wb-floating-card:has(.check-menu-list) {
   padding: 4px;
@@ -401,6 +405,42 @@ html.light #index-check-actions .check-more-chevron {
 .check-menu-item:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* 通用状态圆点 */
+.ui-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--wb-warning);
+  flex-shrink: 0;
+}
+.ui-dot.is-danger {
+  background: var(--wb-danger);
+}
+.workspace-switcher-dot {
+  margin-left: 2px;
+}
+.workspace-switcher-label {
+  white-space: nowrap;
+}
+
+.wb-floating-card:has(.workspace-menu-list) {
+  min-width: 7rem;
+}
+.workspace-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workspace-menu-item.is-active {
+  background: var(--wb-active-raised, var(--wb-active));
+  color: var(--wb-text);
+  font-weight: 600;
+}
+.workspace-menu-name {
+  white-space: nowrap;
 }
 
 /* 应用列表锁定标记：白图标半透明显示为灰色，浅色模式反转为黑色 */

@@ -24,10 +24,9 @@ func Init(home string) error {
 	dirs := []string{
 		home,
 		filepath.Join(home, "rules"),
-		filepath.Join(home, "tracker"),
-		filepath.Join(home, "user"),
-		filepath.Join(home, "user", "settings"),
 		filepath.Join(home, "profiles"),
+		filepath.Join(home, "settings"),
+		filepath.Join(home, "workspaces"),
 	}
 	for _, d := range dirs {
 		if err := os.MkdirAll(d, dirPerm); err != nil {
@@ -48,6 +47,10 @@ func Init(home string) error {
 	}
 
 	if err := log.InitLogger(home); err != nil {
+		return err
+	}
+
+	if err := ensureDefaultWorkspace(home); err != nil {
 		return err
 	}
 

@@ -3,22 +3,19 @@
 function statusInfo(status) {
   if (!status || !status.message) return null;
   var level = status.level || "";
-  var dot = "bg-warning";
+  var dot = "";
   var nameClass = "";
   if (level === "error") {
-    dot = "bg-danger";
+    dot = " is-danger";
   } else if (level === "removed") {
-    dot = "bg-danger";
+    dot = " is-danger";
     nameClass = "line-through";
   }
   return {
     message: status.message,
     level: level,
     nameClass: nameClass,
-    dotHTML:
-      '<span class="inline-block w-2 h-2 rounded-pill ' +
-      dot +
-      ' align-middle"></span>'
+    dotHTML: '<span class="ui-dot' + dot + ' align-middle"></span>'
   };
 }
 

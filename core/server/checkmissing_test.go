@@ -14,7 +14,7 @@ import (
 
 func TestBuildMissingCheckList(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	os.MkdirAll(filepath.Join(home, "rules", "src"), 0755)
 	ruleTpl := func(id string, removed bool) string {
 		status := ""
@@ -42,11 +42,11 @@ d_position = "(https://example\\.com/[^\"]+)"
 	if err := os.WriteFile(filepath.Join(home, "rules", "src", "placeholder.toml"), []byte(ruleTpl("placeholder", false)), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, "tracker", "t.toml"), []byte(tracker), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "t.toml"), []byte(tracker), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
-	s.setCheckResults("t", []checker.CheckResponse{
+	s.setCheckResults(testWorkspaceID, "t", []checker.CheckResponse{
 		{AppID: "hasresult", Platforms: map[string]checker.CheckPlatform{
 			"windows": {LatestVersion: "1.0", URL: "https://example.com/a"},
 		}},
@@ -85,7 +85,7 @@ d_position = "(https://example\\.com/[^\"]+)"
 
 func TestBuildMissingCheckListIncludesFailed(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	os.MkdirAll(filepath.Join(home, "rules", "src"), 0755)
 	rule := func(id string) string {
 		return `[info]
@@ -106,11 +106,11 @@ d_position = "(https://example\\.com/[^\"]+)"
 		}
 	}
 	tracker := "display_name = \"T\"\n[[tracker]]\napp_id = \"errored\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"partial\"\nplatforms = [\"windows\", \"macos\"]\n[[tracker]]\napp_id = \"ok\"\nplatforms = [\"windows\"]\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "t.toml"), []byte(tracker), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "t.toml"), []byte(tracker), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
-	s.setCheckResults("t", []checker.CheckResponse{
+	s.setCheckResults(testWorkspaceID, "t", []checker.CheckResponse{
 		// 只有错误、没有可用结果：算无结果
 		{AppID: "errored", Platforms: map[string]checker.CheckPlatform{
 			"windows": {Error: "请求失败"},
@@ -124,7 +124,7 @@ d_position = "(https://example\\.com/[^\"]+)"
 			"windows": {LatestVersion: "1.0", URL: "https://example.com/ok"},
 		}},
 	})
-	s.mergeFailedState(map[string][]string{"t": {"partial"}}, map[string][]string{"t": {"partial"}})
+	s.mergeFailedState(testWorkspaceID, map[string][]string{"t": {"partial"}}, map[string][]string{"t": {"partial"}})
 	list, err := s.buildMissingCheckList()
 	if err != nil {
 		t.Fatal(err)
@@ -152,14 +152,14 @@ d_position = "(https://example\\.com/[^\"]+)"
 
 func TestTrackerListAllCheckedAfterCanceledRunWithoutResults(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
-	if err := os.WriteFile(filepath.Join(home, "tracker", "t.toml"),
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "t.toml"),
 		[]byte("[[tracker]]\napp_id = \"a\"\nplatforms = [\"windows\"]\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
 	// 没有结果缓存，但执行过检查（即使取消/无结果）也应标记 checked
-	s.markTrackersChecked([]checkAllTracker{{id: "t"}})
+	s.markTrackersChecked([]checkAllTracker{{workspaceID: testWorkspaceID, id: "t"}})
 	rec := httptest.NewRecorder()
 	s.handleTrackerListAll(rec, httptest.NewRequest("GET", "/api/tracker/list/all", nil))
 	var out []map[string]any
@@ -173,7 +173,7 @@ func TestTrackerListAllCheckedAfterCanceledRunWithoutResults(t *testing.T) {
 
 func TestBuildFailedCheckListScoped(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	os.MkdirAll(filepath.Join(home, "rules", "src"), 0755)
 	rule := func(id string) string {
 		return `[info]
@@ -195,14 +195,14 @@ d_position = "(https://example\\.com/[^\"]+)"
 	}
 	t1 := "display_name = \"T1\"\n[[tracker]]\napp_id = \"a\"\nplatforms = [\"windows\"]\n[[tracker]]\napp_id = \"b\"\nplatforms = [\"windows\"]\n"
 	t2 := "display_name = \"T2\"\n[[tracker]]\napp_id = \"c\"\nplatforms = [\"windows\"]\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "t1.toml"), []byte(t1), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "t1.toml"), []byte(t1), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, "tracker", "t2.toml"), []byte(t2), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "t2.toml"), []byte(t2), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
-	s.mergeFailedState(map[string][]string{"t1": {"a", "b"}, "t2": {"c"}}, map[string][]string{"t1": {"a"}, "t2": {"c"}})
+	s.mergeFailedState(testWorkspaceID, map[string][]string{"t1": {"a", "b"}, "t2": {"c"}}, map[string][]string{"t1": {"a"}, "t2": {"c"}})
 
 	all, err := s.buildFailedCheckList(nil)
 	if err != nil {
@@ -254,7 +254,7 @@ func TestCheckStateAllChecked(t *testing.T) {
 	// 执行过 scope=all 即进入全部模式，取消也不退回单 Tracker 模式
 	p := progress.NewProgress(0)
 	p.Cancel()
-	s.runCheckAllAsync(nil, p, true, true, true)
+	s.runCheckAllAsync(nil, p, true, true, []string{testWorkspaceID})
 	if !state() {
 		t.Fatal("执行过 scope=all 应标记 all_checked")
 	}

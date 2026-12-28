@@ -17,8 +17,9 @@ const DefaultTrackerID = "_serein"
 
 // TrackerEntry 单条追踪记录
 type TrackerEntry struct {
-	AppID     string   `toml:"app_id"`
-	Platforms []string `toml:"platforms,omitempty"`
+	AppID       string   `toml:"app_id"`
+	Platforms   []string `toml:"platforms,omitempty"`
+	DownloadDir string   `toml:"download_dir,omitempty"`
 }
 
 // TrackerInfo tracker 文件元信息（前端侧栏用）
@@ -35,6 +36,7 @@ type trackerFile struct {
 	DisplayName string         `toml:"display_name,omitempty"`
 	Order       int            `toml:"order,omitempty"`
 	Type        string         `toml:"type,omitempty"`
+	DownloadDir string         `toml:"download_dir,omitempty"`
 	Trackers    []TrackerEntry `toml:"tracker"`
 }
 
@@ -43,6 +45,7 @@ type trackerMeta struct {
 	DisplayName string `toml:"display_name,omitempty"`
 	Order       int    `toml:"order,omitempty"`
 	Type        string `toml:"type,omitempty"`
+	DownloadDir string `toml:"download_dir,omitempty"`
 }
 
 // decodeTrackerFile 读取 tracker 文件，返回元信息与条目
@@ -80,14 +83,28 @@ func decodeTrackerFile(path string) (trackerMeta, []TrackerEntry, error) {
 	return meta, a.Trackers, nil
 }
 
-// LoadAllTrackerInfo 扫描 tracker/ 下所有 .toml，返回文件元信息列表
-func LoadAllTrackerInfo(home string) ([]TrackerInfo, error) {
-	dir := filepath.Join(home, "tracker")
-	entries, err := os.ReadDir(dir)
+// trackerDirEntries 读取 base/tracker 目录项，路径不是目录时返回错误
+// Windows 上 os.ReadDir 对普通文件不会报错，会把它当成只有一个非 .toml 条目的目录，必须显式检查
+func trackerDirEntries(base string) ([]os.DirEntry, error) {
+	dir := filepath.Join(base, "tracker")
+	info, err := os.Stat(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil
 		}
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("%s", locales.Get("store.trackerNotDir", map[string]any{"path": dir}))
+	}
+	return os.ReadDir(dir)
+}
+
+// LoadAllTrackerInfo 扫描 base/tracker/ 下所有 .toml，返回文件元信息列表
+func LoadAllTrackerInfo(base string) ([]TrackerInfo, error) {
+	dir := filepath.Join(base, "tracker")
+	entries, err := trackerDirEntries(base)
+	if err != nil {
 		return nil, fmt.Errorf("%s: %w", locales.Get("store.readTrackerDirFailed", nil), err)
 	}
 
@@ -121,23 +138,20 @@ func LoadAllTrackerInfo(home string) ([]TrackerInfo, error) {
 	return list, nil
 }
 
-// LoadTracker 扫描 tracker/ 下所有 .toml，合并所有 [[tracker]] 条目
-func LoadTracker(home string) ([]TrackerEntry, error) {
-	return loadTrackerFiles(home, "")
+// LoadTracker 扫描 base/tracker/ 下所有 .toml，合并所有 [[tracker]] 条目
+func LoadTracker(base string) ([]TrackerEntry, error) {
+	return loadTrackerFiles(base, "")
 }
 
 // LoadTrackerFile 加载指定 tracker 文件（按文件名，不含 .toml 后缀）
-func LoadTrackerFile(home, name string) ([]TrackerEntry, error) {
-	return loadTrackerFiles(home, name)
+func LoadTrackerFile(base, name string) ([]TrackerEntry, error) {
+	return loadTrackerFiles(base, name)
 }
 
-func loadTrackerFiles(home, name string) ([]TrackerEntry, error) {
-	dir := filepath.Join(home, "tracker")
-	entries, err := os.ReadDir(dir)
+func loadTrackerFiles(base, name string) ([]TrackerEntry, error) {
+	dir := filepath.Join(base, "tracker")
+	entries, err := trackerDirEntries(base)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
 		return nil, fmt.Errorf("read tracker dir: %w", err)
 	}
 
@@ -168,9 +182,9 @@ func ValidTrackerName(name string) bool {
 	return !strings.ContainsAny(name, `/\`)
 }
 
-// trackerPath 返回 home/tracker/<name>.toml，并确保结果不逃出 tracker 目录
-func trackerPath(home, name string) (string, error) {
-	dir := filepath.Join(home, "tracker")
+// trackerPath 返回 base/tracker/<name>.toml，并确保结果不逃出 tracker 目录
+func trackerPath(base, name string) (string, error) {
+	dir := filepath.Join(base, "tracker")
 	p := filepath.Join(dir, name+".toml")
 	rel, err := filepath.Rel(dir, p)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
@@ -180,8 +194,8 @@ func trackerPath(home, name string) (string, error) {
 }
 
 // GetTrackerType 返回 tracker 文件的 type（默认 "app"）
-func GetTrackerType(home, name string) string {
-	path, err := trackerPath(home, name)
+func GetTrackerType(base, name string) string {
+	path, err := trackerPath(base, name)
 	if err != nil {
 		return "app"
 	}
@@ -195,29 +209,10 @@ func GetTrackerType(home, name string) string {
 	return meta.Type
 }
 
-// TrackerExists 检查 tracker 文件（按文件名）是否存在
-func TrackerExists(home, name string) bool {
-	path, err := trackerPath(home, name)
-	if err != nil {
-		return false
-	}
-	_, statErr := os.Stat(path)
-	return statErr == nil
-}
-
-// CreateTrackerFile 创建 tracker 文件，写入默认模板
-func CreateTrackerFile(home, name string) error {
-	path, err := trackerPath(home, name)
-	if err != nil {
-		return err
-	}
-	return WriteAtomic(path, []byte(DefaultTrackerTOML), 0644)
-}
-
 // AddToTracker 追加 [[tracker]] 条目到指定 tracker 文件，保留 display_name
 // app_id 已存在时合并平台，不存在时新增条目
-func AddToTracker(home, name string, entry TrackerEntry) error {
-	path, err := trackerPath(home, name)
+func AddToTracker(base, name string, entry TrackerEntry) error {
+	path, err := trackerPath(base, name)
 	if err != nil {
 		return err
 	}

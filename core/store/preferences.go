@@ -26,7 +26,7 @@ var DefaultPreferences = Preferences{Theme: "auto", HighlightUpdates: "true", La
 
 // PreferencePath 返回偏好覆盖文件路径
 func PreferencePath(home string) string {
-	return filepath.Join(home, "user", "settings", "preferences.json")
+	return filepath.Join(home, "settings", "preferences.json")
 }
 
 // loadPreferenceOverrides 读取稀疏覆盖文件 {key: value}

@@ -29,20 +29,41 @@ var (
 	saveLockedApps = store.SaveLockedApps
 )
 
+// checkBucketKey 检查结果、失败状态与检查记录的桶键
+type checkBucketKey struct {
+	workspaceID string
+	trackerID   string
+}
+
 // POST /api/check
 func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 	limitBody(w, r)
 	var body struct {
-		Scope      string              `json:"scope"`
-		TrackerIDs []string            `json:"tracker_ids"`
-		IDs        map[string][]string `json:"ids"`
+		Scope         string                         `json:"scope"`
+		WorkspaceID   string                         `json:"workspace_id"`
+		AllWorkspaces bool                           `json:"all_workspaces"`
+		TrackerIDs    []string                       `json:"tracker_ids"`
+		IDs           map[string]map[string][]string `json:"ids"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, s.t("errors.invalidBody", nil))
 		return
 	}
+	if body.AllWorkspaces {
+		switch body.Scope {
+		case "all", "missing", "failed":
+		default:
+			writeError(w, http.StatusBadRequest, s.t("errors.allWorkspacesConflict", nil))
+			return
+		}
+		if body.WorkspaceID != "" || len(body.TrackerIDs) > 0 || len(body.IDs) > 0 {
+			writeError(w, http.StatusBadRequest, s.t("errors.allWorkspacesConflict", nil))
+			return
+		}
+	}
 
 	var list []checkAllTracker
+	var allScopeWorkspaces []string
 	savePartial := true // 取消时保留已完成部分
 	replace := true     // 整表检查：整桶替换；单条/按 id 检查改为 upsert
 	validateIDs := func(ids []string) bool {
@@ -54,30 +75,111 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 		}
 		return true
 	}
+	resolveTarget := func() (store.Workspace, string, bool) {
+		ws, base, err := s.workspaceByID(body.WorkspaceID)
+		if err != nil {
+			s.writeWorkspaceError(w, err)
+			return store.Workspace{}, "", false
+		}
+		return ws, base, true
+	}
+	allPairs := func() ([]workspaceDirPair, bool) {
+		pairs, err := s.workspaceDirPairs()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return nil, false
+		}
+		return pairs, true
+	}
+
 	switch body.Scope {
 	case "all":
-		list = s.buildCheckList(nil, nil)
+		if body.AllWorkspaces {
+			pairs, ok := allPairs()
+			if !ok {
+				return
+			}
+			for _, p := range pairs {
+				part, err := s.buildCheckListForWorkspace(p.workspace, p.dir, nil, nil)
+				if err != nil {
+					writeError(w, http.StatusInternalServerError, err.Error())
+					return
+				}
+				list = append(list, part...)
+				allScopeWorkspaces = append(allScopeWorkspaces, p.workspace.ID)
+			}
+		} else {
+			ws, base, ok := resolveTarget()
+			if !ok {
+				return
+			}
+			part, err := s.buildCheckListForWorkspace(ws, base, nil, nil)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			list = part
+			allScopeWorkspaces = []string{ws.ID}
+		}
 	case "missing":
 		if !validateIDs(body.TrackerIDs) {
 			return
 		}
-		missing, err := s.buildMissingCheckList()
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
+		if body.AllWorkspaces {
+			pairs, ok := allPairs()
+			if !ok {
+				return
+			}
+			for _, p := range pairs {
+				part, err := s.buildMissingCheckListForWorkspace(p.workspace, p.dir)
+				if err != nil {
+					writeError(w, http.StatusInternalServerError, err.Error())
+					return
+				}
+				list = append(list, part...)
+			}
+		} else {
+			ws, base, ok := resolveTarget()
+			if !ok {
+				return
+			}
+			part, err := s.buildMissingCheckListForWorkspace(ws, base)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			list = filterCheckListByTrackers(part, body.TrackerIDs)
 		}
-		list = filterCheckListByTrackers(missing, body.TrackerIDs)
 		replace = false
 	case "failed":
 		if !validateIDs(body.TrackerIDs) {
 			return
 		}
-		failed, err := s.buildFailedCheckList(body.TrackerIDs)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
+		if body.AllWorkspaces {
+			pairs, ok := allPairs()
+			if !ok {
+				return
+			}
+			for _, p := range pairs {
+				part, err := s.buildFailedCheckListForWorkspace(p.workspace, p.dir, nil)
+				if err != nil {
+					writeError(w, http.StatusInternalServerError, err.Error())
+					return
+				}
+				list = append(list, part...)
+			}
+		} else {
+			ws, base, ok := resolveTarget()
+			if !ok {
+				return
+			}
+			part, err := s.buildFailedCheckListForWorkspace(ws, base, body.TrackerIDs)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			list = part
 		}
-		list = failed
 		replace = false
 	case "trackers":
 		if len(body.TrackerIDs) == 0 {
@@ -87,25 +189,55 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 		if !validateIDs(body.TrackerIDs) {
 			return
 		}
-		list = s.buildCheckList(body.TrackerIDs, nil)
+		ws, base, ok := resolveTarget()
+		if !ok {
+			return
+		}
+		part, err := s.buildCheckListForWorkspace(ws, base, body.TrackerIDs, nil)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		list = part
 	case "ids":
 		if len(body.IDs) == 0 {
 			writeError(w, http.StatusBadRequest, s.t("errors.missingIds", nil))
 			return
 		}
-		for id := range body.IDs {
-			if !store.ValidTrackerName(id) {
-				writeError(w, http.StatusBadRequest, s.t("errors.invalidTrackerId", map[string]any{"id": id}))
+		wsIDs := make([]string, 0, len(body.IDs))
+		for wsID, trackers := range body.IDs {
+			if !store.ValidWorkspaceID(wsID) {
+				writeError(w, http.StatusBadRequest, s.t("errors.invalidWorkspaceId", nil))
 				return
 			}
+			for id := range trackers {
+				if !store.ValidTrackerName(id) {
+					writeError(w, http.StatusBadRequest, s.t("errors.invalidTrackerId", map[string]any{"id": id}))
+					return
+				}
+			}
+			wsIDs = append(wsIDs, wsID)
 		}
-		list = s.buildCheckList(nil, body.IDs)
+		sort.Strings(wsIDs)
+		for _, wsID := range wsIDs {
+			ws, base, err := s.workspaceByID(wsID)
+			if err != nil {
+				s.writeWorkspaceError(w, err)
+				return
+			}
+			part, err := s.buildCheckListForWorkspace(ws, base, nil, body.IDs[wsID])
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			list = append(list, part...)
+		}
 		replace = false // 只 upsert，保留该桶里其它 app 的结果
 	default:
 		writeError(w, http.StatusBadRequest, s.t("errors.invalidScope", nil))
 		return
 	}
-	s.startCheckList(w, list, savePartial, replace, body.Scope == "all")
+	s.startCheckList(w, list, savePartial, replace, allScopeWorkspaces)
 }
 
 // filterCheckListByTrackers 按 tracker_ids 过滤检查列表；为空时返回原列表
@@ -127,7 +259,11 @@ func filterCheckListByTrackers(list []checkAllTracker, trackerIDs []string) []ch
 }
 
 // startCheckList 为一个 tracker 列表启动异步检查任务（total 为条目数）
-func (s *Server) startCheckList(w http.ResponseWriter, list []checkAllTracker, savePartial, replace, allScope bool) {
+func (s *Server) startCheckList(w http.ResponseWriter, list []checkAllTracker, savePartial, replace bool, allScopeWorkspaces []string) {
+	list = append([]checkAllTracker(nil), list...)
+	if err := s.fillTrackerWorkspaceIDs(list); err != nil {
+		log.LogfWarn("[check] %v", err)
+	}
 	total := 0
 	for _, t := range list {
 		total += len(t.entries)
@@ -145,7 +281,7 @@ func (s *Server) startCheckList(w http.ResponseWriter, list []checkAllTracker, s
 	p := progress.NewProgress(total)
 	s.goSafe("check", p, func() {
 		defer s.checkRunning.Store(false)
-		s.runCheckAllAsync(list, p, savePartial, replace, allScope)
+		s.runCheckAllAsync(list, p, savePartial, replace, allScopeWorkspaces)
 	})
 	writeJSON(w, http.StatusOK, map[string]string{"task_id": p.ID, "total": strconv.Itoa(total)})
 }
@@ -167,15 +303,21 @@ func (s *Server) handleCheckConfirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// body 里除 app_id 外的键为平台名、值为版本号
+	workspaceID := body["workspace_id"]
+	// body 里除 app_id 与 workspace_id 外的键为平台名、值为版本号
 	versions := make(map[string]string, len(body))
 	for k, v := range body {
-		if k == "app_id" {
+		if k == "app_id" || k == "workspace_id" {
 			continue
 		}
 		versions[k] = v
 	}
-	confirmed, err := s.confirmVersion(appID, versions)
+	ws, base, err := s.workspaceByID(workspaceID)
+	if err != nil {
+		s.writeWorkspaceError(w, err)
+		return
+	}
+	confirmed, err := s.confirmVersion(base, appID, versions)
 	if err != nil {
 		if errors.Is(err, errAppLocked) {
 			writeError(w, http.StatusForbidden, s.t("errors.appLocked", nil))
@@ -185,7 +327,7 @@ func (s *Server) handleCheckConfirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 同步内存检查缓存里的 current_version，避免切 tab 时读回旧值、又重新显示更新箭头
-	s.syncCachedCurrent(appID, versions)
+	s.syncCachedCurrent(ws.ID, appID, versions)
 	log.Logf("[confirm] %s: %v", appID, confirmed)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"app_id":    appID,
@@ -199,9 +341,10 @@ func (s *Server) handleCheckConfirm(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 	limitBody(w, r)
 	var body struct {
-		AppID    string            `json:"app_id"`
-		Locked   *bool             `json:"locked"`
-		Versions map[string]string `json:"versions"`
+		AppID       string            `json:"app_id"`
+		WorkspaceID string            `json:"workspace_id"`
+		Locked      *bool             `json:"locked"`
+		Versions    map[string]string `json:"versions"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, s.t("errors.invalidBody", nil))
@@ -218,8 +361,14 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	ws, base, err := s.workspaceByID(body.WorkspaceID)
+	if err != nil {
+		s.writeWorkspaceError(w, err)
+		return
+	}
+
 	s.userMu.Lock()
-	lockedApps, err := store.LoadLockedApps(s.home)
+	lockedApps, err := store.LoadLockedApps(base)
 	if err != nil {
 		s.userMu.Unlock()
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -237,7 +386,7 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 			delete(lockedApps, body.AppID)
 		}
 		// 先写 lock.json；失败时还没有改动版本号，直接返回
-		if err := saveLockedApps(s.home, lockedApps); err != nil {
+		if err := saveLockedApps(base, lockedApps); err != nil {
 			s.userMu.Unlock()
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -246,11 +395,11 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 	var confirmed map[string]string
 	if versionsChanged {
 		var err error
-		confirmed, err = s.confirmVersionLocked(body.AppID, body.Versions)
+		confirmed, err = s.confirmVersionLocked(base, body.AppID, body.Versions)
 		if err != nil {
 			if lockChanged {
 				// 版本写失败时回滚刚写入的 lock.json，避免只成功一半
-				if rbErr := saveLockedApps(s.home, oldLocked); rbErr != nil {
+				if rbErr := saveLockedApps(base, oldLocked); rbErr != nil {
 					log.LogfWarn("[edit] rollback lock.json failed: %v", rbErr)
 				}
 			}
@@ -259,10 +408,10 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else {
-		ud, udErr := s.loadUserDataForWrite()
+		ud, udErr := s.loadUserDataForWrite(base)
 		if udErr != nil {
 			if lockChanged {
-				if rbErr := saveLockedApps(s.home, oldLocked); rbErr != nil {
+				if rbErr := saveLockedApps(base, oldLocked); rbErr != nil {
 					log.LogfWarn("[edit] rollback lock.json failed: %v", rbErr)
 				}
 			}
@@ -280,7 +429,7 @@ func (s *Server) handleCheckEdit(w http.ResponseWriter, r *http.Request) {
 	s.userMu.Unlock()
 
 	if versionsChanged {
-		s.syncCachedCurrent(body.AppID, body.Versions)
+		s.syncCachedCurrent(ws.ID, body.AppID, body.Versions)
 	}
 	log.Logf("[edit] %s: locked=%v versions=%v", body.AppID, locked, body.Versions)
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -303,14 +452,17 @@ func cloneCheckPlatforms(in map[string]checker.CheckPlatform) map[string]checker
 	return out
 }
 
-// syncCachedCurrent 把确认后的版本号写回所有包含该 app 的内存检查缓存
-func (s *Server) syncCachedCurrent(appID string, versions map[string]string) {
+// syncCachedCurrent 把确认后的版本号写回目标工作区中包含该 app 的内存检查缓存
+func (s *Server) syncCachedCurrent(workspaceID, appID string, versions map[string]string) {
 	if len(versions) == 0 {
 		return
 	}
 	s.resultsMu.Lock()
 	defer s.resultsMu.Unlock()
-	for _, bucket := range s.results {
+	for key, bucket := range s.results {
+		if key.workspaceID != workspaceID {
+			continue
+		}
 		r, ok := bucket[appID]
 		if !ok {
 			continue
@@ -337,11 +489,13 @@ func (s *Server) syncCachedCurrent(appID string, versions map[string]string) {
 // CheckError 一次检查里的一条错误。随 done 事件返回给前端一次性展示
 // 不写入结果缓存，缓存存的是版本号与下载链接而非错误
 type CheckError struct {
-	Tracker string `json:"tracker,omitempty"` // 所属 Tracker，前端按它分组
-	AppID   string `json:"app_id,omitempty"`
-	Name    string `json:"name,omitempty"`
-	OS      string `json:"os,omitempty"` // 空 = 整条目级或任务级
-	Message string `json:"message"`
+	WorkspaceID   string `json:"workspace_id,omitempty"`
+	WorkspaceName string `json:"workspace_name,omitempty"`
+	Tracker       string `json:"tracker,omitempty"` // 所属 Tracker，前端按它分组
+	AppID         string `json:"app_id,omitempty"`
+	Name          string `json:"name,omitempty"`
+	OS            string `json:"os,omitempty"` // 空 = 整条目级或任务级
+	Message       string `json:"message"`
 }
 
 // checkErrs 收集一次检查的错误，四种 scope 共用 runCheckAllAsync
@@ -376,74 +530,80 @@ func (c *checkErrs) snapshot() []CheckError {
 	return c.items
 }
 
-// checkTargets 按 Tracker 分组记录检查目标，用于 done 事件下发 failed / checked
+// checkTargets 按（工作区、Tracker）分组记录检查目标，用于 done 事件下发 failed / checked
 type checkTargets struct {
-	mu        sync.Mutex
-	seen      map[string]map[string]bool
-	byTracker map[string][]string
+	mu       sync.Mutex
+	seen     map[checkBucketKey]map[string]bool
+	byBucket map[checkBucketKey][]string
 }
 
-func (f *checkTargets) add(trackerID, appID string) {
+func (f *checkTargets) add(workspaceID, trackerID, appID string) {
 	if trackerID == "" || appID == "" {
 		return
 	}
+	key := checkBucketKey{workspaceID: workspaceID, trackerID: trackerID}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.seen == nil {
-		f.seen = make(map[string]map[string]bool)
-		f.byTracker = make(map[string][]string)
+		f.seen = make(map[checkBucketKey]map[string]bool)
+		f.byBucket = make(map[checkBucketKey][]string)
 	}
-	if f.seen[trackerID] == nil {
-		f.seen[trackerID] = make(map[string]bool)
+	if f.seen[key] == nil {
+		f.seen[key] = make(map[string]bool)
 	}
-	if f.seen[trackerID][appID] {
+	if f.seen[key][appID] {
 		return
 	}
-	f.seen[trackerID][appID] = true
-	f.byTracker[trackerID] = append(f.byTracker[trackerID], appID)
+	f.seen[key][appID] = true
+	f.byBucket[key] = append(f.byBucket[key], appID)
 }
 
-func (f *checkTargets) snapshot() map[string][]string {
+func (f *checkTargets) snapshot() map[string]map[string][]string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	out := make(map[string][]string, len(f.byTracker))
-	for tracker, apps := range f.byTracker {
+	out := make(map[string]map[string][]string)
+	for key, apps := range f.byBucket {
 		cp := append([]string(nil), apps...)
 		sort.Strings(cp)
-		out[tracker] = cp
+		if out[key.workspaceID] == nil {
+			out[key.workspaceID] = make(map[string][]string)
+		}
+		out[key.workspaceID][key.trackerID] = cp
 	}
 	return out
 }
 
 // recordResultErrors 把一次取数结果里的错误与告警收进收集器
 // 直接遍历内存里的 results 而非结果缓存，所以天然只含本次的错误
-func recordResultErrors(ce *checkErrs, failed *checkTargets, trackerID, tracker string, results []checker.CheckResponse) {
+func recordResultErrors(ce *checkErrs, failed *checkTargets, workspaceID, workspaceName, trackerID, tracker string, results []checker.CheckResponse) {
 	for _, r := range results {
 		for os, cp := range r.Platforms {
 			if cp.Error != "" {
-				ce.add(CheckError{Tracker: tracker, AppID: r.AppID, Name: r.Name, OS: os, Message: cp.Error})
+				ce.add(CheckError{WorkspaceID: workspaceID, WorkspaceName: workspaceName, Tracker: tracker, AppID: r.AppID, Name: r.Name, OS: os, Message: cp.Error})
 				if failed != nil {
-					failed.add(trackerID, r.AppID)
+					failed.add(workspaceID, trackerID, r.AppID)
 				}
 			}
 			for _, w := range cp.Warnings {
-				ce.add(CheckError{Tracker: tracker, AppID: r.AppID, Name: r.Name, OS: os, Message: w})
+				ce.add(CheckError{WorkspaceID: workspaceID, WorkspaceName: workspaceName, Tracker: tracker, AppID: r.AppID, Name: r.Name, OS: os, Message: w})
 			}
 		}
 	}
 }
 
 type checkTask struct {
-	id          int
-	trackerID   string
-	trackerName string
-	appID       string
-	name        string
-	typ         string // "" = 普通规则应用，msvsix/openvsx = direct
-	rule        store.Rule
-	entry       store.TrackerEntry
-	userData    store.UserData
-	report      func(CheckError)
+	id            int
+	workspaceID   string
+	workspaceName string
+	trackerID     string
+	trackerName   string
+	appID         string
+	name          string
+	typ           string // "" = 普通规则应用，msvsix/openvsx = direct
+	rule          store.Rule
+	entry         store.TrackerEntry
+	userData      store.UserData
+	report        func(CheckError)
 }
 
 func (t checkTask) label() string {
@@ -462,7 +622,19 @@ func (t checkTask) reportError(err error) {
 // 出错不中断，software.json 坏了不该让检查、搜索、列表整个打不开，用户还能把留档文件手工改回来
 // 整份损坏时 LoadUserData 已经把问题通过事件总线推给前端；其他读取错误至少记一条日志
 func (s *Server) loadUserData() store.UserData {
-	ud, err := s.loadUserDataErr()
+	base, err := s.workspaceBase()
+	if err != nil {
+		log.LogfWarn("[user] %v", err)
+		return make(store.UserData)
+	}
+	return s.loadUserDataAt(base)
+}
+
+// loadUserDataAt 读取指定工作区的用户数据
+func (s *Server) loadUserDataAt(base string) store.UserData {
+	s.userMu.RLock()
+	defer s.userMu.RUnlock()
+	ud, err := store.LoadUserData(base)
 	if err != nil && !store.IsUserDataPartial(err) {
 		log.LogfWarn("[user] %v", err)
 	}
@@ -470,8 +642,8 @@ func (s *Server) loadUserData() store.UserData {
 }
 
 // loadUserDataForWrite 写前读取用户数据：个别条目损坏可继续使用，其余读取错误必须拒绝写入
-func (s *Server) loadUserDataForWrite() (store.UserData, error) {
-	ud, err := store.LoadUserData(s.home)
+func (s *Server) loadUserDataForWrite(base string) (store.UserData, error) {
+	ud, err := store.LoadUserData(base)
 	if err != nil && !store.IsUserDataPartial(err) {
 		return nil, err
 	}
@@ -479,19 +651,23 @@ func (s *Server) loadUserDataForWrite() (store.UserData, error) {
 }
 
 func (s *Server) loadUserDataErr() (store.UserData, error) {
+	base, err := s.workspaceBase()
+	if err != nil {
+		return make(store.UserData), err
+	}
 	s.userMu.RLock()
 	defer s.userMu.RUnlock()
-	return store.LoadUserData(s.home)
+	return store.LoadUserData(base)
 }
 
 // confirmVersion 确认某个 app 的更新版本，返回确认后的平台版本
 // 整段 load-modify-save 都在写锁里
 // 两个并发确认各自加载、各自保存，后写的会用自己那份旧快照覆盖掉先写的那份，先确认的版本就永久丢了
-func (s *Server) confirmVersion(appID string, versions map[string]string) (map[string]string, error) {
+func (s *Server) confirmVersion(base, appID string, versions map[string]string) (map[string]string, error) {
 	s.userMu.Lock()
 	defer s.userMu.Unlock()
 
-	locked, err := store.LoadLockedApps(s.home)
+	locked, err := store.LoadLockedApps(base)
 	if err != nil {
 		// 读不到锁定列表时拒绝确认，避免把已锁定应用当成未锁定放行
 		return nil, err
@@ -499,12 +675,12 @@ func (s *Server) confirmVersion(appID string, versions map[string]string) (map[s
 	if locked[appID] {
 		return nil, errAppLocked
 	}
-	return s.confirmVersionLocked(appID, versions)
+	return s.confirmVersionLocked(base, appID, versions)
 }
 
 // confirmVersionLocked 在已持有 userMu 写锁时写入版本号
-func (s *Server) confirmVersionLocked(appID string, versions map[string]string) (map[string]string, error) {
-	ud, err := s.loadUserDataForWrite()
+func (s *Server) confirmVersionLocked(base, appID string, versions map[string]string) (map[string]string, error) {
+	ud, err := s.loadUserDataForWrite(base)
 	if err != nil {
 		return nil, err
 	}
@@ -515,7 +691,7 @@ func (s *Server) confirmVersionLocked(appID string, versions map[string]string) 
 		ud[appID][k] = v
 	}
 	ud[appID]["_confirmed_at"] = strconv.FormatInt(time.Now().UTC().Unix(), 10)
-	if err := saveUserData(s.home, ud); err != nil {
+	if err := saveUserData(base, ud); err != nil {
 		return nil, err
 	}
 	return ud[appID], nil
@@ -549,19 +725,27 @@ func hasValidCheckResult(r checker.CheckResponse) bool {
 }
 
 func (s *Server) buildMissingCheckList() ([]checkAllTracker, error) {
-	infos, err := store.LoadAllTrackerInfo(s.home)
+	ws, base, err := s.resolveWorkspace()
+	if err != nil {
+		return nil, err
+	}
+	return s.buildMissingCheckListForWorkspace(ws, base)
+}
+
+func (s *Server) buildMissingCheckListForWorkspace(ws store.Workspace, base string) ([]checkAllTracker, error) {
+	infos, err := store.LoadAllTrackerInfo(base)
 	if err != nil {
 		return nil, err
 	}
 	rules := s.getRules()
-	failedState := s.getFailedState()
+	failedState := s.getFailedState(ws.ID)
 	var list []checkAllTracker
 	for _, ti := range infos {
 		typ := ti.Type
 		if typ == "" {
 			typ = "app"
 		}
-		all, err := store.LoadTrackerFile(s.home, ti.ID)
+		all, err := store.LoadTrackerFile(base, ti.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -574,7 +758,7 @@ func (s *Server) buildMissingCheckList() ([]checkAllTracker, error) {
 			failedSet[app] = true
 		}
 		s.resultsMu.RLock()
-		bucket := s.results[ti.ID]
+		bucket := s.results[checkBucketKey{workspaceID: ws.ID, trackerID: ti.ID}]
 		missing := make([]store.TrackerEntry, 0, len(entries))
 		for _, e := range entries {
 			r, ok := bucket[e.AppID]
@@ -587,7 +771,7 @@ func (s *Server) buildMissingCheckList() ([]checkAllTracker, error) {
 		if len(missing) == 0 {
 			continue
 		}
-		list = append(list, checkAllTracker{id: ti.ID, name: ti.DisplayName, typ: typ, entries: missing})
+		list = append(list, checkAllTracker{workspaceID: ws.ID, workspaceName: ws.DisplayName(), id: ti.ID, name: ti.DisplayName, typ: typ, entries: missing})
 	}
 	return list, nil
 }
@@ -595,11 +779,19 @@ func (s *Server) buildMissingCheckList() ([]checkAllTracker, error) {
 // buildFailedCheckList 构造上次检查明确失败的条目（用于 scope=failed）
 // trackerIDs 非空时只保留这些 Tracker；未指定则覆盖全部 Tracker
 func (s *Server) buildFailedCheckList(trackerIDs []string) ([]checkAllTracker, error) {
-	infos, err := store.LoadAllTrackerInfo(s.home)
+	ws, base, err := s.resolveWorkspace()
 	if err != nil {
 		return nil, err
 	}
-	failedState := s.getFailedState()
+	return s.buildFailedCheckListForWorkspace(ws, base, trackerIDs)
+}
+
+func (s *Server) buildFailedCheckListForWorkspace(ws store.Workspace, base string, trackerIDs []string) ([]checkAllTracker, error) {
+	infos, err := store.LoadAllTrackerInfo(base)
+	if err != nil {
+		return nil, err
+	}
+	failedState := s.getFailedState(ws.ID)
 	if len(failedState) == 0 {
 		return nil, nil
 	}
@@ -621,7 +813,7 @@ func (s *Server) buildFailedCheckList(trackerIDs []string) ([]checkAllTracker, e
 		if typ == "" {
 			typ = "app"
 		}
-		all, err := store.LoadTrackerFile(s.home, ti.ID)
+		all, err := store.LoadTrackerFile(base, ti.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -642,7 +834,7 @@ func (s *Server) buildFailedCheckList(trackerIDs []string) ([]checkAllTracker, e
 		if len(picked) == 0 {
 			continue
 		}
-		list = append(list, checkAllTracker{id: ti.ID, name: ti.DisplayName, typ: typ, entries: picked})
+		list = append(list, checkAllTracker{workspaceID: ws.ID, workspaceName: ws.DisplayName(), id: ti.ID, name: ti.DisplayName, typ: typ, entries: picked})
 	}
 	return list, nil
 }
@@ -650,10 +842,34 @@ func (s *Server) buildFailedCheckList(trackerIDs []string) ([]checkAllTracker, e
 // buildCheckTasks 将所有 Tracker 的检查条目展开为全局任务列表
 // 前置请求与真正的检查都在任务执行阶段完成，统一受并发池限制
 func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs, failed *checkTargets) []checkTask {
+	if err := s.fillTrackerWorkspaceIDs(list); err != nil {
+		ce.add(CheckError{Message: s.t("errors.loadUserDataFailed", map[string]any{"detail": err})})
+	}
 	rules := s.getRules()
-	userData, udErr := s.loadUserDataErr()
-	if udErr != nil {
-		ce.add(CheckError{Message: s.t("errors.loadUserDataFailed", map[string]any{"detail": udErr})})
+	userDataByWS := make(map[string]store.UserData)
+	loadedWS := make(map[string]bool)
+	loadUserData := func(workspaceID string) store.UserData {
+		if loadedWS[workspaceID] {
+			return userDataByWS[workspaceID]
+		}
+		loadedWS[workspaceID] = true
+		ws, base, err := s.workspaceByID(workspaceID)
+		if err != nil {
+			ce.add(CheckError{WorkspaceID: workspaceID, Message: s.t("errors.loadUserDataFailed", map[string]any{"detail": err})})
+			userDataByWS[workspaceID] = make(store.UserData)
+			return userDataByWS[workspaceID]
+		}
+		s.userMu.RLock()
+		ud, err := store.LoadUserData(base)
+		s.userMu.RUnlock()
+		if err != nil {
+			ce.add(CheckError{WorkspaceID: ws.ID, WorkspaceName: ws.DisplayName(), Message: s.t("errors.loadUserDataFailed", map[string]any{"detail": err})})
+		}
+		if ud == nil {
+			ud = make(store.UserData)
+		}
+		userDataByWS[workspaceID] = ud
+		return ud
 	}
 	var tasks []checkTask
 	nextID := 0
@@ -663,8 +879,15 @@ func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs, failed *
 		tasks = append(tasks, t)
 	}
 	for _, tr := range list {
+		userData := loadUserData(tr.workspaceID)
 		reportFor := func(appID string) func(CheckError) {
 			return func(e CheckError) {
+				if e.WorkspaceID == "" {
+					e.WorkspaceID = tr.workspaceID
+				}
+				if e.WorkspaceName == "" {
+					e.WorkspaceName = tr.workspaceName
+				}
 				if e.Tracker == "" {
 					e.Tracker = tr.name
 				}
@@ -673,21 +896,23 @@ func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs, failed *
 				}
 				ce.add(e)
 				if failed != nil {
-					failed.add(tr.id, appID)
+					failed.add(tr.workspaceID, tr.id, appID)
 				}
 			}
 		}
 		if tr.typ == "msvsix" || tr.typ == "openvsx" {
 			for _, entry := range tr.entries {
 				add(checkTask{
-					trackerID:   tr.id,
-					trackerName: tr.name,
-					appID:       entry.AppID,
-					name:        entry.AppID,
-					typ:         tr.typ,
-					entry:       entry,
-					userData:    userData,
-					report:      reportFor(entry.AppID),
+					workspaceID:   tr.workspaceID,
+					workspaceName: tr.workspaceName,
+					trackerID:     tr.id,
+					trackerName:   tr.name,
+					appID:         entry.AppID,
+					name:          entry.AppID,
+					typ:           tr.typ,
+					entry:         entry,
+					userData:      userData,
+					report:        reportFor(entry.AppID),
 				})
 			}
 			continue
@@ -698,14 +923,16 @@ func (s *Server) buildCheckTasks(list []checkAllTracker, ce *checkErrs, failed *
 				continue
 			}
 			add(checkTask{
-				trackerID:   tr.id,
-				trackerName: tr.name,
-				appID:       rule.Info.AppID,
-				name:        rule.Info.Name,
-				rule:        rule,
-				entry:       entry,
-				userData:    userData,
-				report:      reportFor(rule.Info.AppID),
+				workspaceID:   tr.workspaceID,
+				workspaceName: tr.workspaceName,
+				trackerID:     tr.id,
+				trackerName:   tr.name,
+				appID:         rule.Info.AppID,
+				name:          rule.Info.Name,
+				rule:          rule,
+				entry:         entry,
+				userData:      userData,
+				report:        reportFor(rule.Info.AppID),
 			})
 		}
 	}
@@ -1132,6 +1359,7 @@ func (s *Server) signURLs(u any, name string) any {
 }
 
 // GET /api/check/result/{tracker_id}
+// 可选查询参数 workspace_id，省略时读取当前工作区
 
 func (s *Server) handleCheckResult(w http.ResponseWriter, r *http.Request) {
 	trackerID := r.PathValue("tracker_id")
@@ -1143,25 +1371,31 @@ func (s *Server) handleCheckResult(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, s.t("errors.invalidTrackerIdOnly", nil))
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"results": s.getCheckResults(trackerID)})
+	ws, _, err := s.workspaceByID(r.URL.Query().Get("workspace_id"))
+	if err != nil {
+		s.writeWorkspaceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"results": s.getCheckResults(ws.ID, trackerID)})
 }
 
-// 检查结果缓存：按 Tracker（或 direct 的 type）分桶，内层按 app_id；随进程释放
+// 检查结果缓存：按（工作区、Tracker 或 direct 的 type）分桶，内层按 app_id；随进程释放
 // 不变式：桶内的 Platforms 表发布后不再原地修改，读写两侧都做深拷贝
 
-func (s *Server) setCheckResults(key string, results []checker.CheckResponse) {
+func (s *Server) setCheckResults(workspaceID, trackerID string, results []checker.CheckResponse) {
 	m := make(map[string]checker.CheckResponse, len(results))
 	for _, r := range results {
 		r.Platforms = cloneCheckPlatforms(r.Platforms)
 		m[r.AppID] = r
 	}
 	s.resultsMu.Lock()
-	s.results[key] = m
+	s.results[checkBucketKey{workspaceID: workspaceID, trackerID: trackerID}] = m
 	s.resultsMu.Unlock()
 }
 
-func (s *Server) setCheckResult(key string, r checker.CheckResponse) {
+func (s *Server) setCheckResult(workspaceID, trackerID string, r checker.CheckResponse) {
 	r.Platforms = cloneCheckPlatforms(r.Platforms)
+	key := checkBucketKey{workspaceID: workspaceID, trackerID: trackerID}
 	s.resultsMu.Lock()
 	if s.results[key] == nil {
 		s.results[key] = make(map[string]checker.CheckResponse)
@@ -1170,7 +1404,8 @@ func (s *Server) setCheckResult(key string, r checker.CheckResponse) {
 	s.resultsMu.Unlock()
 }
 
-func (s *Server) getCheckResults(key string) []checker.CheckResponse {
+func (s *Server) getCheckResults(workspaceID, trackerID string) []checker.CheckResponse {
+	key := checkBucketKey{workspaceID: workspaceID, trackerID: trackerID}
 	s.resultsMu.RLock()
 	defer s.resultsMu.RUnlock()
 	out := make([]checker.CheckResponse, 0, len(s.results[key]))
@@ -1183,17 +1418,46 @@ func (s *Server) getCheckResults(key string) []checker.CheckResponse {
 }
 
 type checkAllTracker struct {
-	id      string
-	name    string
-	typ     string
-	entries []store.TrackerEntry
+	workspaceID   string
+	workspaceName string
+	id            string
+	name          string
+	typ           string
+	entries       []store.TrackerEntry
 }
 
-// buildCheckList 构造检查列表
-func (s *Server) buildCheckList(trackerIDs []string, idFilter map[string][]string) []checkAllTracker {
-	infos, err := store.LoadAllTrackerInfo(s.home)
+// fillTrackerWorkspaceIDs 为缺少工作区的检查条目补齐当前工作区，主要供直接构造列表的测试使用
+func (s *Server) fillTrackerWorkspaceIDs(list []checkAllTracker) error {
+	var currentID string
+	for i := range list {
+		if list[i].workspaceID != "" {
+			continue
+		}
+		if currentID == "" {
+			ws, _, err := s.resolveWorkspace()
+			if err != nil {
+				return err
+			}
+			currentID = ws.ID
+		}
+		list[i].workspaceID = currentID
+	}
+	return nil
+}
+
+// buildCheckList 构造当前工作区的检查列表
+func (s *Server) buildCheckList(trackerIDs []string, idFilter map[string][]string) ([]checkAllTracker, error) {
+	ws, base, err := s.resolveWorkspace()
 	if err != nil {
-		return nil
+		return nil, err
+	}
+	return s.buildCheckListForWorkspace(ws, base, trackerIDs, idFilter)
+}
+
+func (s *Server) buildCheckListForWorkspace(ws store.Workspace, base string, trackerIDs []string, idFilter map[string][]string) ([]checkAllTracker, error) {
+	infos, err := store.LoadAllTrackerInfo(base)
+	if err != nil {
+		return nil, err
 	}
 	byID := make(map[string]store.TrackerInfo, len(infos))
 	for _, ti := range infos {
@@ -1231,9 +1495,9 @@ func (s *Server) buildCheckList(trackerIDs []string, idFilter map[string][]strin
 		if typ == "" {
 			typ = "app"
 		}
-		all, err := store.LoadTrackerFile(s.home, id)
+		all, err := store.LoadTrackerFile(base, id)
 		if err != nil {
-			continue
+			return nil, err
 		}
 		var entries []store.TrackerEntry
 		if idFilter != nil {
@@ -1259,14 +1523,15 @@ func (s *Server) buildCheckList(trackerIDs []string, idFilter map[string][]strin
 		if len(entries) == 0 {
 			continue
 		}
-		list = append(list, checkAllTracker{id: ti.ID, name: ti.DisplayName, typ: typ, entries: entries})
+		list = append(list, checkAllTracker{workspaceID: ws.ID, workspaceName: ws.DisplayName(), id: ti.ID, name: ti.DisplayName, typ: typ, entries: entries})
 	}
-	return list
+	return list, nil
 }
 
 type activeTask struct {
 	Slot        int    `json:"slot"`
 	ID          int    `json:"id"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
 	TrackerID   string `json:"tracker_id,omitempty"`
 	TrackerName string `json:"tracker_name,omitempty"`
 	AppID       string `json:"app_id,omitempty"`
@@ -1295,6 +1560,7 @@ func (a *checkActive) start(task checkTask, slot int) {
 	a.slots[slot] = &activeTask{
 		Slot:        slot,
 		ID:          task.id,
+		WorkspaceID: task.workspaceID,
 		TrackerID:   task.trackerID,
 		TrackerName: task.trackerName,
 		AppID:       task.appID,
@@ -1329,41 +1595,90 @@ func (s *Server) markTrackersChecked(list []checkAllTracker) {
 	s.checkedTrackersMu.Lock()
 	defer s.checkedTrackersMu.Unlock()
 	if s.checkedTrackers == nil {
-		s.checkedTrackers = make(map[string]bool)
+		s.checkedTrackers = make(map[checkBucketKey]bool)
 	}
 	for _, t := range list {
-		s.checkedTrackers[t.id] = true
+		s.checkedTrackers[checkBucketKey{workspaceID: t.workspaceID, trackerID: t.id}] = true
 	}
 }
 
-func (s *Server) isTrackerChecked(id string) bool {
+func (s *Server) isTrackerChecked(workspaceID, id string) bool {
 	s.checkedTrackersMu.RLock()
 	defer s.checkedTrackersMu.RUnlock()
-	return s.checkedTrackers[id]
+	return s.checkedTrackers[checkBucketKey{workspaceID: workspaceID, trackerID: id}]
 }
 
 // markAllChecked 记录本轮进程内已经完整执行过“检查全部”
-func (s *Server) markAllChecked() { s.allChecked.Store(true) }
+func (s *Server) markAllChecked(workspaceID string) {
+	s.allCheckedMu.Lock()
+	defer s.allCheckedMu.Unlock()
+	if s.allChecked == nil {
+		s.allChecked = make(map[string]bool)
+	}
+	s.allChecked[workspaceID] = true
+}
 
-func (s *Server) isAllChecked() bool { return s.allChecked.Load() }
+func (s *Server) isAllChecked(workspaceID string) bool {
+	s.allCheckedMu.Lock()
+	defer s.allCheckedMu.Unlock()
+	return s.allChecked[workspaceID]
+}
+
+// allWorkspaceCheckCounts 统计所有工作区的无结果项与失败项数量
+func (s *Server) allWorkspaceCheckCounts() (missing, failed int, err error) {
+	pairs, err := s.workspaceDirPairs()
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, p := range pairs {
+		missingList, err := s.buildMissingCheckListForWorkspace(p.workspace, p.dir)
+		if err != nil {
+			return 0, 0, err
+		}
+		for _, tr := range missingList {
+			missing += len(tr.entries)
+		}
+		failedList, err := s.buildFailedCheckListForWorkspace(p.workspace, p.dir, nil)
+		if err != nil {
+			return 0, 0, err
+		}
+		for _, tr := range failedList {
+			failed += len(tr.entries)
+		}
+	}
+	return missing, failed, nil
+}
 
 // GET /api/check/state
 func (s *Server) handleCheckState(w http.ResponseWriter, r *http.Request) {
+	ws, _, err := s.resolveWorkspace()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	missing, failed, err := s.allWorkspaceCheckCounts()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"all_checked": s.isAllChecked(),
+		"all_checked":            s.isAllChecked(ws.ID),
+		"all_workspaces_missing": missing,
+		"all_workspaces_failed":  failed,
 	})
 }
 
-// mergeFailedState 将本次检查结果合并到服务端失败状态
+// mergeFailedState 将本次检查结果合并到指定工作区的失败状态
 // 本次 checked 的应用覆盖旧状态；未检查的应用保留原来的失败状态
-func (s *Server) mergeFailedState(checked, failed map[string][]string) {
+func (s *Server) mergeFailedState(workspaceID string, checked, failed map[string][]string) {
 	s.failedMu.Lock()
 	defer s.failedMu.Unlock()
 	if s.failed == nil {
-		s.failed = make(map[string]map[string]bool)
+		s.failed = make(map[checkBucketKey]map[string]bool)
 	}
 	for tracker, apps := range checked {
-		set := s.failed[tracker]
+		key := checkBucketKey{workspaceID: workspaceID, trackerID: tracker}
+		set := s.failed[key]
 		if set == nil {
 			continue
 		}
@@ -1371,19 +1686,20 @@ func (s *Server) mergeFailedState(checked, failed map[string][]string) {
 			delete(set, app)
 		}
 		if len(set) == 0 {
-			delete(s.failed, tracker)
+			delete(s.failed, key)
 		} else {
-			s.failed[tracker] = set
+			s.failed[key] = set
 		}
 	}
 	for tracker, apps := range failed {
 		if len(apps) == 0 {
 			continue
 		}
-		set := s.failed[tracker]
+		key := checkBucketKey{workspaceID: workspaceID, trackerID: tracker}
+		set := s.failed[key]
 		if set == nil {
 			set = make(map[string]bool)
-			s.failed[tracker] = set
+			s.failed[key] = set
 		}
 		for _, app := range apps {
 			if app != "" {
@@ -1393,13 +1709,13 @@ func (s *Server) mergeFailedState(checked, failed map[string][]string) {
 	}
 }
 
-// getFailedState 返回刷新页面后恢复失败项所需的失败应用快照
-func (s *Server) getFailedState() map[string][]string {
+// getFailedState 返回指定工作区刷新页面后恢复失败项所需的失败应用快照
+func (s *Server) getFailedState(workspaceID string) map[string][]string {
 	s.failedMu.RLock()
 	defer s.failedMu.RUnlock()
-	out := make(map[string][]string, len(s.failed))
-	for tracker, set := range s.failed {
-		if len(set) == 0 {
+	out := make(map[string][]string)
+	for key, set := range s.failed {
+		if key.workspaceID != workspaceID || len(set) == 0 {
 			continue
 		}
 		apps := make([]string, 0, len(set))
@@ -1407,12 +1723,15 @@ func (s *Server) getFailedState() map[string][]string {
 			apps = append(apps, app)
 		}
 		sort.Strings(apps)
-		out[tracker] = apps
+		out[key.trackerID] = apps
 	}
 	return out
 }
 
-func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, savePartial, replace, allScope bool) {
+func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, savePartial, replace bool, allScopeWorkspaces []string) {
+	if err := s.fillTrackerWorkspaceIDs(list); err != nil {
+		log.LogfWarn("[check] %v", err)
+	}
 	// 错误随 done 事件一次性返回：收集器只是本次调用的局部状态
 	// 不注册、不出接口、不写入结果缓存
 	ce := &checkErrs{}
@@ -1427,10 +1746,21 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 		failedSnap := failed.snapshot()
 		checkedSnap := checked.snapshot()
 		s.markTrackersChecked(list)
-		s.mergeFailedState(checkedSnap, failedSnap)
+		mergedWS := make(map[string]bool)
+		for wsID, checkedApps := range checkedSnap {
+			s.mergeFailedState(wsID, checkedApps, failedSnap[wsID])
+			mergedWS[wsID] = true
+		}
+		for wsID, failedApps := range failedSnap {
+			if !mergedWS[wsID] {
+				s.mergeFailedState(wsID, nil, failedApps)
+			}
+		}
 		// 执行过 scope=all 即进入“全部”模式；取消或部分完成不再退回单 Tracker 模式
-		if allScope {
-			s.markAllChecked()
+		for _, wsID := range allScopeWorkspaces {
+			if wsID != "" {
+				s.markAllChecked(wsID)
+			}
 		}
 		p.SetFinalEvent(map[string]any{
 			"errors":  items,
@@ -1453,17 +1783,18 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 	doneApps := 0
 	seen := make(map[string]bool)
 	var resultsMu sync.Mutex
-	resultsByTracker := make(map[string][]checker.CheckResponse)
+	resultsByTracker := make(map[checkBucketKey][]checker.CheckResponse)
 
 	record := func(task checkTask, results []checker.CheckResponse) {
 		if len(results) > 0 {
 			resultsMu.Lock()
-			resultsByTracker[task.trackerID] = append(resultsByTracker[task.trackerID], results...)
+			key := checkBucketKey{workspaceID: task.workspaceID, trackerID: task.trackerID}
+			resultsByTracker[key] = append(resultsByTracker[key], results...)
 			resultsMu.Unlock()
 		}
-		checked.add(task.trackerID, task.appID)
+		checked.add(task.workspaceID, task.trackerID, task.appID)
 		doneMu.Lock()
-		key := task.trackerID + "\x00" + task.appID
+		key := task.workspaceID + "\x00" + task.trackerID + "\x00" + task.appID
 		if !seen[key] {
 			seen[key] = true
 			doneApps++
@@ -1495,11 +1826,11 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 	)
 
 	for _, t := range list {
-		results := resultsByTracker[t.id]
+		results := resultsByTracker[checkBucketKey{workspaceID: t.workspaceID, trackerID: t.id}]
 		// per-platform 错误与告警在此收集，不能挂在提交阶段
 		// 取消时提交不执行，挂在那里会一条都收不上。遍历的是内存里的 results
 		// 遍历的是内存里的 results 而非结果缓存，所以天然只含本次的错误
-		recordResultErrors(ce, failed, t.id, t.name, results)
+		recordResultErrors(ce, failed, t.workspaceID, t.workspaceName, t.id, t.name, results)
 
 		// 取消时只 upsert 已完成的结果，未检查条目保留旧缓存（或保持未检查状态）
 		// replace：整表检查正常结束时整桶替换；单条/按 id 检查只 upsert（保留该桶其它 app 的结果）
@@ -1512,7 +1843,7 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 			case !replace:
 				// 单条 / 按 id：只覆盖本次查到的 app
 				for _, r := range merged {
-					s.setCheckResult(t.id, r)
+					s.setCheckResult(t.workspaceID, t.id, r)
 				}
 			case len(merged) == 0:
 				// 跑了但一个结果都没有：规则全被过滤（removed / 变量缺失 / 无可用平台）
@@ -1523,10 +1854,10 @@ func (s *Server) runCheckAllAsync(list []checkAllTracker, p *progress.Progress, 
 				// 取消：只 upsert 已完成的部分，其余 app 保留历史结果
 				// 整桶替换会把未检查的 150 个 app 一起清掉，侧栏全部回退成“有更新”
 				for _, r := range merged {
-					s.setCheckResult(t.id, r)
+					s.setCheckResult(t.workspaceID, t.id, r)
 				}
 			default:
-				s.setCheckResults(t.id, merged)
+				s.setCheckResults(t.workspaceID, t.id, merged)
 			}
 		}
 	}

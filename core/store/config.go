@@ -92,9 +92,10 @@ type CommandDownloadConfig struct {
 }
 
 type DownloaderConfig struct {
-	Method  DownloaderList        `toml:"method,omitempty"`
-	Aria2   Aria2DownloadConfig   `toml:"aria2,omitempty"`
-	Command CommandDownloadConfig `toml:"command,omitempty"`
+	Method      DownloaderList        `toml:"method,omitempty"`
+	DownloadDir string                `toml:"download_dir,omitempty"`
+	Aria2       Aria2DownloadConfig   `toml:"aria2,omitempty"`
+	Command     CommandDownloadConfig `toml:"command,omitempty"`
 }
 
 // EffectiveDownloaders 返回实际使用的下载器顺序，未配置时为 browser
@@ -172,7 +173,7 @@ func (c Config) Validate() []string {
 	usedDownloaders := map[string]bool{}
 	for _, dl := range c.Downloader.EffectiveDownloaders() {
 		switch dl {
-		case "browser", "ndm", "aria2", "command":
+		case "browser", "aria2", "command":
 			usedDownloaders[dl] = true
 		default:
 			errs = append(errs, locales.Get("store.downloaderMethodInvalid", map[string]any{"method": dl}))

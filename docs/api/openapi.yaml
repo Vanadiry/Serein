@@ -5,6 +5,40 @@ info:
 servers:
   - url: http://127.0.0.1:12510
 paths:
+  # Workspace
+  /api/workspaces:
+    get:
+      tags: [Workspace]
+      summary: 列出工作区与当前选中工作区
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceResponse"
+  /api/workspaces/select:
+    post:
+      tags: [Workspace]
+      summary: 切换当前工作区（仅保存在服务端内存）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceResponse"
+        "400": { description: id 缺失或不合法 }
+        "404": { description: 工作区不存在 }
   # Tracker
   /api/tracker/list/all:
     get:
@@ -29,6 +63,11 @@ paths:
           required: true
           description: 不含 .toml 后缀的 Tracker 文件名
           schema: { type: string }
+        - name: workspace_id
+          in: query
+          required: false
+          description: 目标工作区 id，省略时为当前工作区
+          schema: { type: string }
       responses:
         "200":
           description: OK
@@ -38,22 +77,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TrackerDetail"
-  /api/tracker/new:
-    post:
-      tags: [Tracker]
-      summary: 新建 Tracker
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [id]
-              properties:
-                id: { type: string }
-      responses:
-        "201": { description: 已创建 }
-        "409": { description: id 已存在 }
+        "400": { description: workspace_id 不合法 }
+        "404": { description: 工作区不存在 }
   /api/tracker/add:
     post:
       tags: [Tracker]
@@ -91,7 +116,9 @@ paths:
       description: |
         检查 Tracker，异步执行。scope 为 all 时检查全部，为 missing 时只检查当前没有可用结果的项目（含失败项），
         为 failed 时只重新检查上次明确失败的项目，为 trackers 时检查 tracker_ids 指定的 Tracker，
-        为 ids 时按 Tracker 分组检查给定 id。missing / failed 可附带 tracker_ids 限定 Tracker 范围。
+        为 ids 时按工作区与 Tracker 分组检查给定 id。missing / failed 可附带 tracker_ids 限定 Tracker 范围。
+        workspace_id 可指定目标工作区，省略时为当前工作区；all_workspaces 为 true 时检查所有工作区的
+        all / missing / failed，不能与 workspace_id、tracker_ids 或 ids 同时使用。
         进度见 /api/progress/{task_id}。
       requestBody:
         required: true
@@ -104,6 +131,12 @@ paths:
                 scope:
                   type: string
                   enum: [all, missing, failed, trackers, ids]
+                workspace_id:
+                  type: string
+                  description: 目标工作区 id，省略时为当前工作区
+                all_workspaces:
+                  type: boolean
+                  description: 仅用于 scope 为 all / missing / failed，检查所有工作区
                 tracker_ids:
                   type: array
                   items: { type: string }
@@ -111,9 +144,11 @@ paths:
                 ids:
                   type: object
                   additionalProperties:
-                    type: array
-                    items: { type: string }
-                  description: scope 为 ids 时必填，key 为 Tracker 名。
+                    type: object
+                    additionalProperties:
+                      type: array
+                      items: { type: string }
+                  description: "scope 为 ids 时必填，结构为 { workspace_id: { tracker_id: [app_id...] } }"
               example: { scope: "all" }
       responses:
         "200":
@@ -122,13 +157,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TaskResponse"
+        "400": { description: 参数不合法或 all_workspaces 组合冲突 }
+        "404": { description: 工作区不存在 }
   /api/check/confirm:
     post:
       tags: [Check]
       summary: 确认版本号
       description: |
         一次确认一个应用。app_id 为应用 ID，其余为形如 "平台名:版本号" 的键值对。
-        例：{"app_id": "pub.sakura.Zen", "macos": "1.2.3"}
+        可用可选 workspace_id 指定目标工作区，省略时为当前工作区。
+        例：{"app_id": "pub.sakura.Zen", "macos": "1.2.3", "workspace_id": "work"}
         已锁定版本的应用会被拒绝（403），需先在编辑接口中解除锁定。
       requestBody:
         required: true
@@ -140,6 +178,11 @@ paths:
               additionalProperties: { type: string }
               properties:
                 app_id: { type: string }
+                workspace_id:
+                  {
+                    type: string,
+                    description: 目标工作区 id，省略时为当前工作区,
+                  }
       responses:
         "200":
           description: OK
@@ -154,8 +197,9 @@ paths:
                     type: object
                     description: 确认后的版本号，含服务端写入的 _confirmed_at
                     additionalProperties: { type: string }
-        "400": { description: 缺少 app_id }
+        "400": { description: 缺少 app_id 或 workspace_id 不合法 }
         "403": { description: 该应用已锁定版本，禁止确认更新 }
+        "404": { description: 工作区不存在 }
         "500": { description: 写入失败 }
   /api/check/edit:
     post:
@@ -174,6 +218,11 @@ paths:
               required: [app_id]
               properties:
                 app_id: { type: string }
+                workspace_id:
+                  {
+                    type: string,
+                    description: 目标工作区 id，省略时为当前工作区,
+                  }
                 locked: { type: boolean, description: 仅修改锁状态时传入 }
                 versions:
                   type: object
@@ -194,13 +243,17 @@ paths:
                     description: 编辑后的版本号，含服务端写入的 _confirmed_at
                     additionalProperties: { type: string }
                   locked: { type: boolean }
-        "400": { description: 缺少 app_id 或 locked/versions 均为空 }
+        "400":
+          {
+            description: 缺少 app_id、locked/versions 均为空或 workspace_id 不合法,
+          }
+        "404": { description: 工作区不存在 }
         "500": { description: 写入失败 }
   /api/check/state:
     get:
       tags: [Check]
       summary: 读取检查状态
-      description: 状态只存在于内存中，进程重启后重置。all_checked 表示本轮进程内是否完整执行过 scope=all 的检查（取消不算）。
+      description: 状态只存在于内存中，进程重启后重置，按当前工作区统计。all_checked 表示本轮进程内当前工作区是否完整执行过 scope=all 的检查（取消不算）。all_workspaces_missing / all_workspaces_failed 为所有工作区的无结果项与失败项总数。
       responses:
         "200":
           description: OK
@@ -210,6 +263,8 @@ paths:
                 type: object
                 properties:
                   all_checked: { type: boolean }
+                  all_workspaces_missing: { type: integer }
+                  all_workspaces_failed: { type: integer }
   /api/check/result/{tracker_id}:
     get:
       tags: [Check]
@@ -219,6 +274,11 @@ paths:
         - name: tracker_id
           in: path
           required: true
+          schema: { type: string }
+        - name: workspace_id
+          in: query
+          required: false
+          description: 目标工作区 id，省略时为当前工作区
           schema: { type: string }
       responses:
         "200":
@@ -486,15 +546,21 @@ paths:
 
   # Search
   /api/search:
-    get:
+    post:
       tags: [Search]
-      summary: 搜索规则与 Tracker 条目
-      description: apps 合计最多 30 条，rules 不受此限制。
-      parameters:
-        - name: q
-          in: query
-          schema: { type: string }
-          description: 关键词，对名称、app_id、描述做不区分大小写的子串匹配。
+      summary: 搜索规则与所有工作区的 Tracker 条目
+      description: 应用结果跨所有工作区检索，同一应用出现在多个工作区或 Tracker 时分别返回；不限制返回条数，匹配多少返回多少。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [q]
+              properties:
+                q:
+                  type: string
+                  description: 关键词，对名称、app_id、描述做不区分大小写的子串匹配。
       responses:
         "200":
           description: OK
@@ -509,6 +575,7 @@ paths:
                   rules:
                     type: array
                     items: { $ref: "#/components/schemas/RuleItem" }
+        "400": { description: 请求体不合法 }
 
   # Download
   /api/file:
@@ -556,7 +623,11 @@ paths:
     post:
       tags: [Download]
       summary: 发送到下载器
-      description: 按 downloader 配置顺序分发。下载器运行失败时继续下一项，最终回落到浏览器。
+      description: |
+        按 downloader 配置顺序分发。下载器运行失败时继续下一项，最终回落到浏览器。
+        workspace_id / tracker_id / app_id 三个标识齐全且有效时，按 1. 全局 2. 工作区 3. Tracker/条目 顺序解析下载目录；
+        任一缺失或解析失败时回退到全局 download_dir（全局为空则不传目录），并通过前端事件报告错误。
+        仅本机访问可用，远程访问时前端直接使用浏览器打开。
       requestBody:
         required: true
         content:
@@ -566,6 +637,10 @@ paths:
               required: [url]
               properties:
                 url: { type: string, description: http(s) 绝对地址 }
+                workspace_id: { type: string, description: 工作区 id }
+                tracker_id:
+                  { type: string, description: Tracker 文件名（不含 .toml） }
+                app_id: { type: string, description: 应用 ID }
       responses:
         "200":
           description: OK
@@ -598,6 +673,28 @@ paths:
 
 components:
   schemas:
+    Workspace:
+      type: object
+      properties:
+        id: { type: string }
+        name:
+          {
+            type: string,
+            description: 展示名，来自 workspace.toml 的 name，未配置时为目录名,
+          }
+        has_updates:
+          {
+            type: boolean,
+            description: 该工作区缓存中是否存在未锁定的可确认更新,
+          }
+    WorkspaceResponse:
+      type: object
+      properties:
+        current: { type: string }
+        workspaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/Workspace"
     TaskResponse:
       type: object
       properties:
@@ -634,6 +731,10 @@ components:
     TrackerDetail:
       type: object
       properties:
+        workspace_id: { type: string }
+        workspace_name: { type: string }
+        tracker_id: { type: string }
+        tracker_name: { type: string }
         app_id: { type: string }
         name: { type: string }
         description: { type: string }
@@ -684,6 +785,8 @@ components:
     SearchAppHit:
       type: object
       properties:
+        workspace_id: { type: string }
+        workspace_name: { type: string }
         app_id: { type: string }
         name: { type: string }
         description: { type: string }

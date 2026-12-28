@@ -6,8 +6,7 @@
         selectedTrackers,
         onSelect,
         onJumpUpdate,
-        onToggleMulti,
-        onNewTracker
+        onToggleMulti
     } = $props();
 
     function trackerCls(t) {
@@ -83,14 +82,6 @@
                     </div>
                 {/each}
             </nav>
-            <button
-                id="btn-new-tracker"
-                type="button"
-                onclick={onNewTracker}
-                class="wb-btn wb-btn-outline w-full mt-3"
-            >
-                {window.t("index.newTracker")}
-            </button>
         </div>
     </div>
 </aside>

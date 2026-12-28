@@ -4,6 +4,35 @@
 
 [简体中文](../../MIGRATION.md)
 
+## v5
+
+Applies to upgrading from v4 to v5.  
+This version introduces the workspace directory layout and removes some legacy APIs and downloaders.
+
+### Workspace Directories
+
+The old `tracker/` and `user/` directories under the home directory are no longer read; Serein only reads Tracker and user data under `workspaces/<id>/`.  
+Migrate manually before upgrading:
+
+1. Create `workspaces/<id>/` (`<id>` is the workspace directory name, such as `main`)
+2. Move the contents of `tracker/` to `workspaces/<id>/tracker/`
+3. Move `user/software.json` and `user/lock.json` to `workspaces/<id>/user/`
+4. Optionally configure the display name and order in `workspaces/<id>/workspace.toml`
+5. Move `user/settings/preferences.json` to `settings/preferences.json`
+6. Delete the old `tracker/` and `user/` directories
+
+The workspace ID is the directory name and cannot contain path separators. If no valid workspace exists at startup, `_default` is created automatically.  
+Creating Trackers in the UI and the `POST /api/tracker/new` API are removed; create Tracker files manually.
+
+### NDM Downloader Removed
+
+`downloader.method` no longer supports `ndm`. Use `browser`, `aria2`, or `command` instead, for example:
+
+```toml
+[downloader]
+method = ["aria2", "command"]
+```
+
 ## v4.2
 
 Applies to upgrading from v4 to v4.2.  
@@ -50,7 +79,6 @@ The old `[download]` section becomes `[downloader]`; see the table below for int
 | No `downloader` configured | Keep the default |
 | `downloader = ""` | Remove the entry, or change to `method = ["browser"]` |
 | `downloader = "browser"` | Change to `method = ["browser"]` |
-| `downloader = "ndm"` | Change to `method = ["ndm"]` |
 | `downloader = "aria2c {url}"` (custom command) | Change to `method = ["command"]` and configure `command.args` |
 
 ### aria2
@@ -72,7 +100,7 @@ When `endpoint` is omitted, `http://127.0.0.1:6800/jsonrpc` is used; `secret` is
 
 ```toml
 [downloader]
-method = ["aria2", "ndm"]
+method = ["aria2", "command"]
 ```
 
 ### Source Configuration

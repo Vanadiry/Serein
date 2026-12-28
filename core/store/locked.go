@@ -17,8 +17,8 @@ const lockFile = "lock.json"
 
 // LoadLockedApps 读取被锁定版本的应用 ID 集合
 // 文件不存在视为没有锁定；文件损坏时留档并返回空集合，避免影响 Tracker 列表
-func LoadLockedApps(home string) (map[string]bool, error) {
-	path := filepath.Join(home, "user", lockFile)
+func LoadLockedApps(base string) (map[string]bool, error) {
+	path := filepath.Join(base, "user", lockFile)
 	locked := make(map[string]bool)
 
 	data, err := os.ReadFile(path)
@@ -55,7 +55,7 @@ func LoadLockedApps(home string) (map[string]bool, error) {
 }
 
 // SaveLockedApps 写入锁定应用集合，去重并按字典序稳定输出，使用临时文件原子替换
-func SaveLockedApps(home string, locked map[string]bool) error {
+func SaveLockedApps(base string, locked map[string]bool) error {
 	ids := make([]string, 0, len(locked))
 	for id := range locked {
 		if id != "" {
@@ -69,7 +69,7 @@ func SaveLockedApps(home string, locked map[string]bool) error {
 	}
 	data = append(data, '\n')
 
-	dir := filepath.Join(home, "user")
+	dir := filepath.Join(base, "user")
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err
 	}

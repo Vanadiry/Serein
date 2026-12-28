@@ -24,7 +24,7 @@ func TestCheckErrorsRideOnDoneEvent(t *testing.T) {
 	report := ce.scoped(tracker)
 	report(CheckError{Name: "整条目失败", Message: "boom"})
 	// 结果里的 per-platform 错误与告警也要收进来
-	recordResultErrors(ce, nil, tracker, tracker, []checker.CheckResponse{{
+	recordResultErrors(ce, nil, testWorkspaceID, "W", tracker, tracker, []checker.CheckResponse{{
 		AppID: "HMCL", Name: "HMCL",
 		Platforms: map[string]checker.CheckPlatform{
 			"windows": {Error: "HTTP 500"},
@@ -79,7 +79,7 @@ func TestCheckErrorsRideOnDoneEvent(t *testing.T) {
 func TestRecordResultErrorsCollectsFailedApps(t *testing.T) {
 	ce := &checkErrs{}
 	failed := &checkTargets{}
-	recordResultErrors(ce, failed, "trk", "Tracker", []checker.CheckResponse{
+	recordResultErrors(ce, failed, testWorkspaceID, "W", "trk", "Tracker", []checker.CheckResponse{
 		{AppID: "bad", Name: "Bad", Platforms: map[string]checker.CheckPlatform{
 			"windows": {Error: "HTTP 500"},
 			"macos":   {LatestVersion: "1"},
@@ -89,7 +89,7 @@ func TestRecordResultErrorsCollectsFailedApps(t *testing.T) {
 		}},
 	})
 	got := failed.snapshot()
-	if len(got) != 1 || len(got["trk"]) != 1 || got["trk"][0] != "bad" {
+	if len(got[testWorkspaceID]) != 1 || len(got[testWorkspaceID]["trk"]) != 1 || got[testWorkspaceID]["trk"][0] != "bad" {
 		t.Fatalf("failed 应只含 bad，实际 %v", got)
 	}
 	if len(ce.snapshot()) != 2 {
@@ -122,7 +122,7 @@ d_position = "(https://example\\.com/[^\"]+)"
 	ce := &checkErrs{}
 	failed := &checkTargets{}
 	tasks := s.buildCheckTasks([]checkAllTracker{{
-		id: "trk", name: "Tracker", typ: "app",
+		workspaceID: testWorkspaceID, workspaceName: "W", id: "trk", name: "Tracker", typ: "app",
 		entries: []store.TrackerEntry{{AppID: "a"}},
 	}}, ce, failed)
 	if len(tasks) != 1 {
@@ -130,7 +130,7 @@ d_position = "(https://example\\.com/[^\"]+)"
 	}
 	tasks[0].reportError(errors.New("boom"))
 	got := failed.snapshot()
-	if len(got["trk"]) != 1 || got["trk"][0] != "a" {
+	if len(got[testWorkspaceID]["trk"]) != 1 || got[testWorkspaceID]["trk"][0] != "a" {
 		t.Fatalf("failed 未记录任务失败: %v", got)
 	}
 	errs := ce.snapshot()
@@ -141,33 +141,33 @@ d_position = "(https://example\\.com/[^\"]+)"
 
 func TestMergeFailedStatePreservesUnchecked(t *testing.T) {
 	s := newTestServer(t.TempDir())
-	s.mergeFailedState(map[string][]string{"t": {"a", "b"}}, map[string][]string{"t": {"b"}})
-	got := s.getFailedState()
+	s.mergeFailedState(testWorkspaceID, map[string][]string{"t": {"a", "b"}}, map[string][]string{"t": {"b"}})
+	got := s.getFailedState(testWorkspaceID)
 	if len(got["t"]) != 1 || got["t"][0] != "b" {
 		t.Fatalf("首次失败集合异常: %v", got)
 	}
 	// 只检查了 a 且成功：a 移出，未检查的 b 保留
-	s.mergeFailedState(map[string][]string{"t": {"a"}}, nil)
-	got = s.getFailedState()
+	s.mergeFailedState(testWorkspaceID, map[string][]string{"t": {"a"}}, nil)
+	got = s.getFailedState(testWorkspaceID)
 	if len(got["t"]) != 1 || got["t"][0] != "b" {
 		t.Fatalf("未检查的失败项不应被清除: %v", got)
 	}
 	// b 检查成功：全部清空
-	s.mergeFailedState(map[string][]string{"t": {"b"}}, nil)
-	if got = s.getFailedState(); len(got) != 0 {
+	s.mergeFailedState(testWorkspaceID, map[string][]string{"t": {"b"}}, nil)
+	if got = s.getFailedState(testWorkspaceID); len(got) != 0 {
 		t.Fatalf("全部成功后应清空: %v", got)
 	}
 }
 
 func TestHandleTrackerListAllIncludesFailedState(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, "tracker"), 0755)
+	os.MkdirAll(filepath.Join(testWorkspaceDir(home), "tracker"), 0755)
 	body := "display_name = \"Apps\"\n[[tracker]]\napp_id = \"a\"\n[[tracker]]\napp_id = \"b\"\n"
-	if err := os.WriteFile(filepath.Join(home, "tracker", "apps.toml"), []byte(body), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspaceDir(home), "tracker", "apps.toml"), []byte(body), 0644); err != nil {
 		t.Fatal(err)
 	}
 	s := newTestServer(home)
-	s.mergeFailedState(map[string][]string{"apps": {"a", "b"}}, map[string][]string{"apps": {"a"}})
+	s.mergeFailedState(testWorkspaceID, map[string][]string{"apps": {"a", "b"}}, map[string][]string{"apps": {"a"}})
 	rec := httptest.NewRecorder()
 	s.handleTrackerListAll(rec, httptest.NewRequest("GET", "/api/tracker/list/all", nil))
 	if rec.Code != 200 {

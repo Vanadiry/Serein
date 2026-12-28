@@ -50,8 +50,9 @@
     "missingUrl": "缺少 url",
     "onlyLocal": "仅本机可用",
     "missingId": "缺少 id",
-    "invalidTrackerName": "Tracker 名称包含不合法字符",
-    "trackerExists": "Tracker 已存在",
+    "invalidWorkspaceId": "工作区 id 不合法",
+    "workspaceNotFound": "工作区不存在",
+    "allWorkspacesConflict": "all_workspaces 仅支持 scope 为 all、missing、failed，且不能与 workspace_id、tracker_ids、ids 同时使用",
     "crossSiteBlocked": "跨站请求已拦截",
     "originNotAllowed": "请求来源不合法",
     "hostNotAllowed": "请求 Host 不合法",
@@ -90,7 +91,8 @@
     "profileUpdated": "动态配置已更新",
     "profileLatest": "动态配置已是最新",
     "cancelled": "已终止",
-    "profileNotUpdated": "动态配置未更新"
+    "profileNotUpdated": "动态配置未更新",
+    "workspace": "工作区"
   },
   "settings": {
     "appearance": "外观",
@@ -128,8 +130,6 @@
   },
   "index": {
     "more": "更多",
-    "newTracker": "新建 Tracker",
-    "trackerNamePlaceholder": "Tracker 名称",
     "nameWithId": "{name}（{id}）",
     "versionPlaceholder": "输入版本",
     "noEditablePlatforms": "没有可编辑的平台版本",
@@ -207,7 +207,16 @@
     "preRequestNoResult": "未取得前置请求结果",
     "preRequestStepMissing": "未找到 pre_request.{id} 的结果",
     "directMissingVersion": "{typ}：未能提取版本号",
-    "directMissingLink": "{typ}：未能提取下载链接"
+    "directMissingLink": "{typ}：未能提取下载链接",
+    "allWorkspaces": "检查所有工作区",
+    "allWorkspacesMissing": "检查所有工作区无结果项 ({count})",
+    "allWorkspacesFailed": "检查所有工作区失败项 ({count})",
+    "allWorkspacesTitle": "检查所有工作区中所有软件的更新",
+    "allWorkspacesMissingTitle": "检查所有工作区中 {count} 个无结果项目",
+    "allWorkspacesFailedTitle": "重新检查所有工作区中 {count} 个失败应用",
+    "confirmAllWorkspaces": "将检查所有工作区中所有软件的更新",
+    "confirmAllWorkspacesMissing": "将检查所有工作区中 {count} 个无结果项目",
+    "confirmAllWorkspacesFailed": "将重新检查所有工作区中 {count} 个失败应用"
   },
   "software": {
     "statusPrefix": "状态：{status}",
@@ -328,8 +337,6 @@
   },
   "download": {
     "openedInBrowser": "已在浏览器中打开",
-    "ndmNotRunning": "Neat Download Manager 未运行",
-    "sentNdm": "已发送到 Neat Download Manager",
     "aria2Failed": "aria2 RPC 调用失败",
     "sentAria2": "已发送到 aria2",
     "commandInvoked": "已调用 {program}",
@@ -339,6 +346,8 @@
     "programNotFound": "未找到 {program}",
     "programStartFailed": "无法启动 {program}",
     "aria2EndpointInvalid": "downloader.aria2.endpoint 不合法",
+    "contextMissing": "下载请求缺少 workspace_id、tracker_id 或 app_id，已回退到全局下载目录",
+    "contextResolveFailed": "无法解析下载上下文（{detail}），已回退到全局下载目录",
     "aria2ConnectFailed": "连接失败：{detail}",
     "aria2ReadFailed": "读取响应失败：{detail}",
     "aria2InvalidResponse": "响应不合法",
@@ -440,7 +449,7 @@
     "hostRequired": "serein.host 不能为空",
     "portRange": "serein.port 值为 {port}，不合法，应当在 1 到 65535 之间",
     "concurrencyRange": "{field} 值为 {value}，不合法，应当大于等于 1",
-    "downloaderMethodInvalid": "downloader.method 值 {method} 不合法，应当为 browser、ndm、aria2 或 command",
+    "downloaderMethodInvalid": "downloader.method 值 {method} 不合法，应当为 browser、aria2 或 command",
     "aria2EndpointInvalid": "downloader.aria2.endpoint 不合法，应当为 http 或 https 地址",
     "aria2SecretRequired": "downloader.aria2.secret 不能为空",
     "commandArgsRequired": "downloader.command.args 不能为空",
@@ -577,10 +586,20 @@
     "trackerParsePrefix": "解析 tracker 文件失败 {path}",
     "lockReadFailed": "读取锁定数据失败",
     "readTrackerDirFailed": "读取 Tracker 目录失败",
+    "trackerNotDir": "Tracker 路径 {path} 不是目录",
     "walkRuleDirFailed": "遍历规则目录失败",
     "walkRulesFailed": "遍历规则目录失败",
     "mkdirFailed": "创建目录 {path} 失败",
-    "chmodFailed": "设置目录权限 {path} 失败"
+    "chmodFailed": "设置目录权限 {path} 失败",
+    "invalidWorkspaceId": "工作区名称 {id} 不合法",
+    "readWorkspaceDirFailed": "读取工作区目录失败",
+    "workspaceMissingConfig": "工作区 {id} 缺少 workspace.toml，已跳过",
+    "workspaceInvalidConfig": "工作区 {id} 的 workspace.toml 无法解析：{detail}，已跳过",
+    "workspaceInvalidName": "工作区目录名 {id} 不合法，已跳过",
+    "noWorkspace": "没有可用的工作区",
+    "downloadDirRelativeIgnored": "下载目录 {layer} 配置中的 {value} 是相对路径，但上层没有可用的绝对路径，已忽略",
+    "downloadDirExpandFailed": "下载目录 {layer} 配置中的 {value} 展开失败：{detail}",
+    "trackerEntryNotFound": "Tracker {tracker} 中未找到条目 {app_id}"
   },
   "schema": {
     "invalidStructure": "结构不合法",
