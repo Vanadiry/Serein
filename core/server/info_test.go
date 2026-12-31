@@ -23,7 +23,7 @@ func TestHandleInfo(t *testing.T) {
 			t.Errorf("缺少字段 %s: %v", k, out)
 		}
 	}
-	if out["copyright"] != "Copyright © 2026 Vanadiry" {
+	if out["copyright"] != "Copyright © 2026-2027 Vanadiry" {
 		t.Errorf("copyright = %q", out["copyright"])
 	}
 }

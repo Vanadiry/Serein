@@ -7,7 +7,7 @@ const (
 	appVersion    = "5.0.0"
 	appLicense    = "AGPL-3.0-only"
 	appRepository = "https://github.com/Vanadiry/Serein"
-	appCopyright  = "Copyright © 2026 Vanadiry"
+	appCopyright  = "Copyright © 2026-2027 Vanadiry"
 )
 
 // handleInfo 返回应用信息，供设置页底部展示

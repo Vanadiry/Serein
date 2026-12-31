@@ -49,4 +49,4 @@ If the browser does not open automatically, visit `http://127.0.0.1:12510` (or t
 Thank you for your willingness to contribute data to Serein. Please read the [contributing guide](CONTRIBUTING.md).  
 This repository is licensed under the [GNU Affero General Public License v3.0](../../LICENSE) (AGPL-3.0-only). Contributions submitted to Serein are released under the same license by default.  
 
-Copyright (C) 2026 Vanadiry
+Copyright © 2026-2027 Vanadiry
